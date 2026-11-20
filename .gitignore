@@ -1,0 +1,80 @@
+# ==========================================
+# Angular / Node.js
+# ==========================================
+
+node_modules/
+.angular/
+dist/
+coverage/
+.npm/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ==========================================
+# Python / FastAPI
+# ==========================================
+
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+
+# ==========================================
+# Environment Variables / Secrets
+# ==========================================
+
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+
+# ==========================================
+# IDEs / Editors
+# ==========================================
+
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+*.swp
+*.swo
+*~
+
+# ==========================================
+# Operating System
+# ==========================================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# Logs / Temporary Files
+# ==========================================
+
+*.log
+tmp/
+temp/
+.cache/
+
+# ==========================================
+# Docker
+# ==========================================
+
+docker-compose.override.yml
+compose.override.yaml
