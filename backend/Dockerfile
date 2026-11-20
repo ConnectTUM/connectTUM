@@ -4,9 +4,9 @@ WORKDIR /app
 
 COPY pyproject.toml .
 
-RUN pip install --no-cache-dir "fastapi[standard]"
-
 COPY app/ ./app/
+
+RUN pip install --no-cache-dir .
 
 EXPOSE 8000
 
