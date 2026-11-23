@@ -5,9 +5,23 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]"
 ]
+
+[project.optional-dependencies]
+dev = [
+  "ruff",
+  "pytest",
+  "httpx",
+]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["app"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B"]
