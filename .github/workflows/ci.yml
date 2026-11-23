@@ -89,7 +89,11 @@ jobs:
         run: docker compose up -d
 
       - name: Check backend health
-        run: curl --fail --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:8000/api/health
+        run: curl --fail --retry-all-errors --retry 10 --retry-delay 2 http://127.0.0.1:8000/api/health
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs --no-color
 
       - name: Stop containers
         if: always()
