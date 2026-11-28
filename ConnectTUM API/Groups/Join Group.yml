@@ -1,0 +1,77 @@
+info:
+  name: Join Group
+  type: http
+  seq: 5
+  tags:
+    - Groups
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/groups/:group_id/members"
+  params:
+    - name: group_id
+      value: ""
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 201 Response
+    description: Successful Response
+    request:
+      url: "{{baseUrl}}/api/v1/groups/:group_id/members"
+      method: POST
+      params:
+        - name: group_id
+          value: ""
+          type: path
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "id": "",
+            "group_id": "",
+            "user_id": "",
+            "joined_at": ""
+          }
+  - name: 422 Response
+    description: Validation Error
+    request:
+      url: "{{baseUrl}}/api/v1/groups/:group_id/members"
+      method: POST
+      params:
+        - name: group_id
+          value: ""
+          type: path
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "detail": [
+              {
+                "loc": [],
+                "msg": "",
+                "type": "",
+                "input": "",
+                "ctx": {}
+              }
+            ]
+          }

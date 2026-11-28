@@ -1,0 +1,106 @@
+info:
+  name: Create Group
+  type: http
+  seq: 2
+  tags:
+    - Groups
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/groups"
+  body:
+    type: json
+    data: |-
+      {
+        "description": "",
+        "max_members": 0,
+        "type": "study",
+        "course_code": "",
+        "course_name": "",
+        "academic_goal": ""
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 201 Response
+    description: Successful Response
+    request:
+      url: "{{baseUrl}}/api/v1/groups"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "description": "",
+            "max_members": 0,
+            "type": "study",
+            "course_code": "",
+            "course_name": "",
+            "academic_goal": ""
+          }
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "description": "",
+            "max_members": 0,
+            "id": "",
+            "type": "study",
+            "course_code": "",
+            "course_name": "",
+            "academic_goal": "",
+            "language": "",
+            "offered_level": "",
+            "desired_level": "",
+            "created_at": "",
+            "updated_at": ""
+          }
+  - name: 422 Response
+    description: Validation Error
+    request:
+      url: "{{baseUrl}}/api/v1/groups"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "description": "",
+            "max_members": 0,
+            "type": "study",
+            "course_code": "",
+            "course_name": "",
+            "academic_goal": ""
+          }
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "detail": [
+              {
+                "loc": [],
+                "msg": "",
+                "type": "",
+                "input": "",
+                "ctx": {}
+              }
+            ]
+          }

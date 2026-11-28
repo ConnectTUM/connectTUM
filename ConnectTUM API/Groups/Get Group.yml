@@ -1,0 +1,85 @@
+info:
+  name: Get Group
+  type: http
+  seq: 3
+  tags:
+    - Groups
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/groups/:group_id"
+  params:
+    - name: group_id
+      value: ""
+      type: path
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Successful Response
+    request:
+      url: "{{baseUrl}}/api/v1/groups/:group_id"
+      method: GET
+      params:
+        - name: group_id
+          value: ""
+          type: path
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "description": "",
+            "max_members": 0,
+            "id": "",
+            "type": "study",
+            "course_code": "",
+            "course_name": "",
+            "academic_goal": "",
+            "language": "",
+            "offered_level": "",
+            "desired_level": "",
+            "created_at": "",
+            "updated_at": ""
+          }
+  - name: 422 Response
+    description: Validation Error
+    request:
+      url: "{{baseUrl}}/api/v1/groups/:group_id"
+      method: GET
+      params:
+        - name: group_id
+          value: ""
+          type: path
+    response:
+      status: 422
+      statusText: Unprocessable Entity
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "detail": [
+              {
+                "loc": [],
+                "msg": "",
+                "type": "",
+                "input": "",
+                "ctx": {}
+              }
+            ]
+          }

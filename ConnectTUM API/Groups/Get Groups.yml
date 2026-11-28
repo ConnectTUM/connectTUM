@@ -1,0 +1,50 @@
+info:
+  name: Get Groups
+  type: http
+  seq: 1
+  tags:
+    - Groups
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/groups"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+
+examples:
+  - name: 200 Response
+    description: Successful Response
+    request:
+      url: "{{baseUrl}}/api/v1/groups"
+      method: GET
+    response:
+      status: 200
+      statusText: OK
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          [
+            {
+              "description": "",
+              "max_members": 0,
+              "id": "",
+              "type": "study",
+              "course_code": "",
+              "course_name": "",
+              "academic_goal": "",
+              "language": "",
+              "offered_level": "",
+              "desired_level": "",
+              "created_at": "",
+              "updated_at": ""
+            }
+          ]
