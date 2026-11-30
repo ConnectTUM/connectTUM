@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.models.group import Group
+    from app.models.user import User
 
 
 class GroupMember(Base):
@@ -39,7 +40,7 @@ class GroupMember(Base):
     )
 
     user_id: Mapped[UUID] = mapped_column(
-        Uuid,
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
 
@@ -51,5 +52,10 @@ class GroupMember(Base):
 
     group: Mapped["Group"] = relationship(
         back_populates="members",
+        lazy="raise",
+    )
+
+    user: Mapped["User"] = relationship(
+        back_populates="group_members",
         lazy="raise",
     )
