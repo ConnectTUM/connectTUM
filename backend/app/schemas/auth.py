@@ -1,54 +1,40 @@
-import re
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
-class RegisterRequest(BaseModel):
+class EmailRequest(BaseModel):
     email: EmailStr
-    username: str
-    password: str
 
     @field_validator("email")
     @classmethod
     def validate_tum_email(cls, email: str) -> str:
         email = email.strip().lower()
-        if not email.endswith("@tum.de") and not email.endswith("@mytum.de"):
+
+        if not email.endswith(("@tum.de", "@mytum.de")):
             raise ValueError("Email must be a valid TUM email address")
+
         return email
 
-    @field_validator("username")
+
+class RegisterRequest(EmailRequest):
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=8)
+
+    @field_validator("first_name", "last_name", mode="before")
     @classmethod
-    def validate_username(cls, username: str) -> str:
-        username = username.strip()
-        if not re.fullmatch(r"^[a-zA-Z0-9_.]{2,29}", username):
-            raise ValueError(
-                "Username must be 2-29 characters long and can only contain letters, numbers, underscores and dots"
-            )
-        return username
-
-    @field_validator("password")
-    @classmethod
-    def validate_password(cls, password: str) -> str:
-        if len(password) < 8:
-            raise ValueError("Password must be at least 8 characters long")
-        return password
+    def normalize_name(cls, name: str) -> str:
+        return name.strip() if isinstance(name, str) else name
 
 
-class VerifyEmailRequest(BaseModel):
-    email: EmailStr
+class VerifyEmailRequest(EmailRequest):
     code: str = Field(min_length=6, max_length=6)
 
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, email: str) -> str:
-        return email.strip().lower()
+
+class ResendCodeRequest(EmailRequest):
+    pass
 
 
-class ResendCodeRequest(BaseModel):
-    email: EmailStr
-
-
-class LoginRequest(BaseModel):
-    username: str
+class LoginRequest(EmailRequest):
     password: str
 
 

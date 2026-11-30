@@ -11,7 +11,6 @@ class Settings(BaseSettings):
     database_url: str
     supabase_url: str
     supabase_publishable_key: str
-    supabase_secret_key: str
     frontend_url: str = "http://localhost:4200"
 
 

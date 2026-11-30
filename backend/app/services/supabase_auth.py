@@ -1,62 +1,80 @@
-from datetime import datetime, timedelta, timezone
-
 import httpx
 from fastapi import HTTPException, status
 
 from app.core.config import settings
 
 
-def auth_headers(access_token: str) -> dict[str, str]:
-    return {
-        "apiKey": settings.supabase_publishable_key,
-        "Authorization": f"Bearer {access_token}",
+def auth_headers(access_token: str | None = None) -> dict[str, str]:
+    headers = {
+        "apikey": settings.supabase_publishable_key,
         "Content-Type": "application/json",
     }
 
+    if access_token is not None:
+        headers["Authorization"] = f"Bearer {access_token}"
+
+    return headers
+
+
+async def auth_request(
+    method: str,
+    endpoint: str,
+    access_token: str | None = None,
+    **kwargs,
+) -> httpx.Response:
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.request(
+                method,
+                f"{settings.supabase_url}/auth/v1/{endpoint}",
+                headers=auth_headers(access_token),
+                **kwargs,
+            )
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service unavailable",
+        ) from exc
+
+    if response.status_code == 429:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many authentication requests",
+        )
+
+    if response.status_code >= 500:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service unavailable",
+        )
+
+    return response
+
 
 async def signup(email: str, password: str) -> dict:
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.post(
-            f"{settings.supabase_url}/auth/v1/signup",
-            headers={
-                "apiKey": settings.supabase_publishable_key,
-                "Content-Type": "application/json",
-            },
-            json={"email": email, "password": password},
-        )
+    response = await auth_request(
+        "POST",
+        "signup",
+        json={"email": email, "password": password},
+    )
 
-    if response.status_code >= 400:
+    if response.is_error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=response.json().get("msg")
-            or response.json().get("error_description")
-            or "Unable to create account",
+            detail="Unable to create account",
         )
 
-    data = response.json()
-    user = data.get("user")
-
-    if not user or not user.get("id"):
-        raise HTTPException(
-            status_code=409,
-            detail="An account for this email already exists",
-        )
-
-    return data
+    return response.json()
 
 
 async def resend_verification(email: str) -> None:
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.post(
-            f"{settings.supabase_url}/auth/v1/resend",
-            headers={
-                "apiKey": settings.supabase_publishable_key,
-                "Content-Type": "application/json",
-            },
-            json={"email": email, "type": "signup"},
-        )
+    response = await auth_request(
+        "POST",
+        "resend",
+        json={"email": email, "type": "signup"},
+    )
 
-    if response.status_code >= 400:
+    if response.is_error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Unable to resend verification code",
@@ -64,17 +82,13 @@ async def resend_verification(email: str) -> None:
 
 
 async def verify_email(email: str, code: str) -> dict:
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.post(
-            f"{settings.supabase_url}/auth/v1/verify",
-            headers={
-                "apiKey": settings.supabase_publishable_key,
-                "Content-Type": "application/json",
-            },
-            json={"email": email, "token": code, "type": "signup"},
-        )
+    response = await auth_request(
+        "POST",
+        "verify",
+        json={"email": email, "token": code, "type": "signup"},
+    )
 
-    if response.status_code >= 400:
+    if response.is_error:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired verification code",
@@ -84,41 +98,33 @@ async def verify_email(email: str, code: str) -> dict:
 
 
 async def sign_in(email: str, password: str) -> dict:
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.post(
-            f"{settings.supabase_url}/auth/v1/token",
-            params={"grant_type": "password"},
-            headers={
-                "apiKey": settings.supabase_publishable_key,
-                "Content-Type": "application/json",
-            },
-            json={"email": email, "password": password},
+    response = await auth_request(
+        "POST",
+        "token",
+        params={"grant_type": "password"},
+        json={"email": email, "password": password},
+    )
+
+    if response.is_error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
         )
 
-        if response.status_code >= 400:
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid username or password",
-            )
-
-        return response.json()
+    return response.json()
 
 
 async def get_current_auth_user(access_token: str) -> dict:
-    async with httpx.AsyncClient(timeout=15) as client:
-        response = await client.get(
-            f"{settings.supabase_url}/auth/v1/user",
-            headers=auth_headers(access_token),
+    response = await auth_request(
+        "GET",
+        "user",
+        access_token=access_token,
+    )
+
+    if response.is_error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token",
         )
 
-        if response.status_code >= 400:
-            raise HTTPException(
-                status_code=401,
-                detail="Invalid or expired access token",
-            )
-
-        return response.json()
-
-
-def pending_expiration() -> str:
-    return (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+    return response.json()
