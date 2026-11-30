@@ -28,6 +28,10 @@ venv/
 htmlcov/
 *.egg-info/
 build/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
 # ==========================================
 # Environment Variables / Secrets
