@@ -307,3 +307,93 @@ def test_non_json_auth_response(mock_supabase):
         )
 
     assert exc.value.status_code == 502
+
+
+def test_refresh_session_success(monkeypatch):
+    async def mock_auth_request(method, endpoint, **kwargs):
+        assert method == "POST"
+        assert endpoint == "token"
+        assert kwargs["params"] == {"grant_type": "refresh_token"}
+        assert kwargs["json"] == {"refresh_token": "old-refresh-token"}
+
+        return httpx.Response(
+            200,
+            json={
+                "access_token": "new-access-token",
+                "refresh_token": "new-refresh-token",
+                "expires_in": 3600,
+                "token_type": "bearer",
+                "user": {
+                    "id": str(uuid4()),
+                    "email": "student@tum.de",
+                },
+            },
+        )
+
+    monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
+
+    result = asyncio.run(supabase_auth.refresh_session("old-refresh-token"))
+
+    assert result.access_token == "new-access-token"
+    assert result.refresh_token == "new-refresh-token"
+    assert result.expires_in == 3600
+    assert result.token_type == "bearer"
+
+
+@pytest.mark.parametrize("status_code", [400, 401, 403])
+def test_refresh_session_invalid_token(monkeypatch, status_code):
+    async def mock_auth_request(*args, **kwargs):
+        return httpx.Response(status_code)
+
+    monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(supabase_auth.refresh_session("invalid-token"))
+
+    assert exc.value.status_code == 401
+    assert exc.value.detail == "Invalid or expired refresh token"
+
+
+def test_refresh_session_invalid_response(monkeypatch):
+    async def mock_auth_request(*args, **kwargs):
+        return httpx.Response(
+            200,
+            json={"access_token": "incomplete-response"},
+        )
+
+    monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(supabase_auth.refresh_session("test-refresh-token"))
+
+    assert exc.value.status_code == 502
+
+
+def test_sign_out_success(monkeypatch):
+    async def mock_auth_request(method, endpoint, **kwargs):
+        assert method == "POST"
+        assert endpoint == "logout"
+        assert kwargs["access_token"] == "test-access-token"
+        assert kwargs["params"] == {"scope": "local"}
+
+        return httpx.Response(204)
+
+    monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
+
+    result = asyncio.run(supabase_auth.sign_out("test-access-token"))
+
+    assert result is None
+
+
+@pytest.mark.parametrize("status_code", [400, 401, 403])
+def test_sign_out_invalid_token(monkeypatch, status_code):
+    async def mock_auth_request(*args, **kwargs):
+        return httpx.Response(status_code)
+
+    monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(supabase_auth.sign_out("invalid-token"))
+
+    assert exc.value.status_code == 401
+    assert exc.value.detail == "Invalid or expired access token"

@@ -14,6 +14,7 @@ from app.models.profile import Profile
 from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
+    RefreshTokenRequest,
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
@@ -583,3 +584,206 @@ def test_login_recovery_restricted_account(
     assert exc.value.detail == "Account is banned"
 
     recover.assert_awaited_once_with(session, auth_session.user)
+
+
+@pytest.fixture
+def refresh_authentication():
+    return SupabaseSessionResponse(
+        access_token="new-access-token",
+        refresh_token="new-refresh-token",
+        expires_in=3600,
+        token_type="bearer",
+        user=SupabaseUser(
+            id=uuid4(),
+            email="student@tum.de",
+        ),
+    )
+
+
+def test_refresh_success(monkeypatch, refresh_authentication):
+    session = MagicMock(spec=AsyncSession)
+
+    user = User(
+        id=refresh_authentication.user.id,
+        email="student@tum.de",
+        status=UserStatus.ACTIVE,
+    )
+
+    session.get = AsyncMock(return_value=user)
+
+    refresh_session = AsyncMock(return_value=refresh_authentication)
+
+    monkeypatch.setattr(auth.supabase_auth, "refresh_session", refresh_session)
+
+    result = asyncio.run(
+        auth.refresh(
+            session,
+            RefreshTokenRequest(refresh_token="old-refresh-token"),
+        )
+    )
+
+    assert result.access_token == "new-access-token"
+    assert result.refresh_token == "new-refresh-token"
+    assert result.expires_in == 3600
+    assert result.token_type == "bearer"
+
+    refresh_session.assert_awaited_once_with("old-refresh-token")
+    session.get.assert_awaited_once_with(User, refresh_authentication.user.id)
+
+
+def test_refresh_user_not_found(monkeypatch, refresh_authentication):
+    session = MagicMock(spec=AsyncSession)
+    session.get = AsyncMock(return_value=None)
+
+    monkeypatch.setattr(
+        auth.supabase_auth,
+        "refresh_session",
+        AsyncMock(return_value=refresh_authentication),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(
+            auth.refresh(
+                session,
+                RefreshTokenRequest(refresh_token="test-token"),
+            )
+        )
+
+    assert exc.value.status_code == 403
+    assert exc.value.detail == ("Complete account verification before continuing")
+
+
+@pytest.mark.parametrize(
+    "account_status, suspension_days, expected_detail",
+    [
+        (UserStatus.BANNED, None, "Account is banned"),
+        (UserStatus.SUSPENDED, None, "Account is suspended"),
+        (UserStatus.SUSPENDED, 1, "Account is suspended"),
+    ],
+)
+def test_refresh_restricted_account(
+    monkeypatch,
+    refresh_authentication,
+    account_status,
+    suspension_days,
+    expected_detail,
+):
+    session = MagicMock(spec=AsyncSession)
+
+    suspended_until = (
+        datetime.now(timezone.utc) + timedelta(days=suspension_days)
+        if suspension_days is not None
+        else None
+    )
+
+    user = User(
+        id=refresh_authentication.user.id,
+        email="student@tum.de",
+        status=account_status,
+        suspended_until=suspended_until,
+    )
+
+    session.get = AsyncMock(return_value=user)
+
+    monkeypatch.setattr(
+        auth.supabase_auth,
+        "refresh_session",
+        AsyncMock(return_value=refresh_authentication),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(
+            auth.refresh(
+                session,
+                RefreshTokenRequest(refresh_token="test-token"),
+            )
+        )
+
+    assert exc.value.status_code == 403
+    assert exc.value.detail == expected_detail
+
+
+def test_refresh_expired_suspension(monkeypatch, refresh_authentication):
+    session = MagicMock(spec=AsyncSession)
+
+    user = User(
+        id=refresh_authentication.user.id,
+        email="student@tum.de",
+        status=UserStatus.SUSPENDED,
+        suspended_until=datetime.now(timezone.utc) - timedelta(days=1),
+    )
+
+    session.get = AsyncMock(return_value=user)
+
+    monkeypatch.setattr(
+        auth.supabase_auth,
+        "refresh_session",
+        AsyncMock(return_value=refresh_authentication),
+    )
+
+    result = asyncio.run(
+        auth.refresh(
+            session,
+            RefreshTokenRequest(refresh_token="test-token"),
+        )
+    )
+
+    assert result.access_token == "new-access-token"
+    assert result.refresh_token == "new-refresh-token"
+
+
+def test_refresh_invalid_token(monkeypatch):
+    session = MagicMock(spec=AsyncSession)
+    session.get = AsyncMock()
+
+    monkeypatch.setattr(
+        auth.supabase_auth,
+        "refresh_session",
+        AsyncMock(
+            side_effect=HTTPException(
+                status_code=401,
+                detail="Invalid or expired refresh token",
+            )
+        ),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(
+            auth.refresh(
+                session,
+                RefreshTokenRequest(refresh_token="invalid-token"),
+            )
+        )
+
+    assert exc.value.status_code == 401
+    session.get.assert_not_awaited()
+
+
+def test_logout_success(monkeypatch):
+    sign_out = AsyncMock(return_value=None)
+
+    monkeypatch.setattr(auth.supabase_auth, "sign_out", sign_out)
+
+    result = asyncio.run(auth.logout("test-access-token"))
+
+    assert result is None
+    sign_out.assert_awaited_once_with("test-access-token")
+
+
+def test_logout_invalid_token(monkeypatch):
+    monkeypatch.setattr(
+        auth.supabase_auth,
+        "sign_out",
+        AsyncMock(
+            side_effect=HTTPException(
+                status_code=401,
+                detail="Invalid or expired access token",
+            )
+        ),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(auth.logout("invalid-token"))
+
+    assert exc.value.status_code == 401
+    assert exc.value.detail == "Invalid or expired access token"

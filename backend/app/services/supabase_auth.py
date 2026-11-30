@@ -162,3 +162,37 @@ async def get_current_auth_user(
         )
 
     return validate_response(response, SupabaseUser)
+
+
+async def refresh_session(
+    refresh_token: str,
+) -> SupabaseSessionResponse:
+    response = await auth_request(
+        "POST",
+        "token",
+        params={"grant_type": "refresh_token"},
+        json={"refresh_token": refresh_token},
+    )
+
+    if response.is_error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token",
+        )
+
+    return validate_response(response, SupabaseSessionResponse)
+
+
+async def sign_out(access_token: str) -> None:
+    response = await auth_request(
+        "POST",
+        "logout",
+        access_token=access_token,
+        params={"scope": "local"},
+    )
+
+    if response.is_error:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token",
+        )

@@ -1,8 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from fastapi.security import HTTPAuthorizationCredentials
 from app.db.session import get_db
 from app.schemas.auth import (
     AuthResponse,
@@ -10,8 +10,11 @@ from app.schemas.auth import (
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
+    RefreshTokenRequest,
 )
 from app.services import auth
+from app.core.auth import bearer
+
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -46,3 +49,27 @@ async def login(
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> AuthResponse:
     return await auth.login(session, payload)
+
+
+@router.post("/refresh", response_model=AuthResponse)
+async def refresh(
+    payload: RefreshTokenRequest,
+    session: Annotated[AsyncSession, Depends(get_db)],
+) -> AuthResponse:
+    return await auth.refresh(session, payload)
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+)
+async def logout(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials,
+        Depends(bearer),
+    ],
+) -> Response:
+    await auth.logout(credentials.credentials)
+
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -373,3 +373,160 @@ def test_non_numeric_verification_code(client, verification_data, monkeypatch, c
 
     assert response.status_code == 422
     verify.assert_not_awaited()
+
+
+def test_refresh_success(client, monkeypatch):
+    refresh = AsyncMock(
+        return_value=AuthResponse(
+            access_token="new-access-token",
+            refresh_token="new-refresh-token",
+            expires_in=3600,
+        )
+    )
+
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "old-refresh-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "access_token": "new-access-token",
+        "refresh_token": "new-refresh-token",
+        "expires_in": 3600,
+        "token_type": "bearer",
+    }
+
+    refresh.assert_awaited_once()
+    assert refresh.call_args.args[1].refresh_token == "old-refresh-token"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"refresh_token": ""},
+        {"refresh_token": None},
+        {"refresh_token": 123456},
+    ],
+)
+def test_refresh_invalid_payload(client, monkeypatch, payload):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json=payload,
+    )
+
+    assert response.status_code == 422
+    refresh.assert_not_awaited()
+
+
+def test_refresh_invalid_token(client, monkeypatch):
+    monkeypatch.setattr(
+        auth,
+        "refresh",
+        AsyncMock(
+            side_effect=HTTPException(
+                status_code=401,
+                detail="Invalid or expired refresh token",
+            )
+        ),
+    )
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "invalid-token"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired refresh token"
+
+
+@pytest.mark.parametrize(
+    "detail",
+    [
+        "Account is banned",
+        "Account is suspended",
+        "Complete account verification before continuing",
+    ],
+)
+def test_refresh_restricted_account(client, monkeypatch, detail):
+    monkeypatch.setattr(
+        auth,
+        "refresh",
+        AsyncMock(
+            side_effect=HTTPException(
+                status_code=403,
+                detail=detail,
+            )
+        ),
+    )
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "test-token"},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == detail
+
+
+def test_logout_success(client, monkeypatch):
+    logout = AsyncMock(return_value=None)
+    monkeypatch.setattr(auth, "logout", logout)
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+    logout.assert_awaited_once_with("test-access-token")
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": "Basic test-token"},
+        {"Authorization": "Bearer"},
+    ],
+)
+def test_logout_missing_or_invalid_header(client, monkeypatch, headers):
+    logout = AsyncMock()
+    monkeypatch.setattr(auth, "logout", logout)
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers=headers,
+    )
+
+    assert response.status_code in (401, 403)
+    logout.assert_not_awaited()
+
+
+def test_logout_invalid_token(client, monkeypatch):
+    monkeypatch.setattr(
+        auth,
+        "logout",
+        AsyncMock(
+            side_effect=HTTPException(
+                status_code=401,
+                detail="Invalid or expired access token",
+            )
+        ),
+    )
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer invalid-token"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired access token"

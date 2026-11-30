@@ -6,6 +6,7 @@ from app.schemas.auth import (
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
+    RefreshTokenRequest,
 )
 
 
@@ -220,3 +221,31 @@ def test_email_exceeding_maximum_length():
             email=f"{'a' * 250}@tum.de",
             password="TestPassword123",
         )
+
+
+def test_refresh_token_request_valid():
+    request = RefreshTokenRequest(
+        refresh_token="test-refresh-token",
+    )
+
+    assert request.refresh_token == "test-refresh-token"
+
+
+def test_refresh_token_request_missing_token():
+    with pytest.raises(ValidationError):
+        RefreshTokenRequest.model_validate({})
+
+
+def test_refresh_token_request_empty_token():
+    with pytest.raises(ValidationError):
+        RefreshTokenRequest(refresh_token="")
+
+
+def test_refresh_token_request_null_token():
+    with pytest.raises(ValidationError):
+        RefreshTokenRequest.model_validate({"refresh_token": None})
+
+
+def test_refresh_token_request_invalid_type():
+    with pytest.raises(ValidationError):
+        RefreshTokenRequest.model_validate({"refresh_token": 123456})

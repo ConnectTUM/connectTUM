@@ -13,6 +13,7 @@ from app.schemas.auth import (
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
+    RefreshTokenRequest,
 )
 from app.services import supabase_auth
 from sqlalchemy.dialects.postgresql import insert
@@ -231,3 +232,29 @@ def check_account_status(user: User) -> None:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Account is suspended",
             )
+
+
+async def refresh(
+    session: AsyncSession,
+    payload: RefreshTokenRequest,
+) -> AuthResponse:
+    authentication = await supabase_auth.refresh_session(payload.refresh_token)
+
+    user = await session.get(User, authentication.user.id)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Complete account verification before continuing",
+        )
+
+    check_account_status(user)
+
+    return AuthResponse.model_validate(
+        authentication,
+        from_attributes=True,
+    )
+
+
+async def logout(access_token: str) -> None:
+    await supabase_auth.sign_out(access_token)
