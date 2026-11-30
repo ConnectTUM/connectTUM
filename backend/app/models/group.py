@@ -13,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.enums.group import GroupType
+
 if TYPE_CHECKING:
     from app.models.group_member import GroupMember
 
@@ -77,4 +78,3 @@ class Group(Base):
         passive_deletes=True,
         lazy="raise",
     )
-

@@ -7,8 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.enums.group import GroupType
 
 
-#GroupBase includes the common attributes of
-#both group types.
+# GroupBase includes the common attributes of
+# both group types.
 class GroupBase(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -19,8 +19,7 @@ class GroupBase(BaseModel):
     max_members: int = Field(ge=2)
 
 
-
-#Request schema for creating study groups
+# Request schema for creating study groups
 class StudyGroupCreate(GroupBase):
     type: Literal[GroupType.STUDY]
 
@@ -29,8 +28,7 @@ class StudyGroupCreate(GroupBase):
     academic_goal: str = Field(min_length=1, max_length=255)
 
 
-
-#Request schema for creating language listings
+# Request schema for creating language listings
 class LanguageGroupCreate(GroupBase):
     type: Literal[GroupType.LANGUAGE]
 
@@ -39,15 +37,13 @@ class LanguageGroupCreate(GroupBase):
     desired_level: str = Field(min_length=1, max_length=20)
 
 
-
 GroupCreate = Annotated[
     StudyGroupCreate | LanguageGroupCreate,
     Field(discriminator="type"),
 ]
 
 
-
-#Response schema for groups
+# Response schema for groups
 class GroupResponse(GroupBase):
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,5 +60,3 @@ class GroupResponse(GroupBase):
 
     created_at: datetime
     updated_at: datetime
-
-
