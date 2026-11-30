@@ -8,7 +8,7 @@ from app.core.config import settings
 
 def auth_headers(access_token: str) -> dict[str, str]:
     return {
-        "apiKey": settings.supabase_anon_key,
+        "apiKey": settings.supabase_publishable_key,
         "Authorization": f"Bearer {access_token}",
         "Content-Type": "application/json",
     }
@@ -19,7 +19,7 @@ async def signup(email: str, password: str) -> dict:
         response = await client.post(
             f"{settings.supabase_url}/auth/v1/signup",
             headers={
-                "apiKey": settings.supabase_anon_key,
+                "apiKey": settings.supabase_publishable_key,
                 "Content-Type": "application/json",
             },
             json={"email": email, "password": password},
@@ -50,7 +50,7 @@ async def resend_verification(email: str) -> None:
         response = await client.post(
             f"{settings.supabase_url}/auth/v1/resend",
             headers={
-                "apiKey": settings.supabase_anon_key,
+                "apiKey": settings.supabase_publishable_key,
                 "Content-Type": "application/json",
             },
             json={"email": email, "type": "signup"},
@@ -68,7 +68,7 @@ async def verify_email(email: str, code: str) -> dict:
         response = await client.post(
             f"{settings.supabase_url}/auth/v1/verify",
             headers={
-                "apiKey": settings.supabase_anon_key,
+                "apiKey": settings.supabase_publishable_key,
                 "Content-Type": "application/json",
             },
             json={"email": email, "token": code, "type": "signup"},
@@ -89,7 +89,7 @@ async def sign_in(email: str, password: str) -> dict:
             f"{settings.supabase_url}/auth/v1/token",
             params={"grant_type": "password"},
             headers={
-                "apiKey": settings.supabase_anon_key,
+                "apiKey": settings.supabase_publishable_key,
                 "Content-Type": "application/json",
             },
             json={"email": email, "password": password},

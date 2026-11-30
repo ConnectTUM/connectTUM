@@ -6,8 +6,7 @@ from app.core.config import settings
 
 def _service_headers() -> dict[str, str]:
     return {
-        "apiKey": settings.supabase_service_role_key,
-        "Authorization": f"Bearer {settings.supabase_service_role_key}",
+        "apiKey": settings.supabase_secret_key,
         "Content-Type": "application/json",
     }
 
