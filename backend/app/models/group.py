@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID, uuid4
-
+from typing import TYPE_CHECKING
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -10,10 +10,11 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
-
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.enums.group import GroupType
+if TYPE_CHECKING:
+    from app.models.group_member import GroupMember
 
 
 class Group(Base):
@@ -69,3 +70,11 @@ class Group(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+    members: Mapped[list["GroupMember"]] = relationship(
+        back_populates="group",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="raise",
+    )
+

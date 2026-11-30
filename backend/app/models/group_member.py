@@ -8,9 +8,11 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
-
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from app.models.group import Group
 
 
 class GroupMember(Base):
@@ -44,4 +46,9 @@ class GroupMember(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+    group: Mapped["Group"] = relationship(
+        back_populates="members",
+        lazy="raise",
     )
