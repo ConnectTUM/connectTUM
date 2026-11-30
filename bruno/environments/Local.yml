@@ -3,3 +3,11 @@ variables:
   - name: baseUrl
     value: http://localhost:8000
     description: ""
+  - name: email
+    value: ""
+  - name: password
+    value: ""
+    secret: true
+  - name: verificationCode
+    value: ""
+    secret: true

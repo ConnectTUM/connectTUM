@@ -1,0 +1,29 @@
+info:
+  name: Update My Profile
+  type: http
+  seq: 2
+  tags:
+    - Profiles
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/profiles/me"
+  body:
+    type: json
+    data: |-
+      {
+        "degree_program": "Information Systems",
+        "degree_level": "Bachelor",
+        "semester": 5,
+        "bio": "Looking for study partners."
+      }
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

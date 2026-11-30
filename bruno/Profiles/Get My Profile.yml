@@ -1,0 +1,20 @@
+info:
+  name: Get My Profile
+  type: http
+  seq: 1
+  tags:
+    - Profiles
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/profiles/me"
+  auth:
+    type: bearer
+    token: "{{accessToken}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

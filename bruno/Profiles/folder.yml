@@ -1,0 +1,6 @@
+info:
+  name: Profiles
+  type: folder
+
+request:
+  auth: inherit
