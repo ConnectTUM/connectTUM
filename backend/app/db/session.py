@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import settings
 
-
 engine = create_async_engine(
     settings.database_url,
     pool_pre_ping=True,
@@ -22,4 +21,8 @@ AsyncSessionLocal = async_sessionmaker(
 
 async def get_db() -> AsyncIterator[AsyncSession]:
     async with AsyncSessionLocal() as session:
-        yield session
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise

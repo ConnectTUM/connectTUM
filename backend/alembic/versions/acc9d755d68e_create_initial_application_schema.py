@@ -160,8 +160,7 @@ def upgrade() -> None:
 
     op.execute("ALTER TABLE public.alembic_version ENABLE ROW LEVEL SECURITY")
     op.execute(
-        "REVOKE ALL PRIVILEGES ON TABLE public.alembic_version "
-        "FROM anon, authenticated"
+        "REVOKE ALL PRIVILEGES ON TABLE public.alembic_version FROM anon, authenticated"
     )
 
 

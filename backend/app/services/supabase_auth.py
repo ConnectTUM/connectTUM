@@ -2,6 +2,29 @@ import httpx
 from fastapi import HTTPException, status
 
 from app.core.config import settings
+from typing import TypeVar
+
+from pydantic import BaseModel, ValidationError
+
+from app.schemas.supabase_auth import (
+    SupabaseSessionResponse,
+    SupabaseUser,
+)
+
+T = TypeVar("T", bound=BaseModel)
+
+
+def validate_response(
+    response: httpx.Response,
+    schema: type[T],
+) -> T:
+    try:
+        return schema.model_validate_json(response.content)
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Invalid authentication service response",
+        ) from exc
 
 
 def auth_headers(access_token: str | None = None) -> dict[str, str]:
@@ -51,7 +74,10 @@ async def auth_request(
     return response
 
 
-async def signup(email: str, password: str) -> dict:
+async def signup(
+    email: str,
+    password: str,
+) -> SupabaseUser:
     response = await auth_request(
         "POST",
         "signup",
@@ -64,7 +90,7 @@ async def signup(email: str, password: str) -> dict:
             detail="Unable to create account",
         )
 
-    return response.json()
+    return validate_response(response, SupabaseUser)
 
 
 async def resend_verification(email: str) -> None:
@@ -81,7 +107,10 @@ async def resend_verification(email: str) -> None:
         )
 
 
-async def verify_email(email: str, code: str) -> dict:
+async def verify_email(
+    email: str,
+    code: str,
+) -> SupabaseSessionResponse:
     response = await auth_request(
         "POST",
         "verify",
@@ -94,10 +123,13 @@ async def verify_email(email: str, code: str) -> dict:
             detail="Invalid or expired verification code",
         )
 
-    return response.json()
+    return validate_response(response, SupabaseSessionResponse)
 
 
-async def sign_in(email: str, password: str) -> dict:
+async def sign_in(
+    email: str,
+    password: str,
+) -> SupabaseSessionResponse:
     response = await auth_request(
         "POST",
         "token",
@@ -111,10 +143,12 @@ async def sign_in(email: str, password: str) -> dict:
             detail="Invalid email or password",
         )
 
-    return response.json()
+    return validate_response(response, SupabaseSessionResponse)
 
 
-async def get_current_auth_user(access_token: str) -> dict:
+async def get_current_auth_user(
+    access_token: str,
+) -> SupabaseUser:
     response = await auth_request(
         "GET",
         "user",
@@ -127,4 +161,4 @@ async def get_current_auth_user(access_token: str) -> dict:
             detail="Invalid or expired access token",
         )
 
-    return response.json()
+    return validate_response(response, SupabaseUser)

@@ -1,10 +1,8 @@
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
-
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.schemas.supabase_auth import SupabaseUser
 from app.enums.user import UserStatus
 from app.models.pending_registration import PendingRegistration
 from app.models.profile import Profile
@@ -17,10 +15,67 @@ from app.schemas.auth import (
     VerifyEmailRequest,
 )
 from app.services import supabase_auth
+from sqlalchemy.dialects.postgresql import insert
+from app.core.config import settings
 
 
 def pending_expiration() -> datetime:
-    return datetime.now(timezone.utc) + timedelta(minutes=10)
+    return datetime.now(timezone.utc) + timedelta(
+        seconds=settings.otp_expiration_seconds,
+    )
+
+
+async def finalize_registration(
+    session: AsyncSession,
+    pending: PendingRegistration,
+) -> User:
+    user = User(
+        id=pending.auth_user_id,
+        email=pending.email,
+    )
+
+    profile = Profile(
+        id=pending.auth_user_id,
+        first_name=pending.first_name,
+        last_name=pending.last_name,
+        user=user,
+    )
+
+    session.add_all([user, profile])
+    await session.delete(pending)
+    await session.commit()
+
+    return user
+
+
+async def recover_registration(
+    session: AsyncSession,
+    auth_user: SupabaseUser,
+) -> User:
+    if auth_user.email is None or auth_user.email_confirmed_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Complete account verification before continuing",
+        )
+
+    pending = await session.get(
+        PendingRegistration,
+        auth_user.email.lower(),
+        with_for_update=True,
+    )
+
+    user = await session.get(User, auth_user.id)
+
+    if user is not None:
+        return user
+
+    if pending is None or pending.auth_user_id != auth_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Complete account verification before continuing",
+        )
+
+    return await finalize_registration(session, pending)
 
 
 async def register(
@@ -29,7 +84,7 @@ async def register(
 ) -> dict:
     response = {
         "detail": "Verification code sent if the account is available",
-        "expires_in_seconds": 600,
+        "expires_in_seconds": settings.otp_expiration_seconds,
     }
 
     existing = await session.scalar(select(User).where(User.email == payload.email))
@@ -42,31 +97,29 @@ async def register(
     if pending is not None:
         return response
 
-    signup_data = await supabase_auth.signup(
+    auth_user = await supabase_auth.signup(
         payload.email,
         payload.password,
     )
 
-    auth_user = signup_data.get("user")
-
-    if not auth_user or not auth_user.get("id"):
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Invalid authentication service response",
-        )
-
-    if auth_user.get("identities") == []:
+    if auth_user.identities == []:
         return response
 
-    pending = PendingRegistration(
-        email=payload.email,
-        auth_user_id=UUID(auth_user["id"]),
-        first_name=payload.first_name,
-        last_name=payload.last_name,
-        expires_at=pending_expiration(),
+    statement = (
+        insert(PendingRegistration)
+        .values(
+            email=payload.email,
+            auth_user_id=auth_user.id,
+            first_name=payload.first_name,
+            last_name=payload.last_name,
+            expires_at=pending_expiration(),
+        )
+        .on_conflict_do_nothing(
+            index_elements=[PendingRegistration.email],
+        )
     )
 
-    session.add(pending)
+    await session.execute(statement)
     await session.commit()
 
     return response
@@ -93,31 +146,18 @@ async def verify_email(
         payload.code,
     )
 
-    auth_user = verification.get("user")
-
-    if not auth_user or auth_user.get("id") != str(pending.auth_user_id):
+    if verification.user.id != pending.auth_user_id:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Invalid authentication service response",
         )
 
-    response = AuthResponse.model_validate(verification)
-
-    user = User(
-        id=pending.auth_user_id,
-        email=pending.email,
+    response = AuthResponse.model_validate(
+        verification,
+        from_attributes=True,
     )
 
-    profile = Profile(
-        id=pending.auth_user_id,
-        first_name=pending.first_name,
-        last_name=pending.last_name,
-        user=user,
-    )
-
-    session.add_all([user, profile])
-    await session.delete(pending)
-    await session.commit()
+    await finalize_registration(session, pending)
 
     return response
 
@@ -128,7 +168,7 @@ async def resend_code(
 ) -> dict:
     response = {
         "detail": "Verification code sent if the account is available",
-        "expires_in_seconds": 600,
+        "expires_in_seconds": settings.otp_expiration_seconds,
     }
 
     pending = await session.get(
@@ -158,25 +198,22 @@ async def login(
         payload.password,
     )
 
-    auth_user = authentication.get("user")
+    response = AuthResponse.model_validate(
+        authentication,
+        from_attributes=True,
+    )
 
-    if not auth_user or not auth_user.get("id"):
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Invalid authentication service response",
-        )
-
-    user = await session.get(User, UUID(auth_user["id"]))
+    user = await session.get(User, authentication.user.id)
 
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Complete account verification before continuing",
+        user = await recover_registration(
+            session,
+            authentication.user,
         )
 
     check_account_status(user)
 
-    return AuthResponse.model_validate(authentication)
+    return response
 
 
 def check_account_status(user: User) -> None:
