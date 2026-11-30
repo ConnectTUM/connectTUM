@@ -2,7 +2,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class EmailRequest(BaseModel):
-    email: EmailStr
+    email: EmailStr = Field(max_length=255)
 
     @field_validator("email")
     @classmethod
@@ -25,9 +25,24 @@ class RegisterRequest(EmailRequest):
     def normalize_name(cls, name: str) -> str:
         return name.strip() if isinstance(name, str) else name
 
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, password: str) -> str:
+        if not any(character.isalpha() for character in password):
+            raise ValueError("Password must contain at least one letter")
+
+        if not any(character.isdigit() for character in password):
+            raise ValueError("Password must contain at least one digit")
+
+        return password
+
 
 class VerifyEmailRequest(EmailRequest):
-    code: str = Field(min_length=6, max_length=6)
+    code: str = Field(
+        min_length=6,
+        max_length=6,
+        pattern=r"^[0-9]{6}$",
+    )
 
 
 class ResendCodeRequest(EmailRequest):

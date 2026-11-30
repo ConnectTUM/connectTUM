@@ -133,3 +133,90 @@ def test_resend_valid_request():
 def test_resend_non_tum_email():
     with pytest.raises(ValidationError):
         ResendCodeRequest(email="student@gmail.com")
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "abcdefgh",
+        "12345678",
+        "!@#$%^&*",
+        "abcdefg!",
+        "1234567!",
+    ],
+)
+def test_registration_password_missing_required_characters(password):
+    with pytest.raises(ValidationError):
+        RegisterRequest(
+            email="student@tum.de",
+            first_name="Test",
+            last_name="Student",
+            password=password,
+        )
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        "abcdefg1",
+        "1234567a",
+        "TestPassword123",
+        "Password123!",
+        "Password 123",
+    ],
+)
+def test_registration_password_valid_character_combinations(password):
+    request = RegisterRequest(
+        email="student@tum.de",
+        first_name="Test",
+        last_name="Student",
+        password=password,
+    )
+
+    assert request.password == password
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "abcdef",
+        "12345a",
+        "12 456",
+        "12345!",
+        "１２３４５６",
+        "١٢٣٤٥٦",
+        "12345\n",
+    ],
+)
+def test_verification_code_rejects_non_ascii_digits(code):
+    with pytest.raises(ValidationError):
+        VerifyEmailRequest(
+            email="student@tum.de",
+            code=code,
+        )
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "123456",
+        "012345",
+        "000000",
+        "999999",
+    ],
+)
+def test_verification_code_accepts_ascii_digits(code):
+    request = VerifyEmailRequest(
+        email="student@tum.de",
+        code=code,
+    )
+
+    assert request.code == code
+
+
+def test_email_exceeding_maximum_length():
+    with pytest.raises(ValidationError):
+        LoginRequest(
+            email=f"{'a' * 250}@tum.de",
+            password="TestPassword123",
+        )

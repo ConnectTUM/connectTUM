@@ -354,3 +354,22 @@ def test_login_upstream_failure(client, login_data, monkeypatch, status_code, de
 
     assert response.status_code == status_code
     assert response.json() == {"detail": detail}
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["abcdef", "12345a", "１２３４５６"],
+)
+def test_non_numeric_verification_code(client, verification_data, monkeypatch, code):
+    verify = AsyncMock()
+    monkeypatch.setattr(auth, "verify_email", verify)
+
+    verification_data["code"] = code
+
+    response = client.post(
+        "/api/v1/auth/verify-email",
+        json=verification_data,
+    )
+
+    assert response.status_code == 422
+    verify.assert_not_awaited()
