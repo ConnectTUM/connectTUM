@@ -1,7 +1,7 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
-import Aura from '@primeuix/themes/aura';
+import { ConnectTUMPreset } from './core/theme/connecttum.preset';
 import { routes } from './app.routes';
 
 declare const PRIMEUI_LICENSE_KEY: string;
@@ -16,7 +16,7 @@ export const appConfig: ApplicationConfig = {
         ? PRIMEUI_LICENSE_KEY
         : '',
       theme: {
-        preset: Aura,
+        preset: ConnectTUMPreset,
         options: {
           darkModeSelector: '.app-dark'
         }
