@@ -1,0 +1,12 @@
+@use 'sass:map';
+@use 'breakpoints' as bp;
+
+@mixin respond-to($breakpoint) {
+  @if not map.has-key(bp.$breakpoints, $breakpoint) {
+    @error "Unknown breakpoint: #{$breakpoint}";
+  }
+
+  @media (min-width: map.get(bp.$breakpoints, $breakpoint)) {
+    @content;
+  }
+}git
