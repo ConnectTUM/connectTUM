@@ -59,7 +59,28 @@
   --app-duration-slow: 250ms;
 
   // Typography
-  --app-font-family: 'Inter', system-ui, sans-serif;
+  --app-font-family: 'Inter Variable', system-ui, sans-serif;
+
+  // Font sizes
+  --app-font-size-xs: 0.75rem;
+  --app-font-size-sm: 0.875rem;
+  --app-font-size-base: 1rem;
+  --app-font-size-lg: 1.125rem;
+  --app-font-size-xl: 1.25rem;
+  --app-font-size-2xl: 1.5rem;
+  --app-font-size-3xl: 1.875rem;
+  --app-font-size-4xl: 2.25rem;
+
+  // Font weights
+  --app-font-weight-normal: 400;
+  --app-font-weight-medium: 500;
+  --app-font-weight-semibold: 600;
+  --app-font-weight-bold: 700;
+
+  // Line heights
+  --app-line-height-tight: 1.25;
+  --app-line-height-normal: 1.5;
+  --app-line-height-relaxed: 1.75;
 
   // Semantic colors: light mode
   color-scheme: light;
