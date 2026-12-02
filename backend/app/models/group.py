@@ -1,12 +1,16 @@
-from datetime import datetime
+from datetime import datetime,time
 from uuid import UUID, uuid4
 from typing import TYPE_CHECKING
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Enum,
+    ForeignKey,
+    Index,
+    SmallInteger,
     String,
     Text,
+    Time,
     Uuid,
     func,
 )
@@ -25,6 +29,29 @@ class Group(Base):
         CheckConstraint(
             "max_members >= 2",
             name="ck_groups_max_members",
+        ),
+        CheckConstraint(
+            "start_time < end_time",
+            name = "ck_groups_time_order",
+        ),
+        CheckConstraint(
+            "weekday BETWEEN 1 AND 7",
+            name = "ck_groups_weekday",
+        ),
+        CheckConstraint(
+            "type <> 'study' OR ("
+            "course_key IS NOT NULL AND academic_goal IS NOT NULL "
+            "AND weekday IS NOT NULL AND start_time IS NOT NULL "
+            "AND end_time IS NOT NULL)",
+            name="ck_groups_study_fields",
+        ),
+        #speeds up searching for study groups with specific attributes
+        Index(
+            "ix_groups_study_match",
+            "type",
+            "course_key",
+            "academic_goal",
+            "weekday",
         ),
     )
 
@@ -51,7 +78,17 @@ class Group(Base):
 
     course_name: Mapped[str | None] = mapped_column(String(150))
 
+    course_key: Mapped[str | None] = mapped_column(String(150))
+
     academic_goal: Mapped[str | None] = mapped_column(String(255))
+
+    weekday: Mapped[int | None] = mapped_column(SmallInteger)
+    start_time: Mapped[time | None] = mapped_column(Time)
+    end_time: Mapped[time | None] = mapped_column(Time)
+
+    created_by: Mapped[UUID|None] = mapped_column( 
+        ForeignKey("users.id", ondelete="SET NULL",name="fk_groups_created_by_users"),
+    )
 
     language: Mapped[str | None] = mapped_column(String(50))
 

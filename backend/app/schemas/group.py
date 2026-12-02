@@ -1,10 +1,10 @@
-from datetime import datetime
-from typing import Annotated, Literal
+from datetime import datetime,time
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.enums.group import GroupType
+from app.enums.group import GroupType, AcademicGoal, Weekday
 
 
 # GroupBase includes the common attributes of
@@ -18,6 +18,10 @@ class GroupBase(BaseModel):
     description: str | None = None
     max_members: int = Field(ge=2)
 
+def _check_time_order(start:time, end:time) ->None:
+    if start >= end:
+        raise ValueError("start time must be before end time")
+
 
 # Request schema for creating study groups
 class StudyGroupCreate(GroupBase):
@@ -25,7 +29,18 @@ class StudyGroupCreate(GroupBase):
 
     course_code: str | None = Field(default=None, max_length=50)
     course_name: str = Field(min_length=1, max_length=150)
-    academic_goal: str = Field(min_length=1, max_length=255)
+    academic_goal: AcademicGoal
+
+    weekday: Weekday
+    start_time: time
+    end_time: time
+
+    @model_validator(mode="after")
+    def validate_time_order(self) -> Self:
+        _check_time_order(self.start_time,self.end_time)
+        return self
+
+    
 
 
 # Request schema for creating language listings
@@ -43,6 +58,22 @@ GroupCreate = Annotated[
 ]
 
 
+class StudyGroupSearch(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+    )
+    course: str = Field(min_length=1, max_length=150)
+    academic_goal: AcademicGoal
+    weekDay: Weekday
+    available_from: time
+    available_until: time
+
+    @model_validator(mode="after")
+    def validate_time_order(self) -> Self:
+        _check_time_order(self.available_from, self.available_until)
+        return self
+
 # Response schema for groups
 class GroupResponse(GroupBase):
     model_config = ConfigDict(from_attributes=True)
@@ -53,6 +84,12 @@ class GroupResponse(GroupBase):
     course_code: str | None = None
     course_name: str | None = None
     academic_goal: str | None = None
+
+    weekday: int | None = None
+    start_time: time | None = None
+    end_time: time | None = None
+    created_by: UUID | None = None
+    member_count: int = 0 
 
     language: str | None = None
     offered_level: str | None = None
