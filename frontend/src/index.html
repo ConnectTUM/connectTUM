@@ -7,6 +7,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Connect with fellow TUM students, discover groups, and build meaningful connections.">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <script>
+    (() => {
+      let preference = 'system';
+
+      try {
+        preference = localStorage.getItem('connecttum.theme') ?? 'system';
+      } catch {
+        preference = 'system';
+      }
+
+      const isDark =
+        preference === 'dark' ||
+        (preference !== 'light' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+      document.documentElement.classList.toggle('app-dark', isDark);
+    })();
+  </script>
+  <style>
+    html {
+      background-color: #f8fafc;
+      color-scheme: light;
+    }
+
+    html.app-dark {
+      background-color: #0f172a;
+      color-scheme: dark;
+    }
+  </style>
 </head>
 <body>
 <app-root></app-root>

@@ -1,8 +1,9 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners, inject, provideAppInitializer} from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
 import { ConnectTUMPreset } from './core/theme/connecttum.preset';
 import { routes } from './app.routes';
+import { ThemeService } from './core/theme/theme.service';
 
 declare const PRIMEUI_LICENSE_KEY: string;
 
@@ -21,6 +22,9 @@ export const appConfig: ApplicationConfig = {
           darkModeSelector: '.app-dark'
         }
       }
-    })
+    }),
+    provideAppInitializer(() => {
+      inject(ThemeService);
+    }),
   ]
 };
