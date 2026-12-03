@@ -100,8 +100,12 @@
 
   --app-color-selected: var(--app-blue-100);
   --app-color-selected-text: var(--app-blue-800);
+
+  --app-color-warning-surface: #fef3c7;
+  --app-color-warning-text: #92400e;
 }
 
+// Semantic colors: dark mode
 :root.app-dark {
   color-scheme: dark;
 
@@ -120,4 +124,7 @@
 
   --app-color-selected: #172f4d;
   --app-color-selected-text: var(--app-blue-300);
+
+  --app-color-warning-surface: #451a03;
+  --app-color-warning-text: #fde68a;
 }
