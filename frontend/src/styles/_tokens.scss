@@ -103,6 +103,9 @@
 
   --app-color-warning-surface: #fef3c7;
   --app-color-warning-text: #92400e;
+
+  --app-color-info-surface: var(--app-blue-50);
+  --app-color-info-text: var(--app-blue-800);
 }
 
 // Semantic colors: dark mode
@@ -127,4 +130,7 @@
 
   --app-color-warning-surface: #451a03;
   --app-color-warning-text: #fde68a;
+
+  --app-color-info-surface: #172f4d;
+  --app-color-info-text: var(--app-blue-200);
 }
