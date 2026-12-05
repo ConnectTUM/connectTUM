@@ -42,5 +42,33 @@
     "create": "Gruppe erstellen",
     "join": "Gruppe beitreten",
     "leave": "Gruppe verlassen"
+  },
+  "mobile": {
+    "studyGroups": "Lernen",
+    "languagePractice": "Sprache",
+    "myGroups": "Gruppen"
+  },
+  "pages": {
+    "studyGroups": {
+      "description": "Entdecke Lerngruppen und lerne gemeinsam mit anderen TUM-Studierenden."
+    },
+    "languagePractice": {
+      "description": "Finde Sprachgruppen und verbessere gemeinsam mit anderen deine Sprachkenntnisse."
+    },
+    "myGroups": {
+      "description": "Sieh dir deine Gruppen an und verwalte sie."
+    },
+    "profile": {
+      "description": "Sieh dir dein persönliches Profil an und bearbeite es."
+    },
+    "settings": {
+      "description": "Verwalte deine Anwendungseinstellungen."
+    },
+    "reports": {
+      "description": "Prüfe gemeldete Inhalte und ergreife geeignete Moderationsmaßnahmen."
+    },
+    "feedback": {
+      "description": "Prüfe das Feedback der ConnectTUM-Nutzer."
+    }
   }
 }

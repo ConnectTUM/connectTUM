@@ -1,0 +1,59 @@
+import { NavigationItem } from './navigation-item';
+
+export const PRIMARY_NAVIGATION_ITEMS: readonly NavigationItem[] = [
+  {
+    id: 'study-groups',
+    labelKey: 'navigation.studyGroups',
+    mobileLabelKey: 'navigation.mobile.studyGroups',
+    route: '/discover/study',
+    icon: 'pi pi-book',
+    access: 'authenticated'
+  },
+  {
+    id: 'language-practice',
+    labelKey: 'navigation.languagePractice',
+    mobileLabelKey: 'navigation.mobile.languagePractice',
+    route: '/discover/language',
+    icon: 'pi pi-language',
+    access: 'authenticated'
+  },
+  {
+    id: 'my-groups',
+    labelKey: 'navigation.myGroups',
+    mobileLabelKey: 'navigation.mobile.myGroups',
+    route: '/groups',
+    icon: 'pi pi-users',
+    access: 'authenticated'
+  },
+  {
+    id: 'profile',
+    labelKey: 'navigation.profile',
+    route: '/profile',
+    icon: 'pi pi-user',
+    access: 'authenticated'
+  },
+  {
+    id: 'settings',
+    labelKey: 'navigation.settings',
+    route: '/settings',
+    icon: 'pi pi-cog',
+    access: 'authenticated'
+  }
+];
+
+export const ADMIN_NAVIGATION_ITEMS: readonly NavigationItem[] = [
+  {
+    id: 'reports',
+    labelKey: 'navigation.reports',
+    route: '/admin/reports',
+    icon: 'pi pi-flag',
+    access: 'admin'
+  },
+  {
+    id: 'feedback',
+    labelKey: 'navigation.feedback',
+    route: '/admin/feedback',
+    icon: 'pi pi-inbox',
+    access: 'admin'
+  }
+];
