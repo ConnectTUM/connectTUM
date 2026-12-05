@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppUpdateBanner } from './app-update-banner';
 import { AppUpdateService } from '../../../core/pwa/app-update.service';
 import { NetworkService } from '../../../core/network/network.service';
+import { TranslocoService } from '@jsverse/transloco';
+import { getTranslocoTestingModule } from '../../testing/transloco-testing';
 
 describe('AppUpdateBanner', () => {
   let fixture: ComponentFixture<AppUpdateBanner>;
@@ -21,7 +23,10 @@ describe('AppUpdateBanner', () => {
     reloadApplication.mockClear();
 
     await TestBed.configureTestingModule({
-      imports: [AppUpdateBanner],
+      imports: [
+        AppUpdateBanner,
+        getTranslocoTestingModule()
+      ],
       providers: [
         {
           provide: AppUpdateService,
@@ -42,7 +47,9 @@ describe('AppUpdateBanner', () => {
 
     fixture = TestBed.createComponent(AppUpdateBanner);
     component = fixture.componentInstance;
+
     fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should create', () => {
@@ -142,6 +149,10 @@ describe('AppUpdateBanner', () => {
       fixture.nativeElement.querySelector('button');
 
     expect(button.disabled).toBe(true);
+
+    button.click();
+
+    expect(reloadApplication).not.toHaveBeenCalled();
   });
 
   it('should enable the button when connectivity is restored', () => {
@@ -167,5 +178,61 @@ describe('AppUpdateBanner', () => {
     expect(status).not.toBeNull();
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.getAttribute('aria-atomic')).toBe('true');
+  });
+
+  it('should translate the available update notification when the language changes', async () => {
+    const transloco = TestBed.inject(TranslocoService);
+
+    updateAvailable.set(true);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement;
+
+    expect(element.querySelector('.update-message').textContent.trim())
+      .toBe('A new version of ConnectTUM is available.');
+
+    expect(element.querySelector('button').textContent.trim())
+      .toBe('Update now');
+
+    transloco.setActiveLang('de');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('.update-message').textContent.trim())
+      .toBe('Eine neue Version von ConnectTUM ist verfügbar.');
+
+    expect(element.querySelector('button').textContent.trim())
+      .toBe('Jetzt aktualisieren');
+  });
+
+  it('should translate the unrecoverable notification when the language changes', async () => {
+    const transloco = TestBed.inject(TranslocoService);
+
+    unrecoverable.set(true);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement;
+
+    expect(element.querySelector('.update-message').textContent.trim())
+      .toBe('ConnectTUM needs to be reloaded to continue working correctly.');
+
+    expect(element.querySelector('button').textContent.trim())
+      .toBe('Reload application');
+
+    transloco.setActiveLang('de');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('.update-message').textContent.trim())
+      .toBe('ConnectTUM muss neu geladen werden, damit die Anwendung weiterhin korrekt funktioniert.');
+
+    expect(element.querySelector('button').textContent.trim())
+      .toBe('Anwendung neu laden');
   });
 });

@@ -1,0 +1,46 @@
+{
+  "common": {
+    "appName": "ConnectTUM",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "close": "Schließen",
+    "loading": "Wird geladen...",
+    "logout": "Abmelden"
+  },
+  "navigation": {
+    "studyGroups": "Lerngruppen",
+    "languagePractice": "Sprachpraxis",
+    "myGroups": "Meine Gruppen",
+    "profile": "Profil",
+    "settings": "Einstellungen",
+    "reports": "Meldungen",
+    "feedback": "Feedback"
+  },
+  "language": {
+    "title": "Sprache",
+    "english": "English",
+    "german": "Deutsch"
+  },
+  "home": {
+    "description": "Vernetze dich mit anderen TUM-Studierenden."
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "description": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
+    "backToHome": "Zur Startseite"
+  },
+  "offline": {
+    "message": "Du bist offline. Einige Funktionen sind vorübergehend nicht verfügbar."
+  },
+  "appUpdate": {
+    "available": "Eine neue Version von ConnectTUM ist verfügbar.",
+    "unrecoverable": "ConnectTUM muss neu geladen werden, damit die Anwendung weiterhin korrekt funktioniert.",
+    "updateNow": "Jetzt aktualisieren",
+    "reloadApplication": "Anwendung neu laden"
+  },
+  "groups": {
+    "create": "Gruppe erstellen",
+    "join": "Gruppe beitreten",
+    "leave": "Gruppe verlassen"
+  }
+}

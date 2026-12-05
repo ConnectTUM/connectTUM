@@ -2,11 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { SwUpdate } from '@angular/service-worker';
+import { getTranslocoTestingModule } from './shared/testing/transloco-testing';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [App],
+      imports: [
+        App,
+        getTranslocoTestingModule()
+      ],
       providers: [
         provideRouter([]),
         {

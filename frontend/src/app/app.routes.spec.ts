@@ -4,11 +4,17 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
 import { Home } from './features/home/pages/home/home';
 import { NotFound } from './shared/pages/not-found/not-found';
+import { getTranslocoTestingModule } from './shared/testing/transloco-testing';
 
 describe('Application routing', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes)]
+      imports: [
+        getTranslocoTestingModule()
+      ],
+      providers: [
+        provideRouter(routes)
+      ]
     });
   });
 

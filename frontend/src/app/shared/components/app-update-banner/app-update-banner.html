@@ -1,42 +1,42 @@
 <div role="status" aria-live="polite" aria-atomic="true">
-  @if (appUpdateService.unrecoverable()) {
-    <div class="update-banner update-banner--warning">
-      <div class="update-message">
-        <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-        <span>
-          ConnectTUM needs to be reloaded to continue working correctly.
-        </span>
-      </div>
+  <ng-container *transloco="let t">
+    @if (appUpdateService.unrecoverable()) {
+      <div class="update-banner update-banner--warning">
+        <div class="update-message">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span>{{ t('appUpdate.unrecoverable') }}</span>
+        </div>
 
-      <button
-        pButton
-        type="button"
-        size="small"
-        severity="warn"
-        [disabled]="networkService.isOffline()"
-        (click)="appUpdateService.reloadApplication()"
-      >
-        <i class="pi pi-refresh" aria-hidden="true"></i>
-        <span pButtonLabel>Reload application</span>
-      </button>
-    </div>
-  } @else if (appUpdateService.updateAvailable()) {
-    <div class="update-banner">
-      <div class="update-message">
-        <i class="pi pi-info-circle" aria-hidden="true"></i>
-        <span>A new version of ConnectTUM is available.</span>
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="warn"
+          [disabled]="networkService.isOffline()"
+          (click)="appUpdateService.reloadApplication()"
+        >
+          <i class="pi pi-refresh" aria-hidden="true"></i>
+          {{ t('appUpdate.reloadApplication') }}
+        </button>
       </div>
+    } @else if (appUpdateService.updateAvailable()) {
+      <div class="update-banner">
+        <div class="update-message">
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          <span>{{ t('appUpdate.available') }}</span>
+        </div>
 
-      <button
-        pButton
-        type="button"
-        size="small"
-        [disabled]="networkService.isOffline()"
-        (click)="appUpdateService.reloadApplication()"
-      >
-        <i class="pi pi-refresh" aria-hidden="true"></i>
-        <span pButtonLabel>Update now</span>
-      </button>
-    </div>
-  }
+        <button
+          pButton
+          type="button"
+          size="small"
+          [disabled]="networkService.isOffline()"
+          (click)="appUpdateService.reloadApplication()"
+        >
+          <i class="pi pi-refresh" aria-hidden="true"></i>
+          {{ t('appUpdate.updateNow') }}
+        </button>
+      </div>
+    }
+  </ng-container>
 </div>

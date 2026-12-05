@@ -1,0 +1,46 @@
+{
+  "common": {
+    "appName": "ConnectTUM",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "loading": "Loading...",
+    "logout": "Log out"
+  },
+  "navigation": {
+    "studyGroups": "Study Groups",
+    "languagePractice": "Language Practice",
+    "myGroups": "My Groups",
+    "profile": "Profile",
+    "settings": "Settings",
+    "reports": "Reports",
+    "feedback": "Feedback"
+  },
+  "language": {
+    "title": "Language",
+    "english": "English",
+    "german": "Deutsch"
+  },
+  "home": {
+    "description": "Connect with fellow TUM students."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist or has been moved.",
+    "backToHome": "Back to home"
+  },
+  "offline": {
+    "message": "You're offline. Some features are temporarily unavailable."
+  },
+  "appUpdate": {
+    "available": "A new version of ConnectTUM is available.",
+    "unrecoverable": "ConnectTUM needs to be reloaded to continue working correctly.",
+    "updateNow": "Update now",
+    "reloadApplication": "Reload application"
+  },
+  "groups": {
+    "create": "Create group",
+    "join": "Join group",
+    "leave": "Leave group"
+  }
+}

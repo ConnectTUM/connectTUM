@@ -11,6 +11,10 @@ import { providePrimeNG } from 'primeng/config';
 import { ConnectTUMPreset } from './core/theme/connecttum.preset';
 import { routes } from './app.routes';
 import { ThemeService } from './core/theme/theme.service';
+import { provideHttpClient } from '@angular/common/http';
+import { provideTransloco } from '@jsverse/transloco';
+import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
+import { LanguageService } from './core/i18n/language.service';
 
 declare const PRIMEUI_LICENSE_KEY: string;
 
@@ -32,10 +36,22 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(() => {
       inject(ThemeService);
+      inject(LanguageService);
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000'
-    })
+    }),
+    provideHttpClient(),
+    provideTransloco({
+      config: {
+        availableLangs: ['en', 'de'],
+        defaultLang: 'en',
+        fallbackLang: 'en',
+        reRenderOnLangChange: true,
+        prodMode: !isDevMode()
+      },
+      loader: TranslocoHttpLoader
+    }),
   ]
 };
