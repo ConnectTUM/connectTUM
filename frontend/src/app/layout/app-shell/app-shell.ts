@@ -3,12 +3,14 @@ import { RouterOutlet } from '@angular/router';
 import { SidebarService } from '../services/sidebar.service';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { Sidebar } from '../components/sidebar/sidebar';
+import { Header } from '../components/header/header';
 
 @Component({
   imports: [
     RouterOutlet,
     TranslocoDirective,
-    Sidebar
+    Sidebar,
+    Header
   ],
   selector: 'app-shell',
   styleUrl: './app-shell.scss',

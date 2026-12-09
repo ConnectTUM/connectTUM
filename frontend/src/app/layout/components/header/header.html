@@ -1,0 +1,25 @@
+<div
+  *transloco="let t"
+  class="header"
+>
+  <div class="header-page">
+    <span class="header-title">
+      {{ t(titleKey()) }}
+    </span>
+  </div>
+
+  <div class="header-actions">
+    <a
+      class="header-profile"
+      routerLink="/profile"
+      [attr.aria-label]="t('header.viewProfile')"
+      [pTooltip]="t('header.viewProfile')"
+      tooltipPosition="bottom"
+    >
+      <i
+        class="pi pi-user"
+        aria-hidden="true"
+      ></i>
+    </a>
+  </div>
+</div>

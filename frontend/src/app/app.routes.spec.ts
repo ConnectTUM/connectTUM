@@ -12,6 +12,8 @@ import {
 } from './layout/navigation/navigation.config';
 import { signal } from '@angular/core';
 import { SidebarService } from './layout/services/sidebar.service';
+import { PageTitleService } from './layout/services/page-title.service';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('Application routing', () => {
   beforeEach(async () => {
@@ -148,5 +150,142 @@ describe('Application routing', () => {
     expect(
       harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()
     ).toBe('Page not found');
+  });
+
+  it('should resolve the default page title after the root redirect', async () => {
+    const harness = await RouterTestingHarness.create();
+    const pageTitleService = TestBed.inject(PageTitleService);
+
+    await harness.navigateByUrl('/', AppShell);
+
+    expect(pageTitleService.titleKey()).toBe('navigation.studyGroups');
+  });
+
+  it('should resolve the correct page title for every navigation destination', async () => {
+    const harness = await RouterTestingHarness.create();
+    const pageTitleService = TestBed.inject(PageTitleService);
+
+    const navigationItems = [
+      ...PRIMARY_NAVIGATION_ITEMS,
+      ...ADMIN_NAVIGATION_ITEMS
+    ];
+
+    for (const item of navigationItems) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(pageTitleService.titleKey()).toBe(item.labelKey);
+    }
+  });
+
+  it('should display the default header title after the root redirect', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Study Groups');
+  });
+
+  it('should display the correct header title for every navigation destination', async () => {
+    const harness = await RouterTestingHarness.create();
+    const transloco = TestBed.inject(TranslocoService);
+
+    const navigationItems = [
+      ...PRIMARY_NAVIGATION_ITEMS,
+      ...ADMIN_NAVIGATION_ITEMS
+    ];
+
+    for (const item of navigationItems) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(
+        harness.routeNativeElement
+          ?.querySelector('.header-title')
+          ?.textContent?.trim()
+      ).toBe(transloco.translate(item.labelKey));
+    }
+  });
+
+  it('should preserve the header component when navigating between feature pages', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const initialHeader =
+      harness.routeNativeElement?.querySelector('app-header');
+
+    expect(initialHeader).not.toBeNull();
+
+    await harness.navigateByUrl('/groups', AppShell);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-header')
+    ).toBe(initialHeader);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('My Groups');
+  });
+
+  it('should navigate to the profile page through the header profile link', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const profileLink =
+      harness.routeNativeElement
+        ?.querySelector<HTMLAnchorElement>('.header-profile');
+
+    expect(profileLink).not.toBeNull();
+
+    profileLink!.click();
+
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(router.url).toBe('/profile');
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-profile')
+    ).not.toBeNull();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Profile');
+  });
+
+  it('should preserve the active language in the header across navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    const transloco = TestBed.inject(TranslocoService);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    transloco.setActiveLang('de');
+
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Lerngruppen');
+
+    await harness.navigateByUrl('/groups', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Meine Gruppen');
   });
 });

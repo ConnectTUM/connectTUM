@@ -77,5 +77,8 @@
   },
   "accessibility": {
     "skipToMainContent": "Skip to main content"
+  },
+  "header": {
+    "viewProfile": "View your profile"
   }
 }

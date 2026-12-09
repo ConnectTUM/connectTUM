@@ -266,4 +266,43 @@ describe('AppShell', () => {
     ).toBe(false);
   });
 
+  it('should render the header component inside the header region', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('header.shell-header app-header')
+    ).not.toBeNull();
+  });
+
+  it('should display the fallback application title when no route is active', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('ConnectTUM');
+  });
+
+  it('should preserve the header component when toggling the sidebar', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    const initialHeader = element.querySelector('app-header');
+
+    expect(initialHeader).not.toBeNull();
+
+    collapsedState.set(true);
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('app-header')
+    ).toBe(initialHeader);
+
+    collapsedState.set(false);
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('app-header')
+    ).toBe(initialHeader);
+  });
+
 });
