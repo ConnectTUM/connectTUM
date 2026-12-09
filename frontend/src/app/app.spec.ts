@@ -37,4 +37,17 @@ describe('App', () => {
       fixture.nativeElement.querySelector('router-outlet')
     ).not.toBeNull();
   });
+
+  it('should contain the root router outlet inside the application viewport', () => {
+    const fixture = TestBed.createComponent(App);
+
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.app-viewport > router-outlet')
+    ).not.toBeNull();
+  });
+
 });

@@ -1,7 +1,148 @@
+@use 'styles/index' as s;
+
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+
+  flex: 1 1 0;
+
+  min-width: 0;
+  min-height: 0;
+
+  position: relative;
+}
+
+.skip-link {
+  position: absolute;
+
+  inset-block-start: var(--app-space-3);
+  inset-inline-start: var(--app-space-3);
+
+  z-index: 10;
+
+  padding: var(--app-space-3) var(--app-space-4);
+
+  border-radius: var(--app-radius-md);
+
+  background-color: var(--app-color-primary);
+  color: var(--app-color-on-primary);
+
+  font-weight: var(--app-font-weight-medium);
+  text-decoration: none;
+
+  &:not(:focus) {
+    width: 1px;
+    height: 1px;
+
+    padding: 0;
+
+    overflow: hidden;
+    clip-path: inset(50%);
+
+    white-space: nowrap;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-color-text);
+    outline-offset: 3px;
+  }
+}
+
+.app-shell {
+  display: grid;
+
+  grid-template-columns: minmax(0, 1fr);
+
+  grid-template-rows:
+    var(--app-header-height)
+    minmax(0, 1fr)
+    auto;
+
+  grid-template-areas:
+    'header'
+    'content'
+    'bottom-navigation';
+
+  flex: 1 1 0;
+
+  min-width: 0;
+  min-height: 0;
+
+  background-color: var(--app-color-background);
+}
+
+.shell-sidebar {
+  display: none;
+
+  grid-area: sidebar;
+
+  background-color: var(--app-color-surface);
+  border-inline-end: 1px solid var(--app-color-border);
+}
+
+.shell-header {
+  grid-area: header;
+
+  min-width: 0;
+
+  background-color: var(--app-color-surface);
+  border-block-end: 1px solid var(--app-color-border);
 }
 
 .shell-content {
+  grid-area: content;
+
+  min-width: 0;
+  min-height: 0;
+
   padding-block: var(--app-space-8);
+
+  overflow: auto;
 }
+
+.shell-bottom-navigation {
+  grid-area: bottom-navigation;
+
+  min-height: var(--app-bottom-navigation-height);
+
+  padding-block-end: env(safe-area-inset-bottom, 0px);
+
+  background-color: var(--app-color-surface);
+  border-block-start: 1px solid var(--app-color-border);
+}
+
+@include s.respond-to(md) {
+  .app-shell {
+    grid-template-columns:
+      var(--app-sidebar-width)
+      minmax(0, 1fr);
+
+    grid-template-rows:
+      var(--app-header-height)
+      minmax(0, 1fr);
+
+    grid-template-areas:
+      'sidebar header'
+      'sidebar content';
+
+    &.sidebar-collapsed {
+      grid-template-columns:
+        var(--app-sidebar-collapsed-width)
+        minmax(0, 1fr);
+    }
+  }
+
+  .shell-sidebar {
+    display: block;
+
+    min-height: 0;
+
+    overflow-y: auto;
+  }
+
+  .shell-bottom-navigation {
+    display: none;
+  }
+}
+
+

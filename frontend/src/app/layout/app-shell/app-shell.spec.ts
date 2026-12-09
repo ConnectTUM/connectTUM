@@ -2,15 +2,33 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AppShell } from './app-shell';
+import {signal, WritableSignal} from '@angular/core';
+import {SidebarService} from '../services/sidebar.service';
+import { getTranslocoTestingModule } from '../../shared/testing/transloco-testing';
 
 describe('AppShell', () => {
   let component: AppShell;
   let fixture: ComponentFixture<AppShell>;
+  let collapsedState: WritableSignal<boolean>;
+
 
   beforeEach(async () => {
+    collapsedState = signal(false);
+
     await TestBed.configureTestingModule({
-      imports: [AppShell],
-      providers: [provideRouter([])]
+      imports: [
+        AppShell,
+        getTranslocoTestingModule()
+      ],
+      providers: [
+        provideRouter([]),
+        {
+          provide: SidebarService,
+          useValue: {
+            isCollapsed: collapsedState.asReadonly()
+          }
+        }
+      ]
     }).compileComponents();
 
     fixture = TestBed.createComponent(AppShell);
@@ -43,5 +61,134 @@ describe('AppShell', () => {
 
     expect(element.querySelector('main .app-container'))
       .not.toBeNull();
+  });
+
+  it('should provide the application shell layout', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('.app-shell'))
+      .not.toBeNull();
+  });
+
+  it('should provide a sidebar region', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('aside.shell-sidebar'))
+      .not.toBeNull();
+  });
+
+  it('should provide a header region', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('header.shell-header'))
+      .not.toBeNull();
+  });
+
+  it('should provide a bottom navigation region', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('.shell-bottom-navigation'))
+      .not.toBeNull();
+  });
+
+  it('should allow the main content to receive programmatic focus', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('main#main-content')
+        ?.getAttribute('tabindex')
+    ).toBe('-1');
+  });
+
+  it('should not apply the collapsed class when the sidebar is expanded', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.app-shell')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(false);
+  });
+
+  it('should apply the collapsed class when the sidebar is collapsed', () => {
+    collapsedState.set(true);
+
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.app-shell')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(true);
+  });
+
+  it('should remove the collapsed class when the sidebar is expanded again', () => {
+    collapsedState.set(true);
+    fixture.detectChanges();
+
+    collapsedState.set(false);
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.app-shell')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(false);
+  });
+
+  it('should provide a skip-navigation link', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('a.skip-link'))
+      .not.toBeNull();
+  });
+
+  it('should display the translated skip-navigation label', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.skip-link')
+        ?.textContent?.trim()
+    ).toBe('Skip to main content');
+  });
+
+  it('should target the main content landmark', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.skip-link')
+        ?.getAttribute('href')
+    ).toBe('#main-content');
+  });
+
+  it('should focus the main content when the skip link is activated', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    const skipLink =
+      element.querySelector<HTMLAnchorElement>('.skip-link')!;
+
+    const mainContent =
+      element.querySelector<HTMLElement>('#main-content')!;
+
+    skipLink.click();
+
+    expect(document.activeElement).toBe(mainContent);
+  });
+
+  it('should prevent default fragment navigation when skipping to main content', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    const skipLink =
+      element.querySelector<HTMLAnchorElement>('.skip-link')!;
+
+    const event = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true
+    });
+
+    skipLink.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
   });
 });

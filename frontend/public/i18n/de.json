@@ -70,5 +70,8 @@
     "feedback": {
       "description": "Prüfe das Feedback der ConnectTUM-Nutzer."
     }
+  },
+  "accessibility": {
+    "skipToMainContent": "Zum Hauptinhalt springen"
   }
 }

@@ -10,12 +10,22 @@ import {
   ADMIN_NAVIGATION_ITEMS,
   PRIMARY_NAVIGATION_ITEMS
 } from './layout/navigation/navigation.config';
+import { signal } from '@angular/core';
+import { SidebarService } from './layout/services/sidebar.service';
 
 describe('Application routing', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
-      providers: [provideRouter(routes)]
+      providers: [
+        provideRouter(routes),
+        {
+          provide: SidebarService,
+          useValue: {
+            isCollapsed: signal(false).asReadonly()
+          }
+        }
+      ]
     }).compileComponents();
   });
 
