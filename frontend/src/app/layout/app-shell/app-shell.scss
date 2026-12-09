@@ -130,6 +130,13 @@
         var(--app-sidebar-collapsed-width)
         minmax(0, 1fr);
     }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        grid-template-columns
+        var(--app-duration-normal)
+        ease-in-out;
+    }
   }
 
   .shell-sidebar {
@@ -137,6 +144,7 @@
 
     min-height: 0;
 
+    overflow-x: hidden;
     overflow-y: auto;
   }
 

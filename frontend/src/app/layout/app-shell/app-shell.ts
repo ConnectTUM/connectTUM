@@ -2,9 +2,14 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SidebarService } from '../services/sidebar.service';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { Sidebar } from '../components/sidebar/sidebar';
 
 @Component({
-  imports: [RouterOutlet, TranslocoDirective],
+  imports: [
+    RouterOutlet,
+    TranslocoDirective,
+    Sidebar
+  ],
   selector: 'app-shell',
   styleUrl: './app-shell.scss',
   templateUrl: './app-shell.html',

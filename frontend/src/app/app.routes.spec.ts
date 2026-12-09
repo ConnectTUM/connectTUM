@@ -22,7 +22,8 @@ describe('Application routing', () => {
         {
           provide: SidebarService,
           useValue: {
-            isCollapsed: signal(false).asReadonly()
+            isCollapsed: signal(false).asReadonly(),
+            toggle: () => undefined
           }
         }
       ]

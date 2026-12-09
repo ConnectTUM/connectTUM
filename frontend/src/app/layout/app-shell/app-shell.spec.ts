@@ -25,7 +25,10 @@ describe('AppShell', () => {
         {
           provide: SidebarService,
           useValue: {
-            isCollapsed: collapsedState.asReadonly()
+            isCollapsed: collapsedState.asReadonly(),
+            toggle: () => {
+              collapsedState.update(value => !value);
+            }
           }
         }
       ]
@@ -191,4 +194,76 @@ describe('AppShell', () => {
 
     expect(event.defaultPrevented).toBe(true);
   });
+
+  it('should render the sidebar component inside the sidebar region', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('aside.shell-sidebar app-sidebar')
+    ).not.toBeNull();
+  });
+
+  it('should collapse the application shell when the sidebar toggle is clicked', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    const toggleButton =
+      element.querySelector<HTMLButtonElement>('.sidebar-toggle')!;
+
+    toggleButton.click();
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('.app-shell')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(true);
+  });
+
+  it('should expand the application shell when the sidebar is toggled again', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    const toggleButton =
+      element.querySelector<HTMLButtonElement>('.sidebar-toggle')!;
+
+    toggleButton.click();
+    fixture.detectChanges();
+
+    toggleButton.click();
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('.app-shell')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(false);
+  });
+
+  it('should synchronize the sidebar and application shell collapsed states', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    collapsedState.set(true);
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('.app-shell')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(true);
+
+    expect(
+      element.querySelector('.sidebar')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(true);
+
+    collapsedState.set(false);
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('.app-shell')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(false);
+
+    expect(
+      element.querySelector('.sidebar')
+        ?.classList.contains('sidebar-collapsed')
+    ).toBe(false);
+  });
+
 });

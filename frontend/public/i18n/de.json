@@ -14,7 +14,11 @@
     "profile": "Profil",
     "settings": "Einstellungen",
     "reports": "Meldungen",
-    "feedback": "Feedback"
+    "feedback": "Feedback",
+    "mainNavigation": "Hauptnavigation",
+    "adminNavigation": "Administration",
+    "expandSidebar": "Seitenleiste erweitern",
+    "collapseSidebar": "Seitenleiste einklappen"
   },
   "language": {
     "title": "Sprache",
