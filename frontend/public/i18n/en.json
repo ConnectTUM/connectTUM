@@ -66,9 +66,6 @@
     "profile": {
       "description": "View and manage your personal profile."
     },
-    "settings": {
-      "description": "Manage your application preferences."
-    },
     "reports": {
       "description": "Review reported content and take appropriate moderation actions."
     },
@@ -82,5 +79,20 @@
   "header": {
     "viewProfile": "View your profile",
     "administrationMenu": "Administration menu"
+  },
+  "settings": {
+    "description": "Customize your ConnectTUM experience.",
+    "appearance": {
+      "title": "Appearance",
+      "description": "Choose how ConnectTUM looks on your device.",
+      "theme": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "language": {
+      "description": "Choose your preferred application language.",
+      "applicationLanguage": "Application language"
+    }
   }
 }

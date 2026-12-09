@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from './app.routes';
 import { AppShell } from './layout/app-shell/app-shell';
 import { NotFound } from './shared/pages/not-found/not-found';
@@ -14,9 +14,28 @@ import { signal } from '@angular/core';
 import { SidebarService } from './layout/services/sidebar.service';
 import { PageTitleService } from './layout/services/page-title.service';
 import { TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from './core/theme/theme.service';
+import { LanguageService } from './core/i18n/language.service';
 
 describe('Application routing', () => {
   beforeEach(async () => {
+    localStorage.setItem('connecttum.theme', 'system');
+    localStorage.setItem('connecttum.language', 'en');
+
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      }))
+    );
+
     await TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
@@ -30,6 +49,21 @@ describe('Application routing', () => {
         }
       ]
     }).compileComponents();
+
+    TestBed.inject(ThemeService);
+    TestBed.inject(LanguageService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+
+    localStorage.removeItem('connecttum.theme');
+    localStorage.removeItem('connecttum.language');
+
+    document.documentElement.classList.remove('app-dark');
+    document.documentElement.removeAttribute('lang');
+
+    vi.unstubAllGlobals();
   });
 
   it('should redirect the root route to study groups', async () => {
@@ -417,5 +451,421 @@ describe('Application routing', () => {
         )
       ).toBeNull();
     }
+  });
+
+  async function refreshSettings(
+    harness: RouterTestingHarness
+  ): Promise<void> {
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    harness.detectChanges();
+  }
+
+  async function selectSettingsOption(
+    harness: RouterTestingHarness,
+    groupLabelId: string,
+    optionLabel: string
+  ): Promise<void> {
+    const group = harness.routeNativeElement
+      ?.querySelector<HTMLElement>(
+        `p-selectbutton[aria-labelledby="${groupLabelId}"]`
+      );
+
+    expect(group).not.toBeNull();
+    expect(group).toBeDefined();
+
+    const option = Array.from(
+      group!.querySelectorAll<HTMLElement>('[role="button"]')
+    ).find(
+      button => button.textContent?.trim() === optionLabel
+    );
+
+    expect(option).toBeDefined();
+
+    option!.click();
+
+    await refreshSettings(harness);
+  }
+
+  function getSelectedSettingsOptions(
+    harness: RouterTestingHarness,
+    groupLabelId: string
+  ): string[] {
+    const group = harness.routeNativeElement
+      ?.querySelector<HTMLElement>(
+        `p-selectbutton[aria-labelledby="${groupLabelId}"]`
+      );
+
+    expect(group).not.toBeNull();
+    expect(group).toBeDefined();
+
+    return Array.from(
+      group!.querySelectorAll<HTMLElement>(
+        '[role="button"][aria-pressed="true"]'
+      )
+    ).map(option => option.textContent?.trim() ?? '');
+  }
+
+  it('should navigate to Settings through the sidebar', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const settingsLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.sidebar-link[href="/settings"]'
+      );
+
+    expect(settingsLink).not.toBeNull();
+    expect(settingsLink).toBeDefined();
+
+    settingsLink!.click();
+
+    await harness.fixture.whenStable();
+    await refreshSettings(harness);
+
+    expect(router.url).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-settings')
+    ).not.toBeNull();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Settings');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.sidebar-link-active')
+        ?.getAttribute('href')
+    ).toBe('/settings');
+  });
+
+  it('should navigate to Settings through the bottom navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const settingsLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.bottom-navigation-link[href="/settings"]'
+      );
+
+    expect(settingsLink).not.toBeNull();
+    expect(settingsLink).toBeDefined();
+
+    settingsLink!.click();
+
+    await harness.fixture.whenStable();
+    await refreshSettings(harness);
+
+    expect(router.url).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-settings')
+    ).not.toBeNull();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.sidebar-link-active')
+        ?.getAttribute('href')
+    ).toBe('/settings');
+  });
+
+  it('should update the header title when changing language through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Einstellungen');
+
+    expect(TestBed.inject(LanguageService).language()).toBe('de');
+
+    expect(document.documentElement.lang).toBe('de');
+
+    expect(localStorage.getItem('connecttum.language')).toBe('de');
+  });
+
+  it('should update sidebar navigation labels when changing language through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    const labels = Array.from(
+      harness.routeNativeElement!.querySelectorAll(
+        '.sidebar-link-label'
+      )
+    ).map(label => label.textContent?.trim());
+
+    expect(labels).toEqual([
+      'Lerngruppen',
+      'Sprachpraxis',
+      'Meine Gruppen',
+      'Profil',
+      'Einstellungen'
+    ]);
+  });
+
+  it('should update bottom navigation labels when changing language through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    const labels = Array.from(
+      harness.routeNativeElement!.querySelectorAll(
+        '.bottom-navigation-label'
+      )
+    ).map(label => label.textContent?.trim());
+
+    expect(labels).toEqual([
+      'Lernen',
+      'Sprache',
+      'Gruppen',
+      'Profil',
+      'Optionen'
+    ]);
+  });
+
+  it('should preserve the language selected in Settings across feature navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Lerngruppen');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('app-study-groups h1')
+        ?.textContent?.trim()
+    ).toBe('Lerngruppen');
+
+    expect(TestBed.inject(LanguageService).language()).toBe('de');
+
+    expect(localStorage.getItem('connecttum.language')).toBe('de');
+  });
+
+  it('should restore the selected language when returning to Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    await harness.navigateByUrl('/groups', AppShell);
+    await harness.navigateByUrl('/settings', AppShell);
+
+    await refreshSettings(harness);
+
+    expect(
+      getSelectedSettingsOptions(harness, 'language-label')
+    ).toEqual(['Deutsch']);
+  });
+
+  it('should apply and persist theme changes made through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+    const themeService = TestBed.inject(ThemeService);
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    expect(themeService.preference()).toBe('dark');
+    expect(themeService.resolvedTheme()).toBe('dark');
+
+    expect(
+      document.documentElement.classList.contains('app-dark')
+    ).toBe(true);
+
+    expect(localStorage.getItem('connecttum.theme')).toBe('dark');
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Light'
+    );
+
+    expect(themeService.preference()).toBe('light');
+    expect(themeService.resolvedTheme()).toBe('light');
+
+    expect(
+      document.documentElement.classList.contains('app-dark')
+    ).toBe(false);
+
+    expect(localStorage.getItem('connecttum.theme')).toBe('light');
+  });
+
+  it('should preserve the theme selected in Settings across feature navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    await harness.navigateByUrl('/groups', AppShell);
+
+    expect(TestBed.inject(ThemeService).preference()).toBe('dark');
+
+    expect(
+      document.documentElement.classList.contains('app-dark')
+    ).toBe(true);
+
+    expect(localStorage.getItem('connecttum.theme')).toBe('dark');
+  });
+
+  it('should restore the selected theme when returning to Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    await harness.navigateByUrl('/profile', AppShell);
+    await harness.navigateByUrl('/settings', AppShell);
+
+    await refreshSettings(harness);
+
+    expect(
+      getSelectedSettingsOptions(harness, 'theme-label')
+    ).toEqual(['Dark']);
+  });
+
+  it('should preserve the application shell when changing preferences', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    const initialShell =
+      harness.routeNativeElement?.querySelector('.app-shell');
+
+    const initialHeader =
+      harness.routeNativeElement?.querySelector('app-header');
+
+    const initialSidebar =
+      harness.routeNativeElement?.querySelector('app-sidebar');
+
+    const initialBottomNavigation =
+      harness.routeNativeElement?.querySelector(
+        'app-bottom-navigation'
+      );
+
+    const initialSettings =
+      harness.routeNativeElement?.querySelector('app-settings');
+
+    expect(initialShell).toBeTruthy();
+    expect(initialHeader).toBeTruthy();
+    expect(initialSidebar).toBeTruthy();
+    expect(initialBottomNavigation).toBeTruthy();
+    expect(initialSettings).toBeTruthy();
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    expect(router.url).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement?.querySelector('.app-shell')
+    ).toBe(initialShell);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-header')
+    ).toBe(initialHeader);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-sidebar')
+    ).toBe(initialSidebar);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-bottom-navigation')
+    ).toBe(initialBottomNavigation);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-settings')
+    ).toBe(initialSettings);
+
+    expect(TestBed.inject(ThemeService).preference()).toBe('dark');
+    expect(TestBed.inject(LanguageService).language()).toBe('de');
   });
 });

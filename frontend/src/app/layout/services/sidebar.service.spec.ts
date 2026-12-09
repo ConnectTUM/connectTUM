@@ -10,265 +10,228 @@ import {
 import { SidebarService } from './sidebar.service';
 
 describe('SidebarService', () => {
-  const storageKey = 'connecttum.sidebar';
+  let matches: boolean;
 
-  let mediaQuery: MediaQueryList;
   let changeListener:
-    ((event: MediaQueryListEvent) => void) | undefined;
+    | ((event: MediaQueryListEvent) => void)
+    | undefined;
 
-  const addEventListener = vi.fn();
+  const addEventListener = vi.fn(
+    (
+      type: string,
+      listener: (event: MediaQueryListEvent) => void
+    ) => {
+      if (type === 'change') {
+        changeListener = listener;
+      }
+    }
+  );
+
   const removeEventListener = vi.fn();
 
-  function mockViewport(isDesktop: boolean): void {
-    mediaQuery = {
-      matches: isDesktop,
-      media: '(min-width: 1024px)',
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener,
-      removeEventListener,
-      dispatchEvent: vi.fn()
-    };
-
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn().mockReturnValue(mediaQuery)
-    );
-  }
-
-  function simulateViewportChange(isDesktop: boolean): void {
-    changeListener?.({
-      matches: isDesktop,
-      media: mediaQuery.media
-    } as MediaQueryListEvent);
-  }
-
   beforeEach(() => {
-    localStorage.removeItem(storageKey);
+    matches = true;
+    changeListener = undefined;
 
     vi.clearAllMocks();
 
-    changeListener = undefined;
-
-    addEventListener.mockImplementation(
-      (
-        type: string,
-        listener: (event: MediaQueryListEvent) => void
-      ) => {
-        if (type === 'change') {
-          changeListener = listener;
-        }
-      }
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches,
+        media: query,
+        onchange: null,
+        addEventListener,
+        removeEventListener,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      }))
     );
-
-    mockViewport(true);
 
     TestBed.configureTestingModule({});
   });
 
   afterEach(() => {
     TestBed.resetTestingModule();
-
-    vi.restoreAllMocks();
     vi.unstubAllGlobals();
-
-    localStorage.removeItem(storageKey);
   });
 
-  it('should be created', () => {
+  function simulateViewportChange(isDesktop: boolean): void {
+    matches = isDesktop;
+
+    changeListener?.({
+      matches: isDesktop,
+      media: '(min-width: 1024px)'
+    } as MediaQueryListEvent);
+  }
+
+  it('should create', () => {
     const service = TestBed.inject(SidebarService);
 
     expect(service).toBeTruthy();
   });
 
-  it('should default to the automatic preference', () => {
-    const service = TestBed.inject(SidebarService);
+  it('should use the configured desktop breakpoint', () => {
+    TestBed.inject(SidebarService);
 
-    expect(service.preference()).toBe('auto');
+    expect(window.matchMedia).toHaveBeenCalledWith(
+      '(min-width: 1024px)'
+    );
   });
 
-  it('should be expanded by default on desktop', () => {
+  it('should initially expand the sidebar on desktop', () => {
+    matches = true;
+
     const service = TestBed.inject(SidebarService);
 
     expect(service.isCollapsed()).toBe(false);
   });
 
-  it('should be collapsed by default below the desktop breakpoint', () => {
-    mockViewport(false);
+  it('should initially collapse the sidebar below the desktop breakpoint', () => {
+    matches = false;
 
     const service = TestBed.inject(SidebarService);
 
     expect(service.isCollapsed()).toBe(true);
-  });
-
-  it('should restore a stored collapsed preference', () => {
-    localStorage.setItem(storageKey, 'collapsed');
-
-    const service = TestBed.inject(SidebarService);
-
-    expect(service.preference()).toBe('collapsed');
-    expect(service.isCollapsed()).toBe(true);
-  });
-
-  it('should restore a stored expanded preference', () => {
-    mockViewport(false);
-
-    localStorage.setItem(storageKey, 'expanded');
-
-    const service = TestBed.inject(SidebarService);
-
-    expect(service.preference()).toBe('expanded');
-    expect(service.isCollapsed()).toBe(false);
-  });
-
-  it('should fall back to auto for an invalid stored preference', () => {
-    localStorage.setItem(storageKey, 'invalid');
-
-    const service = TestBed.inject(SidebarService);
-
-    expect(service.preference()).toBe('auto');
-    expect(service.isCollapsed()).toBe(false);
   });
 
   it('should collapse an expanded sidebar when toggled', () => {
+    matches = true;
+
     const service = TestBed.inject(SidebarService);
 
     service.toggle();
 
-    expect(service.preference()).toBe('collapsed');
     expect(service.isCollapsed()).toBe(true);
   });
 
   it('should expand a collapsed sidebar when toggled', () => {
-    mockViewport(false);
+    matches = false;
 
     const service = TestBed.inject(SidebarService);
 
     service.toggle();
 
-    expect(service.preference()).toBe('expanded');
     expect(service.isCollapsed()).toBe(false);
   });
 
-  it('should persist the selected preference', () => {
+  it('should restore the original state when toggled twice', () => {
     const service = TestBed.inject(SidebarService);
-
-    service.setPreference('collapsed');
-
-    expect(localStorage.getItem(storageKey))
-      .toBe('collapsed');
-  });
-
-  it('should persist preference changes made through toggle', () => {
-    const service = TestBed.inject(SidebarService);
+    const initialState = service.isCollapsed();
 
     service.toggle();
-
-    expect(localStorage.getItem(storageKey))
-      .toBe('collapsed');
-
     service.toggle();
 
-    expect(localStorage.getItem(storageKey))
-      .toBe('expanded');
+    expect(service.isCollapsed()).toBe(initialState);
   });
 
-  it('should react to viewport changes in automatic mode', () => {
-    const service = TestBed.inject(SidebarService);
+  it('should collapse when crossing below the desktop breakpoint', () => {
+    matches = true;
 
-    expect(service.isCollapsed()).toBe(false);
+    const service = TestBed.inject(SidebarService);
 
     simulateViewportChange(false);
 
     expect(service.isCollapsed()).toBe(true);
+  });
+
+  it('should expand when crossing above the desktop breakpoint', () => {
+    matches = false;
+
+    const service = TestBed.inject(SidebarService);
 
     simulateViewportChange(true);
 
     expect(service.isCollapsed()).toBe(false);
   });
 
-  it('should remain expanded when explicitly expanded', () => {
+  it('should restore the desktop default after a manual override', () => {
+    matches = false;
+
     const service = TestBed.inject(SidebarService);
 
-    service.setPreference('expanded');
-
-    simulateViewportChange(false);
+    service.toggle();
 
     expect(service.isCollapsed()).toBe(false);
-  });
-
-  it('should remain collapsed when explicitly collapsed', () => {
-    mockViewport(false);
-
-    const service = TestBed.inject(SidebarService);
-
-    service.setPreference('collapsed');
 
     simulateViewportChange(true);
+    simulateViewportChange(false);
+    simulateViewportChange(true);
+
+    expect(service.isCollapsed()).toBe(false);
+  });
+
+  it('should restore the tablet default after a manual override', () => {
+    matches = true;
+
+    const service = TestBed.inject(SidebarService);
+
+    service.toggle();
+
+    expect(service.isCollapsed()).toBe(true);
+
+    simulateViewportChange(false);
+    simulateViewportChange(true);
+    simulateViewportChange(false);
 
     expect(service.isCollapsed()).toBe(true);
   });
 
-  it('should restore responsive behaviour when switching back to auto', () => {
+  it('should allow manual toggling after a viewport change', () => {
     const service = TestBed.inject(SidebarService);
-
-    service.setPreference('expanded');
 
     simulateViewportChange(false);
 
+    expect(service.isCollapsed()).toBe(true);
+
+    service.toggle();
+
     expect(service.isCollapsed()).toBe(false);
-
-    service.setPreference('auto');
-
-    expect(service.preference()).toBe('auto');
-    expect(service.isCollapsed()).toBe(true);
-    expect(localStorage.getItem(storageKey)).toBe('auto');
   });
 
-  it('should fall back to auto when reading local storage fails', () => {
-    vi.spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => {
-        throw new Error('Storage unavailable');
-      });
+  it('should register a media query change listener', () => {
+    TestBed.inject(SidebarService);
 
-    const service = TestBed.inject(SidebarService);
+    expect(addEventListener).toHaveBeenCalledTimes(1);
 
-    expect(service.preference()).toBe('auto');
+    expect(addEventListener).toHaveBeenCalledWith(
+      'change',
+      expect.any(Function)
+    );
   });
 
-  it('should update the preference even when writing to local storage fails', () => {
-    const service = TestBed.inject(SidebarService);
-
-    vi.spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => {
-        throw new Error('Storage unavailable');
-      });
-
-    expect(() => service.setPreference('collapsed'))
-      .not.toThrow();
-
-    expect(service.preference()).toBe('collapsed');
-    expect(service.isCollapsed()).toBe(true);
-  });
-
-  it('should remove the media query listener on destruction', () => {
+  it('should remove the media query listener when destroyed', () => {
     TestBed.inject(SidebarService);
 
     const registeredListener = changeListener;
 
     expect(registeredListener).toBeDefined();
 
-    expect(addEventListener).toHaveBeenCalledWith(
-      'change',
-      registeredListener
-    );
-
     TestBed.resetTestingModule();
+
+    expect(removeEventListener).toHaveBeenCalledTimes(1);
 
     expect(removeEventListener).toHaveBeenCalledWith(
       'change',
       registeredListener
     );
+  });
+
+  it('should restore the responsive default when recreated', () => {
+    matches = true;
+
+    const service = TestBed.inject(SidebarService);
+
+    service.toggle();
+
+    expect(service.isCollapsed()).toBe(true);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+
+    const recreatedService = TestBed.inject(SidebarService);
+
+    expect(recreatedService.isCollapsed()).toBe(false);
   });
 });
