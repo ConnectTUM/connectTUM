@@ -5,9 +5,10 @@ from app.core.config import Settings
 
 
 @pytest.fixture(autouse=True)
-def isolate_refresh_cookie_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+def isolate_settings_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("REFRESH_COOKIE_SECURE", raising=False)
     monkeypatch.delenv("REFRESH_COOKIE_MAX_AGE_SECONDS", raising=False)
+    monkeypatch.delenv("FRONTEND_URL", raising=False)
 
 
 def test_refresh_cookie_is_secure_by_default() -> None:
@@ -85,5 +86,70 @@ def test_refresh_cookie_rejects_invalid_max_age(
     with pytest.raises(
         ValidationError,
         match="refresh_cookie_max_age_seconds",
+    ):
+        Settings(_env_file=None)
+
+
+def test_frontend_url_default():
+    settings = Settings(_env_file=None)
+
+    assert settings.frontend_url == "http://localhost:4200"
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost:4200",
+        "http://127.0.0.1:4200",
+        "https://connecttum.example.com",
+        "https://connecttum.example.com:8443",
+        "http://[::1]:4200",
+    ],
+)
+def test_frontend_url_accepts_valid_origins(
+    monkeypatch: pytest.MonkeyPatch,
+    origin: str,
+):
+    monkeypatch.setenv("FRONTEND_URL", origin)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.frontend_url == origin
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "",
+        "null",
+        "*",
+        "localhost:4200",
+        "ftp://localhost",
+        "http://",
+        "http://localhost:4200/",
+        "http://localhost:4200/settings",
+        "http://localhost:4200?tab=profile",
+        "http://localhost:4200#profile",
+        "http://user:password@localhost:4200",
+        "http://localhost:invalid",
+        "http://localhost:65536",
+        "http://localhost:0",
+        "http://localhost:",
+        "http://localhost:80",
+        "https://connecttum.example.com:443",
+        " http://localhost:4200",
+        "http://localhost:4200 ",
+        "http://LOCALHOST:4200",
+    ],
+)
+def test_frontend_url_rejects_invalid_origins(
+    monkeypatch: pytest.MonkeyPatch,
+    origin: str,
+):
+    monkeypatch.setenv("FRONTEND_URL", origin)
+
+    with pytest.raises(
+        ValidationError,
+        match="frontend_url",
     ):
         Settings(_env_file=None)
