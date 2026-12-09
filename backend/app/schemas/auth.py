@@ -57,8 +57,15 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str = Field(min_length=1)
 
 
-class AuthResponse(BaseModel):
+class AccessTokenResponse(BaseModel):
     access_token: str
-    refresh_token: str
     expires_in: int
     token_type: str = "bearer"
+
+
+class AuthSession(AccessTokenResponse):
+    refresh_token: str
+
+
+class AuthResponse(AuthSession):
+    pass

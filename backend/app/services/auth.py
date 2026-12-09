@@ -8,7 +8,7 @@ from app.models.pending_registration import PendingRegistration
 from app.models.profile import Profile
 from app.models.user import User
 from app.schemas.auth import (
-    AuthResponse,
+    AuthSession,
     LoginRequest,
     RegisterRequest,
     ResendCodeRequest,
@@ -129,7 +129,7 @@ async def register(
 async def verify_email(
     session: AsyncSession,
     payload: VerifyEmailRequest,
-) -> AuthResponse:
+) -> AuthSession:
     pending = await session.get(
         PendingRegistration,
         payload.email,
@@ -153,7 +153,7 @@ async def verify_email(
             detail="Invalid authentication service response",
         )
 
-    response = AuthResponse.model_validate(
+    response = AuthSession.model_validate(
         verification,
         from_attributes=True,
     )
@@ -193,13 +193,13 @@ async def resend_code(
 async def login(
     session: AsyncSession,
     payload: LoginRequest,
-) -> AuthResponse:
+) -> AuthSession:
     authentication = await supabase_auth.sign_in(
         payload.email,
         payload.password,
     )
 
-    response = AuthResponse.model_validate(
+    response = AuthSession.model_validate(
         authentication,
         from_attributes=True,
     )
@@ -237,7 +237,7 @@ def check_account_status(user: User) -> None:
 async def refresh(
     session: AsyncSession,
     payload: RefreshTokenRequest,
-) -> AuthResponse:
+) -> AuthSession:
     authentication = await supabase_auth.refresh_session(payload.refresh_token)
 
     user = await session.get(User, authentication.user.id)
@@ -250,7 +250,7 @@ async def refresh(
 
     check_account_status(user)
 
-    return AuthResponse.model_validate(
+    return AuthSession.model_validate(
         authentication,
         from_attributes=True,
     )

@@ -2,6 +2,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.auth import (
+    AccessTokenResponse,
+    AuthResponse,
+    AuthSession,
     LoginRequest,
     RegisterRequest,
     ResendCodeRequest,
@@ -249,3 +252,113 @@ def test_refresh_token_request_null_token():
 def test_refresh_token_request_invalid_type():
     with pytest.raises(ValidationError):
         RefreshTokenRequest.model_validate({"refresh_token": 123456})
+
+
+@pytest.fixture
+def auth_session_data():
+    return {
+        "access_token": "test-access-token",
+        "refresh_token": "test-refresh-token",
+        "expires_in": 3600,
+        "token_type": "bearer",
+    }
+
+
+def test_auth_session_contains_both_tokens(auth_session_data):
+    session = AuthSession(**auth_session_data)
+
+    assert session.access_token == "test-access-token"
+    assert session.refresh_token == "test-refresh-token"
+    assert session.expires_in == 3600
+    assert session.token_type == "bearer"
+
+
+def test_auth_session_serialization_preserves_both_tokens(auth_session_data):
+    session = AuthSession(**auth_session_data)
+
+    assert session.model_dump() == auth_session_data
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["access_token", "refresh_token", "expires_in"],
+)
+def test_auth_session_requires_mandatory_fields(auth_session_data, field):
+    del auth_session_data[field]
+
+    with pytest.raises(ValidationError):
+        AuthSession(**auth_session_data)
+
+
+def test_auth_session_defaults_to_bearer_token_type(auth_session_data):
+    del auth_session_data["token_type"]
+
+    session = AuthSession(**auth_session_data)
+
+    assert session.token_type == "bearer"
+
+
+def test_access_token_response_does_not_require_refresh_token():
+    response = AccessTokenResponse(
+        access_token="test-access-token",
+        expires_in=3600,
+    )
+
+    assert response.access_token == "test-access-token"
+    assert response.expires_in == 3600
+    assert response.token_type == "bearer"
+
+
+def test_access_token_response_excludes_refresh_token(auth_session_data):
+    response = AccessTokenResponse.model_validate(auth_session_data)
+
+    assert response.model_dump() == {
+        "access_token": "test-access-token",
+        "expires_in": 3600,
+        "token_type": "bearer",
+    }
+
+
+def test_access_token_response_can_be_created_from_auth_session(
+    auth_session_data,
+):
+    session = AuthSession(**auth_session_data)
+
+    response = AccessTokenResponse.model_validate(
+        session.model_dump(),
+    )
+
+    assert response.model_dump() == {
+        "access_token": "test-access-token",
+        "expires_in": 3600,
+        "token_type": "bearer",
+    }
+
+
+def test_access_token_response_schema_does_not_expose_refresh_token():
+    schema = AccessTokenResponse.model_json_schema()
+
+    assert set(schema["properties"]) == {
+        "access_token",
+        "expires_in",
+        "token_type",
+    }
+
+
+def test_legacy_auth_response_preserves_existing_contract(auth_session_data):
+    response = AuthResponse(**auth_session_data)
+
+    assert response.model_dump() == auth_session_data
+
+
+def test_legacy_auth_response_can_be_created_from_auth_session(
+    auth_session_data,
+):
+    session = AuthSession(**auth_session_data)
+
+    response = AuthResponse.model_validate(
+        session,
+        from_attributes=True,
+    )
+
+    assert response.model_dump() == auth_session_data

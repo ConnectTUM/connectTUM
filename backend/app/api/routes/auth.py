@@ -6,6 +6,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from app.db.session import get_db
 from app.schemas.auth import (
     AuthResponse,
+    AuthSession,
     LoginRequest,
     RegisterRequest,
     ResendCodeRequest,
@@ -31,7 +32,7 @@ async def register(
 async def verify_email(
     payload: VerifyEmailRequest,
     session: Annotated[AsyncSession, Depends(get_db)],
-) -> AuthResponse:
+) -> AuthSession:
     return await auth.verify_email(session, payload)
 
 
@@ -47,7 +48,7 @@ async def resend_code(
 async def login(
     payload: LoginRequest,
     session: Annotated[AsyncSession, Depends(get_db)],
-) -> AuthResponse:
+) -> AuthSession:
     return await auth.login(session, payload)
 
 
@@ -55,7 +56,7 @@ async def login(
 async def refresh(
     payload: RefreshTokenRequest,
     session: Annotated[AsyncSession, Depends(get_db)],
-) -> AuthResponse:
+) -> AuthSession:
     return await auth.refresh(session, payload)
 
 
