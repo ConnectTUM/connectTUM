@@ -50,7 +50,8 @@
   "mobile": {
     "studyGroups": "Lernen",
     "languagePractice": "Sprache",
-    "myGroups": "Gruppen"
+    "myGroups": "Gruppen",
+    "settings": "Optionen"
   },
   "pages": {
     "studyGroups": {
@@ -79,6 +80,7 @@
     "skipToMainContent": "Zum Hauptinhalt springen"
   },
   "header": {
-    "viewProfile": "Dein Profil ansehen"
+    "viewProfile": "Dein Profil ansehen",
+    "administrationMenu": "Administrationsmenü"
   }
 }

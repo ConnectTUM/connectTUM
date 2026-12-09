@@ -51,4 +51,32 @@ describe('Navigation configuration', () => {
   it('should place study groups first in primary navigation', () => {
     expect(PRIMARY_NAVIGATION_ITEMS[0].id).toBe('study-groups');
   });
+
+  it('should define mobile-specific labels for destinations requiring shorter labels', () => {
+    const mobileLabelKeys = PRIMARY_NAVIGATION_ITEMS
+      .filter(item => item.mobileLabelKey !== undefined)
+      .map(item => item.mobileLabelKey);
+
+    expect(mobileLabelKeys).toEqual([
+      'mobile.studyGroups',
+      'mobile.languagePractice',
+      'mobile.myGroups',
+      'mobile.settings'
+    ]);
+  });
+
+  it('should use the regular navigation label for profile on mobile', () => {
+    const profile = PRIMARY_NAVIGATION_ITEMS.find(
+      item => item.id === 'profile'
+    );
+
+    expect(profile).toBeDefined();
+    expect(profile?.mobileLabelKey).toBeUndefined();
+  });
+
+  it('should not define mobile bottom navigation labels for administrative destinations', () => {
+    for (const item of ADMIN_NAVIGATION_ITEMS) {
+      expect(item.mobileLabelKey).toBeUndefined();
+    }
+  });
 });

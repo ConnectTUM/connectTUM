@@ -288,4 +288,134 @@ describe('Application routing', () => {
         ?.textContent?.trim()
     ).toBe('Meine Gruppen');
   });
+
+  it('should highlight the default bottom navigation destination after the root redirect', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/discover/study');
+  });
+
+  it('should synchronize the sidebar and bottom navigation for every primary destination', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    for (const item of PRIMARY_NAVIGATION_ITEMS) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(
+        harness.routeNativeElement
+          ?.querySelector('.sidebar-link-active')
+          ?.getAttribute('href')
+      ).toBe(item.route);
+
+      expect(
+        harness.routeNativeElement
+          ?.querySelector('.bottom-navigation-link-active')
+          ?.getAttribute('href')
+      ).toBe(item.route);
+    }
+  });
+
+  it('should synchronize the header and sidebar when navigating through the bottom navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const groupsLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.bottom-navigation-link[href="/groups"]'
+      );
+
+    expect(groupsLink).not.toBeNull();
+
+    groupsLink!.click();
+
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(router.url).toBe('/groups');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('My Groups');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.sidebar-link-active')
+        ?.getAttribute('href')
+    ).toBe('/groups');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/groups');
+  });
+
+  it('should update the bottom navigation when navigating through the header profile link', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const profileLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.header-profile'
+      );
+
+    expect(profileLink).not.toBeNull();
+
+    profileLink!.click();
+
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/profile');
+  });
+
+  it('should preserve the bottom navigation component across feature navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const initialBottomNavigation =
+      harness.routeNativeElement?.querySelector(
+        'app-bottom-navigation'
+      );
+
+    expect(initialBottomNavigation).not.toBeNull();
+
+    await harness.navigateByUrl('/settings', AppShell);
+
+    expect(
+      harness.routeNativeElement?.querySelector(
+        'app-bottom-navigation'
+      )
+    ).toBe(initialBottomNavigation);
+  });
+
+  it('should not highlight a bottom navigation destination on administrative pages', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    for (const item of ADMIN_NAVIGATION_ITEMS) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(
+        harness.routeNativeElement?.querySelector(
+          '.bottom-navigation-link-active'
+        )
+      ).toBeNull();
+    }
+  });
 });

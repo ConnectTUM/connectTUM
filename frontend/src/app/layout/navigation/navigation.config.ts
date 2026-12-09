@@ -4,7 +4,7 @@ export const PRIMARY_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   {
     id: 'study-groups',
     labelKey: 'navigation.studyGroups',
-    mobileLabelKey: 'navigation.mobile.studyGroups',
+    mobileLabelKey: 'mobile.studyGroups',
     route: '/discover/study',
     icon: 'pi pi-book',
     access: 'authenticated'
@@ -12,7 +12,7 @@ export const PRIMARY_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   {
     id: 'language-practice',
     labelKey: 'navigation.languagePractice',
-    mobileLabelKey: 'navigation.mobile.languagePractice',
+    mobileLabelKey: 'mobile.languagePractice',
     route: '/discover/language',
     icon: 'pi pi-language',
     access: 'authenticated'
@@ -20,7 +20,7 @@ export const PRIMARY_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   {
     id: 'my-groups',
     labelKey: 'navigation.myGroups',
-    mobileLabelKey: 'navigation.mobile.myGroups',
+    mobileLabelKey: 'mobile.myGroups',
     route: '/groups',
     icon: 'pi pi-users',
     access: 'authenticated'
@@ -35,6 +35,7 @@ export const PRIMARY_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   {
     id: 'settings',
     labelKey: 'navigation.settings',
+    mobileLabelKey: 'mobile.settings',
     route: '/settings',
     icon: 'pi pi-cog',
     access: 'authenticated'

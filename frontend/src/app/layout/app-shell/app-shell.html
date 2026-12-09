@@ -12,11 +12,11 @@
   [class.sidebar-collapsed]="sidebarService.isCollapsed()"
 >
   <aside class="shell-sidebar">
-    <app-sidebar />
+    <app-sidebar [isAdmin]="isAdmin()" />
   </aside>
 
   <header class="shell-header">
-    <app-header />
+    <app-header [isAdmin]="isAdmin()" />
   </header>
 
   <main
@@ -31,6 +31,6 @@
   </main>
 
   <div class="shell-bottom-navigation">
-    <!-- Bottom navigation component not yet implemented. -->
+    <app-bottom-navigation />
   </div>
 </div>

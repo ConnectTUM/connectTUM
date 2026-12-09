@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Header } from './header';
 import { PageTitleService } from '../../services/page-title.service';
 import { getTranslocoTestingModule } from '../../../shared/testing/transloco-testing';
+import { By } from '@angular/platform-browser';
+import { Menu } from 'primeng/menu';
+import { ADMIN_NAVIGATION_ITEMS } from '../../navigation/navigation.config';
 
 describe('Header', () => {
   let fixture: ComponentFixture<Header>;
@@ -204,4 +207,186 @@ describe('Header', () => {
       getProfileLink().getAttribute('aria-label')
     ).toBe('View your profile');
   });
+
+  it('should not render the administration menu for regular users', () => {
+    expect(
+      getElement().querySelector('.header-administration')
+    ).toBeNull();
+  });
+
+  it('should render the administration menu for administrators', () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    expect(
+      getElement().querySelector('.header-administration')
+    ).not.toBeNull();
+  });
+
+  it('should render the administration menu toggle as a button', () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    const toggle = getElement().querySelector(
+      'button.header-administration-toggle'
+    );
+
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute('type')).toBe('button');
+  });
+
+  it('should provide an accessible administration menu toggle label', () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    expect(
+      getElement()
+        .querySelector('.header-administration-toggle')
+        ?.getAttribute('aria-label')
+    ).toBe('Administration menu');
+  });
+
+  it('should render a decorative administration menu icon', () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    const icon = getElement().querySelector(
+      '.header-administration-toggle .pi.pi-bars'
+    );
+
+    expect(icon).not.toBeNull();
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('should preserve the profile link for administrators', () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    expect(getProfileLink()).not.toBeNull();
+    expect(getProfileLink().getAttribute('href')).toBe('/profile');
+  });
+
+  it('should preserve the current page title for administrators', () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    expect(getTitle()).toBe('Study Groups');
+  });
+
+  it('should remove the administration menu when administrator access is revoked', () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    expect(
+      getElement().querySelector('.header-administration')
+    ).not.toBeNull();
+
+    fixture.componentRef.setInput('isAdmin', false);
+    fixture.detectChanges();
+
+    expect(
+      getElement().querySelector('.header-administration')
+    ).toBeNull();
+  });
+
+  it('should translate the administration menu toggle label into German', async () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    const transloco = TestBed.inject(TranslocoService);
+
+    transloco.setActiveLang('de');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      getElement()
+        .querySelector('.header-administration-toggle')
+        ?.getAttribute('aria-label')
+    ).toBe('Administrationsmenü');
+  });
+
+  it('should provide the administration menu with a translated group label', async () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const menu: Menu = fixture.debugElement
+      .query(By.directive(Menu))
+      .componentInstance;
+
+    expect(menu.model()).toHaveLength(1);
+    expect(menu.model()?.[0].label).toBe('Administration');
+  });
+
+  it('should provide all configured administrative destinations to the menu', async () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const menu: Menu = fixture.debugElement
+      .query(By.directive(Menu))
+      .componentInstance;
+
+    const items = menu.model()?.[0].items;
+
+    expect(items).toHaveLength(ADMIN_NAVIGATION_ITEMS.length);
+
+    expect(items?.map(item => item.routerLink)).toEqual(
+      ADMIN_NAVIGATION_ITEMS.map(item => item.route)
+    );
+
+    expect(items?.map(item => item.icon)).toEqual(
+      ADMIN_NAVIGATION_ITEMS.map(item => item.icon)
+    );
+  });
+
+  it('should provide English administration menu item labels', async () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const menu: Menu = fixture.debugElement
+      .query(By.directive(Menu))
+      .componentInstance;
+
+    expect(
+      menu.model()?.[0].items?.map(item => item.label)
+    ).toEqual([
+      'Reports',
+      'Feedback'
+    ]);
+  });
+
+  it('should update administration menu item labels when the language changes', async () => {
+    fixture.componentRef.setInput('isAdmin', true);
+    fixture.detectChanges();
+
+    const transloco = TestBed.inject(TranslocoService);
+
+    transloco.setActiveLang('de');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const menu: Menu = fixture.debugElement
+      .query(By.directive(Menu))
+      .componentInstance;
+
+    expect(menu.model()?.[0].label).toBe('Administration');
+
+    expect(
+      menu.model()?.[0].items?.map(item => item.label)
+    ).toEqual([
+      'Meldungen',
+      'Feedback'
+    ]);
+  });
+
 });

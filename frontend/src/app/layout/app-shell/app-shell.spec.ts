@@ -305,4 +305,48 @@ describe('AppShell', () => {
     ).toBe(initialHeader);
   });
 
+  it('should render the bottom navigation component inside its designated region', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector(
+        '.shell-bottom-navigation app-bottom-navigation'
+      )
+    ).not.toBeNull();
+  });
+
+  it('should render all primary bottom navigation destinations', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelectorAll(
+        '.shell-bottom-navigation .bottom-navigation-link'
+      )
+    ).toHaveLength(5);
+  });
+
+  it('should preserve the bottom navigation component when toggling the sidebar', () => {
+    const element: HTMLElement = fixture.nativeElement;
+
+    const initialBottomNavigation = element.querySelector(
+      'app-bottom-navigation'
+    );
+
+    expect(initialBottomNavigation).not.toBeNull();
+
+    collapsedState.set(true);
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('app-bottom-navigation')
+    ).toBe(initialBottomNavigation);
+
+    collapsedState.set(false);
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('app-bottom-navigation')
+    ).toBe(initialBottomNavigation);
+  });
+
 });

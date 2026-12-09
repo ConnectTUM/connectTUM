@@ -1,16 +1,18 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SidebarService } from '../services/sidebar.service';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { Sidebar } from '../components/sidebar/sidebar';
 import { Header } from '../components/header/header';
+import { BottomNavigation } from '../components/bottom-navigation/bottom-navigation';
 
 @Component({
   imports: [
     RouterOutlet,
     TranslocoDirective,
     Sidebar,
-    Header
+    Header,
+    BottomNavigation
   ],
   selector: 'app-shell',
   styleUrl: './app-shell.scss',
@@ -18,6 +20,8 @@ import { Header } from '../components/header/header';
 })
 export class AppShell {
   protected readonly sidebarService = inject(SidebarService);
+
+  readonly isAdmin = input(false);
 
   protected skipToMainContent(
     event: MouseEvent,
