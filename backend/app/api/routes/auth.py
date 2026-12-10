@@ -5,16 +5,19 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi.security import HTTPAuthorizationCredentials
 from app.db.session import get_db
+from app.enums.user import UserStatus
+from app.models.user import User
 from app.schemas.auth import (
     AuthResponse,
     AuthSession,
+    CurrentUserResponse,
     LoginRequest,
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
 )
 from app.services import auth
-from app.core.auth import optional_bearer
+from app.core.auth import get_current_user, optional_bearer
 from app.core.cookies import (
     set_refresh_cookie,
     get_refresh_cookie,
@@ -139,6 +142,19 @@ async def refresh(
         )
 
     return _create_auth_response(response, auth_session)
+
+
+@router.get("/me", response_model=CurrentUserResponse)
+async def get_me(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> CurrentUserResponse:
+    return CurrentUserResponse(
+        id=current_user.id,
+        email=current_user.email,
+        role=current_user.role,
+        status=UserStatus.ACTIVE,
+        suspended_until=None,
+    )
 
 
 @router.post(

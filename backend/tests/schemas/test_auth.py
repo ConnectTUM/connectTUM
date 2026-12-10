@@ -1,9 +1,14 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
 import pytest
 from pydantic import ValidationError
 
+from app.enums.user import UserRole, UserStatus
 from app.schemas.auth import (
     AuthResponse,
     AuthSession,
+    CurrentUserResponse,
     LoginRequest,
     RegisterRequest,
     ResendCodeRequest,
@@ -313,3 +318,254 @@ def test_auth_response_schema_does_not_expose_refresh_token():
         "expires_in",
         "token_type",
     }
+
+
+@pytest.fixture
+def current_user_data():
+    return {
+        "id": UUID("550e8400-e29b-41d4-a716-446655440000"),
+        "email": "student@tum.de",
+        "role": UserRole.STUDENT,
+        "status": UserStatus.ACTIVE,
+        "suspended_until": None,
+    }
+
+
+@pytest.mark.parametrize(
+    "role",
+    [UserRole.STUDENT, UserRole.ADMIN],
+)
+def test_current_user_response_valid(current_user_data, role):
+    current_user_data["role"] = role
+
+    response = CurrentUserResponse(**current_user_data)
+
+    assert response.id == current_user_data["id"]
+    assert response.email == current_user_data["email"]
+    assert response.role is role
+    assert response.status is UserStatus.ACTIVE
+    assert response.suspended_until is None
+
+
+def test_current_user_response_converts_uuid_string(current_user_data):
+    user_id = current_user_data["id"]
+    current_user_data["id"] = str(user_id)
+
+    response = CurrentUserResponse(**current_user_data)
+
+    assert isinstance(response.id, UUID)
+    assert response.id == user_id
+
+
+def test_current_user_response_rejects_invalid_uuid(current_user_data):
+    current_user_data["id"] = "invalid-uuid"
+
+    with pytest.raises(ValidationError):
+        CurrentUserResponse(**current_user_data)
+
+
+@pytest.mark.parametrize(
+    "role, expected",
+    [
+        ("student", UserRole.STUDENT),
+        ("admin", UserRole.ADMIN),
+    ],
+)
+def test_current_user_response_accepts_role_strings(
+    current_user_data,
+    role,
+    expected,
+):
+    current_user_data["role"] = role
+
+    response = CurrentUserResponse(**current_user_data)
+
+    assert response.role is expected
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["", "moderator", "ADMIN"],
+)
+def test_current_user_response_rejects_invalid_role(
+    current_user_data,
+    role,
+):
+    current_user_data["role"] = role
+
+    with pytest.raises(ValidationError):
+        CurrentUserResponse(**current_user_data)
+
+
+@pytest.mark.parametrize(
+    "status, expected",
+    [
+        ("active", UserStatus.ACTIVE),
+        ("suspended", UserStatus.SUSPENDED),
+        ("banned", UserStatus.BANNED),
+    ],
+)
+def test_current_user_response_accepts_status_values(
+    current_user_data,
+    status,
+    expected,
+):
+    current_user_data["status"] = status
+
+    response = CurrentUserResponse(**current_user_data)
+
+    assert response.status is expected
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["", "pending", "ACTIVE"],
+)
+def test_current_user_response_rejects_invalid_status(
+    current_user_data,
+    status,
+):
+    current_user_data["status"] = status
+
+    with pytest.raises(ValidationError):
+        CurrentUserResponse(**current_user_data)
+
+
+def test_current_user_response_accepts_null_suspended_until(
+    current_user_data,
+):
+    response = CurrentUserResponse(**current_user_data)
+
+    assert response.suspended_until is None
+
+
+def test_current_user_response_accepts_timezone_aware_suspended_until(
+    current_user_data,
+):
+    suspended_until = datetime(
+        2030,
+        1,
+        1,
+        12,
+        0,
+        tzinfo=timezone.utc,
+    )
+
+    current_user_data["status"] = UserStatus.SUSPENDED
+    current_user_data["suspended_until"] = suspended_until
+
+    response = CurrentUserResponse(**current_user_data)
+
+    assert response.suspended_until == suspended_until
+    assert response.model_dump(mode="json")["suspended_until"] == (
+        "2030-01-01T12:00:00Z"
+    )
+
+
+def test_current_user_response_rejects_invalid_suspended_until(
+    current_user_data,
+):
+    current_user_data["suspended_until"] = "invalid-datetime"
+
+    with pytest.raises(ValidationError):
+        CurrentUserResponse(**current_user_data)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "id",
+        "email",
+        "role",
+        "status",
+        "suspended_until",
+    ],
+)
+def test_current_user_response_requires_all_fields(
+    current_user_data,
+    field,
+):
+    del current_user_data[field]
+
+    with pytest.raises(ValidationError) as exc_info:
+        CurrentUserResponse(**current_user_data)
+
+    assert exc_info.value.errors()[0]["loc"] == (field,)
+    assert exc_info.value.errors()[0]["type"] == "missing"
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["id", "email", "role", "status"],
+)
+def test_current_user_response_rejects_null_required_values(
+    current_user_data,
+    field,
+):
+    current_user_data[field] = None
+
+    with pytest.raises(ValidationError) as exc_info:
+        CurrentUserResponse(**current_user_data)
+
+    assert exc_info.value.errors()[0]["loc"] == (field,)
+
+
+def test_current_user_response_json_serialization(current_user_data):
+    response = CurrentUserResponse(**current_user_data)
+
+    assert response.model_dump(mode="json") == {
+        "id": "550e8400-e29b-41d4-a716-446655440000",
+        "email": "student@tum.de",
+        "role": "student",
+        "status": "active",
+        "suspended_until": None,
+    }
+
+
+def test_current_user_response_excludes_sensitive_fields(
+    current_user_data,
+):
+    current_user_data.update(
+        {
+            "access_token": "test-access-token",
+            "refresh_token": "test-refresh-token",
+            "password": "test-password",
+            "created_at": "2026-01-01T00:00:00Z",
+            "updated_at": "2026-01-01T00:00:00Z",
+        }
+    )
+
+    response = CurrentUserResponse.model_validate(current_user_data)
+
+    assert response.model_dump(mode="json") == {
+        "id": "550e8400-e29b-41d4-a716-446655440000",
+        "email": "student@tum.de",
+        "role": "student",
+        "status": "active",
+        "suspended_until": None,
+    }
+
+
+def test_current_user_response_preserves_stored_email(
+    current_user_data,
+):
+    current_user_data["email"] = "Student@TUM.DE"
+
+    response = CurrentUserResponse(**current_user_data)
+
+    assert response.email == "Student@TUM.DE"
+
+
+def test_current_user_response_json_schema_contract():
+    schema = CurrentUserResponse.model_json_schema()
+
+    expected_fields = {
+        "id",
+        "email",
+        "role",
+        "status",
+        "suspended_until",
+    }
+
+    assert set(schema["properties"]) == expected_fields
+    assert set(schema["required"]) == expected_fields

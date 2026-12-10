@@ -1,5 +1,7 @@
+from datetime import datetime, timedelta, timezone
 from http.cookies import SimpleCookie
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
+from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
@@ -7,12 +9,16 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import auth as core_auth
 from app.core.config import settings
 from app.core.cookies import REFRESH_COOKIE_NAME
 from app.core.errors import APIError, ErrorCode
 from app.db.session import get_db
+from app.enums.user import UserRole, UserStatus
 from app.main import app
+from app.models.user import User
 from app.schemas.auth import AuthSession
+from app.schemas.supabase_auth import SupabaseUser
 from app.services import auth
 
 TRUSTED_ORIGIN = "http://localhost:4200"
@@ -2178,3 +2184,657 @@ def test_auth_missing_request_body_responses_are_sanitized(
         ]
     }
     assert "set-cookie" not in response.headers
+
+
+@pytest.fixture
+def current_user():
+    now = datetime.now(timezone.utc)
+
+    return User(
+        id=uuid4(),
+        email="student@tum.de",
+        role=UserRole.STUDENT,
+        status=UserStatus.ACTIVE,
+        suspended_until=None,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+@pytest.fixture
+def mock_current_user_auth(current_user, session, monkeypatch):
+    authentication = AsyncMock(
+        return_value=SupabaseUser(
+            id=current_user.id,
+            email=current_user.email,
+            email_confirmed_at=datetime.now(timezone.utc),
+        )
+    )
+
+    monkeypatch.setattr(
+        core_auth,
+        "get_current_auth_user",
+        authentication,
+    )
+
+    session.get.return_value = current_user
+
+    return authentication
+
+
+@pytest.fixture
+def current_user_headers():
+    return {"Authorization": "Bearer test-access-token"}
+
+
+def assert_current_user_response_headers(response):
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert "set-cookie" not in response.headers
+
+    if response.status_code == 401:
+        assert response.headers["www-authenticate"] == "Bearer"
+    else:
+        assert "www-authenticate" not in response.headers
+
+
+@pytest.mark.parametrize(
+    "role",
+    [UserRole.STUDENT, UserRole.ADMIN],
+)
+def test_current_user_success(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+    role,
+):
+    current_user.role = role
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(current_user.id),
+        "email": current_user.email,
+        "role": role.value,
+        "status": "active",
+        "suspended_until": None,
+    }
+
+    assert_current_user_response_headers(response)
+
+    assert "cookie" not in response.request.headers
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]
+
+
+def test_current_user_normalizes_expired_suspension(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+):
+    expired_at = datetime.now(timezone.utc) - timedelta(hours=1)
+
+    current_user.status = UserStatus.SUSPENDED
+    current_user.suspended_until = expired_at
+
+    original_updated_at = current_user.updated_at
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(current_user.id),
+        "email": current_user.email,
+        "role": "student",
+        "status": "active",
+        "suspended_until": None,
+    }
+
+    assert_current_user_response_headers(response)
+
+    assert current_user.status is UserStatus.SUSPENDED
+    assert current_user.suspended_until == expired_at
+    assert current_user.updated_at == original_updated_at
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        None,
+        "https://malicious.example.com",
+        "null",
+    ],
+)
+def test_current_user_does_not_require_trusted_origin(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+    origin,
+):
+    client.headers.pop("Origin", None)
+
+    headers = current_user_headers.copy()
+
+    if origin is not None:
+        headers["Origin"] = origin
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(current_user.id),
+        "email": current_user.email,
+        "role": "student",
+        "status": "active",
+        "suspended_until": None,
+    }
+
+    assert response.request.headers.get("origin") == origin
+
+    assert_current_user_response_headers(response)
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]
+
+
+def test_current_user_ignores_refresh_cookie(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+    monkeypatch,
+):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-refresh-token",
+        domain="testserver.local",
+        path="/api/v1/auth",
+    )
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(current_user.id),
+        "email": current_user.email,
+        "role": "student",
+        "status": "active",
+        "suspended_until": None,
+    }
+
+    assert_current_user_response_headers(response)
+
+    assert (
+        f"{REFRESH_COOKIE_NAME}=test-refresh-token"
+        in response.request.headers["cookie"]
+    )
+    assert client.cookies.get(REFRESH_COOKIE_NAME) == ("test-refresh-token")
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    refresh.assert_not_awaited()
+
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("headers", "code", "detail"),
+    [
+        (
+            {},
+            "MISSING_ACCESS_TOKEN",
+            "Missing access token",
+        ),
+        (
+            {"Authorization": "Bearer"},
+            "MISSING_ACCESS_TOKEN",
+            "Missing access token",
+        ),
+        (
+            {"Authorization": "Basic test-token"},
+            "INVALID_ACCESS_TOKEN",
+            "Invalid or expired access token",
+        ),
+    ],
+)
+def test_current_user_requires_valid_bearer_header(
+    client,
+    session,
+    mock_current_user_auth,
+    headers,
+    code,
+    detail,
+):
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=headers,
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "code": code,
+        "detail": detail,
+    }
+
+    assert_current_user_response_headers(response)
+
+    mock_current_user_auth.assert_not_awaited()
+    assert session.mock_calls == []
+
+
+def test_current_user_rejects_invalid_access_token(
+    client,
+    session,
+    mock_current_user_auth,
+):
+    mock_current_user_auth.side_effect = APIError(ErrorCode.INVALID_ACCESS_TOKEN)
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": "Bearer invalid-token"},
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "code": "INVALID_ACCESS_TOKEN",
+        "detail": "Invalid or expired access token",
+    }
+
+    assert_current_user_response_headers(response)
+
+    mock_current_user_auth.assert_awaited_once_with("invalid-token")
+    assert session.mock_calls == []
+
+
+def test_current_user_rejects_refresh_cookie_without_access_token(
+    client,
+    session,
+    mock_current_user_auth,
+    monkeypatch,
+):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-refresh-token",
+        domain="testserver.local",
+        path="/api/v1/auth",
+    )
+
+    response = client.get("/api/v1/auth/me")
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "code": "MISSING_ACCESS_TOKEN",
+        "detail": "Missing access token",
+    }
+
+    assert_current_user_response_headers(response)
+
+    assert (
+        f"{REFRESH_COOKIE_NAME}=test-refresh-token"
+        in response.request.headers["cookie"]
+    )
+    assert client.cookies.get(REFRESH_COOKIE_NAME) == ("test-refresh-token")
+
+    mock_current_user_auth.assert_not_awaited()
+    refresh.assert_not_awaited()
+    assert session.mock_calls == []
+
+
+def test_current_user_requires_registered_application_user(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+):
+    session.get.return_value = None
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "code": "ACCOUNT_VERIFICATION_REQUIRED",
+        "detail": "Complete account verification before continuing",
+    }
+
+    assert_current_user_response_headers(response)
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("status", "suspension_duration", "code", "detail"),
+    [
+        pytest.param(
+            UserStatus.BANNED,
+            None,
+            "ACCOUNT_BANNED",
+            "Account is banned",
+            id="banned",
+        ),
+        pytest.param(
+            UserStatus.SUSPENDED,
+            timedelta(hours=1),
+            "ACCOUNT_SUSPENDED",
+            "Account is suspended",
+            id="temporarily-suspended",
+        ),
+        pytest.param(
+            UserStatus.SUSPENDED,
+            None,
+            "ACCOUNT_SUSPENDED",
+            "Account is suspended",
+            id="indefinitely-suspended",
+        ),
+    ],
+)
+def test_current_user_rejects_restricted_accounts(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+    status,
+    suspension_duration,
+    code,
+    detail,
+):
+    current_user.status = status
+    current_user.suspended_until = (
+        datetime.now(timezone.utc) + suspension_duration
+        if suspension_duration is not None
+        else None
+    )
+
+    original_suspended_until = current_user.suspended_until
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "code": code,
+        "detail": detail,
+    }
+
+    assert_current_user_response_headers(response)
+
+    assert current_user.status is status
+    assert current_user.suspended_until == original_suspended_until
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("status_code", "code", "detail"),
+    [
+        (
+            429,
+            ErrorCode.AUTH_RATE_LIMITED,
+            "Too many authentication requests",
+        ),
+        (
+            502,
+            ErrorCode.INVALID_AUTH_SERVICE_RESPONSE,
+            "Invalid authentication service response",
+        ),
+        (
+            503,
+            ErrorCode.AUTH_SERVICE_UNAVAILABLE,
+            "Authentication service unavailable",
+        ),
+    ],
+)
+def test_current_user_authentication_service_failure(
+    client,
+    session,
+    mock_current_user_auth,
+    current_user_headers,
+    status_code,
+    code,
+    detail,
+):
+    mock_current_user_auth.side_effect = APIError(code)
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == status_code
+    assert response.json() == {
+        "code": code.value,
+        "detail": detail,
+    }
+
+    assert_current_user_response_headers(response)
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    assert session.mock_calls == []
+
+
+def test_current_user_preserves_retry_after(
+    client,
+    session,
+    mock_current_user_auth,
+    current_user_headers,
+):
+    mock_current_user_auth.side_effect = APIError(
+        ErrorCode.AUTH_RATE_LIMITED,
+        headers={"Retry-After": "60"},
+    )
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == 429
+    assert response.json() == {
+        "code": "AUTH_RATE_LIMITED",
+        "detail": "Too many authentication requests",
+    }
+    assert response.headers["retry-after"] == "60"
+
+    assert_current_user_response_headers(response)
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    assert session.mock_calls == []
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code", "code", "detail"),
+    [
+        pytest.param(
+            OperationalError(
+                None,
+                None,
+                Exception("Database unavailable"),
+            ),
+            503,
+            "DATABASE_UNAVAILABLE",
+            "Database temporarily unavailable",
+            id="database-unavailable",
+        ),
+        pytest.param(
+            SQLAlchemyError("Database error"),
+            500,
+            "DATABASE_ERROR",
+            "An internal database error occurred",
+            id="database-error",
+        ),
+    ],
+)
+def test_current_user_database_failure(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+    error,
+    status_code,
+    code,
+    detail,
+):
+    session.get.side_effect = error
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == status_code
+    assert response.json() == {
+        "code": code,
+        "detail": detail,
+    }
+
+    assert_current_user_response_headers(response)
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]
+
+
+def test_current_user_openapi_contract(client):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    schema = response.json()
+    path = schema["paths"]["/api/v1/auth/me"]
+    operation = path["get"]
+
+    assert set(path) == {"get"}
+
+    assert operation["security"] == [{"HTTPBearer": []}]
+
+    assert schema["components"]["securitySchemes"]["HTTPBearer"] == {
+        "type": "http",
+        "scheme": "bearer",
+    }
+
+    assert "requestBody" not in operation
+    assert "parameters" not in operation
+
+    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/CurrentUserResponse",
+    }
+
+    schemas = schema["components"]["schemas"]
+    current_user_schema = schemas["CurrentUserResponse"]
+    properties = current_user_schema["properties"]
+
+    expected_fields = {
+        "id",
+        "email",
+        "role",
+        "status",
+        "suspended_until",
+    }
+
+    assert set(properties) == expected_fields
+    assert set(current_user_schema["required"]) == expected_fields
+
+    assert properties["id"]["type"] == "string"
+    assert properties["id"]["format"] == "uuid"
+
+    assert properties["email"]["type"] == "string"
+
+    assert properties["role"]["$ref"] == ("#/components/schemas/UserRole")
+    assert properties["status"]["$ref"] == ("#/components/schemas/UserStatus")
+
+    assert set(schemas["UserRole"]["enum"]) == {
+        "student",
+        "admin",
+    }
+    assert set(schemas["UserStatus"]["enum"]) == {
+        "active",
+        "suspended",
+        "banned",
+    }
+
+    assert {
+        "type": "string",
+        "format": "date-time",
+    } in properties["suspended_until"]["anyOf"]
+
+    assert {
+        "type": "null",
+    } in properties["suspended_until"]["anyOf"]
