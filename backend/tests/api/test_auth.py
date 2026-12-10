@@ -8,10 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
-from app.schemas.auth import AuthResponse, AuthSession
+from app.schemas.auth import AuthSession
 from app.services import auth
 from http.cookies import SimpleCookie
 from app.core.cookies import REFRESH_COOKIE_NAME
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 TRUSTED_ORIGIN = "http://localhost:4200"
 
@@ -398,9 +399,9 @@ def test_non_numeric_verification_code(client, verification_data, monkeypatch, c
     verify.assert_not_awaited()
 
 
-def test_refresh_success(client, monkeypatch):
+def test_refresh_success(client, session, monkeypatch):
     refresh = AsyncMock(
-        return_value=AuthResponse(
+        return_value=AuthSession(
             access_token="new-access-token",
             refresh_token="new-refresh-token",
             expires_in=3600,
@@ -409,64 +410,97 @@ def test_refresh_success(client, monkeypatch):
 
     monkeypatch.setattr(auth, "refresh", refresh)
 
-    response = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": "old-refresh-token"},
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "old-refresh-token",
     )
+
+    response = client.post("/api/v1/auth/refresh")
 
     assert response.status_code == 200
     assert response.json() == {
         "access_token": "new-access-token",
-        "refresh_token": "new-refresh-token",
         "expires_in": 3600,
         "token_type": "bearer",
     }
 
-    refresh.assert_awaited_once()
-    assert refresh.call_args.args[1].refresh_token == "old-refresh-token"
+    refresh.assert_awaited_once_with(
+        session,
+        "old-refresh-token",
+    )
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {},
-        {"refresh_token": ""},
-        {"refresh_token": None},
-        {"refresh_token": 123456},
-    ],
-)
-def test_refresh_invalid_payload(client, monkeypatch, payload):
+def test_refresh_missing_cookie(client, monkeypatch):
     refresh = AsyncMock()
     monkeypatch.setattr(auth, "refresh", refresh)
 
-    response = client.post(
-        "/api/v1/auth/refresh",
-        json=payload,
-    )
+    response = client.post("/api/v1/auth/refresh")
 
-    assert response.status_code == 422
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Missing refresh token",
+    }
+    assert "set-cookie" not in response.headers
+
     refresh.assert_not_awaited()
 
 
-def test_refresh_invalid_token(client, monkeypatch):
-    monkeypatch.setattr(
-        auth,
-        "refresh",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=401,
-                detail="Invalid or expired refresh token",
-            )
-        ),
-    )
+def test_refresh_empty_cookie(client, monkeypatch):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
 
-    response = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": "invalid-token"},
-    )
+    client.cookies.set(REFRESH_COOKIE_NAME, "")
+
+    response = client.post("/api/v1/auth/refresh")
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid or expired refresh token"
+    assert response.json() == {
+        "detail": "Missing refresh token",
+    }
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+    assert cookies[REFRESH_COOKIE_NAME].value == ""
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
+    refresh.assert_not_awaited()
+
+
+def test_refresh_invalid_token(client, session, monkeypatch):
+    refresh = AsyncMock(
+        side_effect=HTTPException(
+            status_code=401,
+            detail="Invalid or expired refresh token",
+        )
+    )
+
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "invalid-token",
+    )
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Invalid or expired refresh token",
+    }
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+    assert cookies[REFRESH_COOKIE_NAME].value == ""
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
+    refresh.assert_awaited_once_with(
+        session,
+        "invalid-token",
+    )
 
 
 @pytest.mark.parametrize(
@@ -477,25 +511,42 @@ def test_refresh_invalid_token(client, monkeypatch):
         "Complete account verification before continuing",
     ],
 )
-def test_refresh_restricted_account(client, monkeypatch, detail):
-    monkeypatch.setattr(
-        auth,
-        "refresh",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=403,
-                detail=detail,
-            )
-        ),
+def test_refresh_restricted_account(
+    client,
+    session,
+    monkeypatch,
+    detail,
+):
+    refresh = AsyncMock(
+        side_effect=HTTPException(
+            status_code=403,
+            detail=detail,
+        )
     )
 
-    response = client.post(
-        "/api/v1/auth/refresh",
-        json={"refresh_token": "test-token"},
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-token",
     )
+
+    response = client.post("/api/v1/auth/refresh")
 
     assert response.status_code == 403
-    assert response.json()["detail"] == detail
+    assert response.json() == {"detail": detail}
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+    assert cookies[REFRESH_COOKIE_NAME].value == ""
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
+    refresh.assert_awaited_once_with(
+        session,
+        "test-token",
+    )
 
 
 def test_logout_success(client, monkeypatch):
@@ -747,3 +798,418 @@ def test_authentication_cookie_supports_local_development(
     assert not cookie["secure"]
     assert cookie["httponly"] is True
     assert cookie["samesite"] == "strict"
+
+
+def test_refresh_rotates_cookie(client, auth_session, monkeypatch):
+    refresh = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "old-refresh-token",
+    )
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 200
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert cookie.value == auth_session.refresh_token
+    assert cookie.value != "old-refresh-token"
+    assert cookie["httponly"] is True
+    assert cookie["secure"] is True
+    assert cookie["samesite"] == "strict"
+    assert cookie["path"] == "/api/v1/auth"
+    assert cookie["max-age"] == "2592000"
+    assert not cookie["domain"]
+
+
+def test_refresh_does_not_expose_refresh_token(
+    client,
+    auth_session,
+    monkeypatch,
+):
+    refresh = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "old-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 200
+    assert "refresh_token" not in response.json()
+    assert auth_session.refresh_token not in response.text
+
+
+def test_refresh_response_is_not_cacheable(
+    client,
+    auth_session,
+    monkeypatch,
+):
+    refresh = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "old-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_refresh_missing_cookie_response_is_not_cacheable(
+    client,
+    monkeypatch,
+):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 401
+    assert response.headers["cache-control"] == "no-store"
+
+    refresh.assert_not_awaited()
+
+
+def test_refresh_rejects_missing_origin(client, monkeypatch):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+    client.headers.pop("Origin", None)
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Untrusted request origin",
+    }
+    assert "set-cookie" not in response.headers
+
+    refresh.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://malicious.example.com",
+        "null",
+        "http://localhost:8000",
+    ],
+)
+def test_refresh_rejects_untrusted_origin(
+    client,
+    monkeypatch,
+    origin,
+):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        headers={"Origin": origin},
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Untrusted request origin",
+    }
+    assert "set-cookie" not in response.headers
+
+    refresh.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("status_code", "detail"),
+    [
+        (429, "Too many authentication requests"),
+        (502, "Invalid authentication service response"),
+        (503, "Authentication service unavailable"),
+    ],
+)
+def test_refresh_preserves_cookie_on_service_failure(
+    client,
+    session,
+    monkeypatch,
+    status_code,
+    detail,
+):
+    refresh = AsyncMock(
+        side_effect=HTTPException(
+            status_code=status_code,
+            detail=detail,
+        )
+    )
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == status_code
+    assert response.json() == {"detail": detail}
+    assert response.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in response.headers
+
+    refresh.assert_awaited_once_with(
+        session,
+        "test-refresh-token",
+    )
+
+
+def test_refresh_preserves_cookie_on_database_unavailability(
+    client,
+    session,
+    monkeypatch,
+):
+    refresh = AsyncMock(
+        side_effect=OperationalError(
+            None,
+            None,
+            Exception("Database unavailable"),
+        )
+    )
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "detail": "Database temporarily unavailable",
+    }
+    assert "set-cookie" not in response.headers
+
+    refresh.assert_awaited_once_with(
+        session,
+        "test-refresh-token",
+    )
+
+
+def test_refresh_preserves_cookie_on_database_error(
+    client,
+    session,
+    monkeypatch,
+):
+    refresh = AsyncMock(side_effect=SQLAlchemyError("Database error"))
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "detail": "An internal database error occurred",
+    }
+    assert "set-cookie" not in response.headers
+
+    refresh.assert_awaited_once_with(
+        session,
+        "test-refresh-token",
+    )
+
+
+def test_refresh_does_not_accept_token_from_request_body(
+    client,
+    monkeypatch,
+):
+    refresh = AsyncMock()
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "body-refresh-token"},
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "detail": "Missing refresh token",
+    }
+    assert "set-cookie" not in response.headers
+
+    refresh.assert_not_awaited()
+
+
+def test_refresh_uses_cookie_instead_of_request_body(
+    client,
+    session,
+    auth_session,
+    monkeypatch,
+):
+    refresh = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "cookie-refresh-token",
+    )
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": "body-refresh-token"},
+    )
+
+    assert response.status_code == 200
+
+    refresh.assert_awaited_once_with(
+        session,
+        "cookie-refresh-token",
+    )
+
+
+def test_refresh_openapi_contract_has_no_request_body(client):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    operation = response.json()["paths"]["/api/v1/auth/refresh"]["post"]
+
+    assert "requestBody" not in operation
+
+
+@pytest.mark.parametrize(
+    ("status_code", "detail"),
+    [
+        (401, "Invalid or expired refresh token"),
+        (403, "Account is banned"),
+        (403, "Account is suspended"),
+        (403, "Complete account verification before continuing"),
+    ],
+)
+def test_refresh_cookie_deletion_preserves_security_attributes(
+    client,
+    monkeypatch,
+    status_code,
+    detail,
+):
+    refresh = AsyncMock(
+        side_effect=HTTPException(
+            status_code=status_code,
+            detail=detail,
+        )
+    )
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == status_code
+    assert response.headers["cache-control"] == "no-store"
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert cookie.value == ""
+    assert cookie["max-age"] == "0"
+    assert cookie["path"] == "/api/v1/auth"
+    assert cookie["httponly"] is True
+    assert cookie["secure"] is True
+    assert cookie["samesite"] == "strict"
+    assert not cookie["domain"]
+
+
+def test_refresh_cookie_supports_local_development(
+    client,
+    auth_session,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        settings,
+        "refresh_cookie_secure",
+        False,
+    )
+
+    refresh = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "old-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 200
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert not cookie["secure"]
+    assert cookie["httponly"] is True
+    assert cookie["samesite"] == "strict"
+
+
+def test_refresh_uses_rotated_cookie_on_subsequent_request(
+    client,
+    session,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        settings,
+        "refresh_cookie_secure",
+        False,
+    )
+
+    refresh = AsyncMock(
+        side_effect=[
+            AuthSession(
+                access_token="first-access-token",
+                refresh_token="first-refresh-token",
+                expires_in=3600,
+            ),
+            AuthSession(
+                access_token="second-access-token",
+                refresh_token="second-refresh-token",
+                expires_in=3600,
+            ),
+        ]
+    )
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "initial-refresh-token",
+        domain="testserver.local",
+        path="/api/v1/auth",
+    )
+
+    first_response = client.post("/api/v1/auth/refresh")
+
+    assert first_response.status_code == 200
+    assert first_response.json()["access_token"] == "first-access-token"
+
+    second_response = client.post("/api/v1/auth/refresh")
+
+    assert second_response.status_code == 200
+    assert second_response.json()["access_token"] == "second-access-token"
+
+    assert refresh.await_count == 2
+
+    assert refresh.await_args_list[0].args == (
+        session,
+        "initial-refresh-token",
+    )
+    assert refresh.await_args_list[1].args == (
+        session,
+        "first-refresh-token",
+    )
+
+    cookies = SimpleCookie()
+    cookies.load(second_response.headers["set-cookie"])
+
+    assert cookies[REFRESH_COOKIE_NAME].value == "second-refresh-token"

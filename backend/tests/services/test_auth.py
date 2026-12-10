@@ -14,7 +14,6 @@ from app.models.profile import Profile
 from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
-    RefreshTokenRequest,
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
@@ -615,12 +614,7 @@ def test_refresh_success(monkeypatch, refresh_authentication):
 
     monkeypatch.setattr(auth.supabase_auth, "refresh_session", refresh_session)
 
-    result = asyncio.run(
-        auth.refresh(
-            session,
-            RefreshTokenRequest(refresh_token="old-refresh-token"),
-        )
-    )
+    result = asyncio.run(auth.refresh(session, "old-refresh-token"))
 
     assert result.access_token == "new-access-token"
     assert result.refresh_token == "new-refresh-token"
@@ -642,12 +636,7 @@ def test_refresh_user_not_found(monkeypatch, refresh_authentication):
     )
 
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            auth.refresh(
-                session,
-                RefreshTokenRequest(refresh_token="test-token"),
-            )
-        )
+        asyncio.run(auth.refresh(session, "test-token"))
 
     assert exc.value.status_code == 403
     assert exc.value.detail == ("Complete account verification before continuing")
@@ -692,12 +681,7 @@ def test_refresh_restricted_account(
     )
 
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            auth.refresh(
-                session,
-                RefreshTokenRequest(refresh_token="test-token"),
-            )
-        )
+        asyncio.run(auth.refresh(session, "test-token"))
 
     assert exc.value.status_code == 403
     assert exc.value.detail == expected_detail
@@ -721,12 +705,7 @@ def test_refresh_expired_suspension(monkeypatch, refresh_authentication):
         AsyncMock(return_value=refresh_authentication),
     )
 
-    result = asyncio.run(
-        auth.refresh(
-            session,
-            RefreshTokenRequest(refresh_token="test-token"),
-        )
-    )
+    result = asyncio.run(auth.refresh(session, "test-token"))
 
     assert result.access_token == "new-access-token"
     assert result.refresh_token == "new-refresh-token"
@@ -748,12 +727,7 @@ def test_refresh_invalid_token(monkeypatch):
     )
 
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            auth.refresh(
-                session,
-                RefreshTokenRequest(refresh_token="invalid-token"),
-            )
-        )
+        asyncio.run(auth.refresh(session, "invalid-token"))
 
     assert exc.value.status_code == 401
     session.get.assert_not_awaited()

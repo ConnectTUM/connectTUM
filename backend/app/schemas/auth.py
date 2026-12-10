@@ -53,19 +53,11 @@ class LoginRequest(EmailRequest):
     password: str
 
 
-class RefreshTokenRequest(BaseModel):
-    refresh_token: str = Field(min_length=1)
-
-
-class AccessTokenResponse(BaseModel):
+class AuthResponse(BaseModel):
     access_token: str
     expires_in: int
     token_type: str = "bearer"
 
 
-class AuthSession(AccessTokenResponse):
+class AuthSession(AuthResponse):
     refresh_token: str
-
-
-class AuthResponse(AuthSession):
-    pass

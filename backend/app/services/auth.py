@@ -13,7 +13,6 @@ from app.schemas.auth import (
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
-    RefreshTokenRequest,
 )
 from app.services import supabase_auth
 from sqlalchemy.dialects.postgresql import insert
@@ -236,9 +235,9 @@ def check_account_status(user: User) -> None:
 
 async def refresh(
     session: AsyncSession,
-    payload: RefreshTokenRequest,
+    refresh_token: str,
 ) -> AuthSession:
-    authentication = await supabase_auth.refresh_session(payload.refresh_token)
+    authentication = await supabase_auth.refresh_session(refresh_token)
 
     user = await session.get(User, authentication.user.id)
 
