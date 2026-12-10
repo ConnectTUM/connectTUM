@@ -1,25 +1,23 @@
+import json
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from app.main import app
-from app.services import auth
 from app.core.config import settings
-import json
-
-from fastapi import FastAPI, HTTPException
-
 from app.core.errors import APIError, ErrorCode
 from app.core.exceptions import (
     create_error_response,
     register_exception_handlers,
 )
+from app.main import app
+from app.services import auth
 
 
 @pytest.mark.parametrize(
-    ("exception", "status_code", "detail"),
+    ("exception", "status_code", "code", "detail"),
     [
         (
             OperationalError(
@@ -28,16 +26,24 @@ from app.core.exceptions import (
                 Exception("Sensitive connection information"),
             ),
             503,
+            "DATABASE_UNAVAILABLE",
             "Database temporarily unavailable",
         ),
         (
             SQLAlchemyError("Sensitive database information"),
             500,
+            "DATABASE_ERROR",
             "An internal database error occurred",
         ),
     ],
 )
-def test_database_exception_handler(monkeypatch, exception, status_code, detail):
+def test_database_exception_handler(
+    monkeypatch,
+    exception,
+    status_code,
+    code,
+    detail,
+):
     monkeypatch.setattr(
         auth,
         "login",
@@ -55,7 +61,13 @@ def test_database_exception_handler(monkeypatch, exception, status_code, detail)
         )
 
     assert response.status_code == status_code
-    assert response.json() == {"detail": detail}
+    assert response.headers["content-type"] == "application/json"
+
+    assert response.json() == {
+        "code": code,
+        "detail": detail,
+    }
+
     assert "Sensitive" not in response.text
     assert "SELECT" not in response.text
 

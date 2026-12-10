@@ -1,11 +1,10 @@
-import httpx
-from fastapi import HTTPException, status
-
-from app.core.config import settings
 from typing import TypeVar
 
+import httpx
 from pydantic import BaseModel, ValidationError
 
+from app.core.config import settings
+from app.core.errors import APIError, ErrorCode
 from app.schemas.supabase_auth import (
     SupabaseSessionResponse,
     SupabaseUser,
@@ -21,10 +20,7 @@ def validate_response(
     try:
         return schema.model_validate_json(response.content)
     except ValidationError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Invalid authentication service response",
-        ) from exc
+        raise APIError(ErrorCode.INVALID_AUTH_SERVICE_RESPONSE) from exc
 
 
 def auth_headers(access_token: str | None = None) -> dict[str, str]:
@@ -54,22 +50,13 @@ async def auth_request(
                 **kwargs,
             )
     except httpx.RequestError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication service unavailable",
-        ) from exc
+        raise APIError(ErrorCode.AUTH_SERVICE_UNAVAILABLE) from exc
 
     if response.status_code == 429:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many authentication requests",
-        )
+        raise APIError(ErrorCode.AUTH_RATE_LIMITED)
 
     if response.status_code >= 500:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Authentication service unavailable",
-        )
+        raise APIError(ErrorCode.AUTH_SERVICE_UNAVAILABLE)
 
     return response
 
@@ -85,10 +72,7 @@ async def signup(
     )
 
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unable to create account",
-        )
+        raise APIError(ErrorCode.REGISTRATION_FAILED)
 
     return validate_response(response, SupabaseUser)
 
@@ -101,10 +85,7 @@ async def resend_verification(email: str) -> None:
     )
 
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unable to resend verification code",
-        )
+        raise APIError(ErrorCode.VERIFICATION_RESEND_FAILED)
 
 
 async def verify_email(
@@ -118,10 +99,7 @@ async def verify_email(
     )
 
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired verification code",
-        )
+        raise APIError(ErrorCode.INVALID_VERIFICATION_CODE)
 
     return validate_response(response, SupabaseSessionResponse)
 
@@ -138,10 +116,7 @@ async def sign_in(
     )
 
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password",
-        )
+        raise APIError(ErrorCode.INVALID_CREDENTIALS)
 
     return validate_response(response, SupabaseSessionResponse)
 
@@ -156,10 +131,7 @@ async def get_current_auth_user(
     )
 
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token",
-        )
+        raise APIError(ErrorCode.INVALID_ACCESS_TOKEN)
 
     return validate_response(response, SupabaseUser)
 
@@ -175,10 +147,7 @@ async def refresh_session(
     )
 
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired refresh token",
-        )
+        raise APIError(ErrorCode.INVALID_REFRESH_TOKEN)
 
     return validate_response(response, SupabaseSessionResponse)
 
@@ -192,7 +161,4 @@ async def sign_out(access_token: str) -> None:
     )
 
     if response.is_error:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token",
-        )
+        raise APIError(ErrorCode.INVALID_ACCESS_TOKEN)

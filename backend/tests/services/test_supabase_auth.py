@@ -3,9 +3,9 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from fastapi import HTTPException
 
 from app.core.config import settings
+from app.core.errors import APIError, ErrorCode
 from app.services import supabase_auth
 
 
@@ -88,7 +88,7 @@ def test_successful_signup(mock_supabase, auth_user_data):
 def test_failed_signup(mock_supabase):
     mock_supabase(lambda request: httpx.Response(400))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.signup(
                 "student@tum.de",
@@ -97,6 +97,8 @@ def test_failed_signup(mock_supabase):
         )
 
     assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.REGISTRATION_FAILED
+    assert exc.value.detail == "Unable to create account"
 
 
 def test_successful_sign_in(mock_supabase, auth_session_data):
@@ -125,7 +127,7 @@ def test_successful_sign_in(mock_supabase, auth_session_data):
 def test_invalid_credentials(mock_supabase, upstream_status):
     mock_supabase(lambda request: httpx.Response(upstream_status))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.sign_in(
                 "student@tum.de",
@@ -134,6 +136,7 @@ def test_invalid_credentials(mock_supabase, upstream_status):
         )
 
     assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_CREDENTIALS
     assert exc.value.detail == "Invalid email or password"
 
 
@@ -159,7 +162,7 @@ def test_successful_email_verification(mock_supabase, auth_session_data):
 def test_invalid_verification_code(mock_supabase):
     mock_supabase(lambda request: httpx.Response(400))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.verify_email(
                 "student@tum.de",
@@ -168,6 +171,7 @@ def test_invalid_verification_code(mock_supabase):
         )
 
     assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.INVALID_VERIFICATION_CODE
     assert exc.value.detail == "Invalid or expired verification code"
 
 
@@ -188,10 +192,12 @@ def test_successful_resend(mock_supabase):
 def test_failed_resend(mock_supabase):
     mock_supabase(lambda request: httpx.Response(400))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(supabase_auth.resend_verification("student@tum.de"))
 
     assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.VERIFICATION_RESEND_FAILED
+    assert exc.value.detail == "Unable to resend verification code"
 
 
 def test_get_current_auth_user(mock_supabase, auth_user_data):
@@ -212,16 +218,18 @@ def test_get_current_auth_user(mock_supabase, auth_user_data):
 def test_invalid_access_token(mock_supabase):
     mock_supabase(lambda request: httpx.Response(401))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(supabase_auth.get_current_auth_user("invalid-token"))
 
     assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_ACCESS_TOKEN
+    assert exc.value.detail == "Invalid or expired access token"
 
 
 def test_rate_limit(mock_supabase):
     mock_supabase(lambda request: httpx.Response(429))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.sign_in(
                 "student@tum.de",
@@ -230,13 +238,15 @@ def test_rate_limit(mock_supabase):
         )
 
     assert exc.value.status_code == 429
+    assert exc.value.code == ErrorCode.AUTH_RATE_LIMITED
+    assert exc.value.detail == "Too many authentication requests"
 
 
 @pytest.mark.parametrize("upstream_status", [500, 502, 503, 504])
 def test_upstream_server_error(mock_supabase, upstream_status):
     mock_supabase(lambda request: httpx.Response(upstream_status))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.sign_in(
                 "student@tum.de",
@@ -245,6 +255,8 @@ def test_upstream_server_error(mock_supabase, upstream_status):
         )
 
     assert exc.value.status_code == 503
+    assert exc.value.code == ErrorCode.AUTH_SERVICE_UNAVAILABLE
+    assert exc.value.detail == "Authentication service unavailable"
 
 
 @pytest.mark.parametrize(
@@ -257,7 +269,7 @@ def test_network_failure(mock_supabase, error_type):
 
     mock_supabase(handler)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.sign_in(
                 "student@tum.de",
@@ -266,6 +278,8 @@ def test_network_failure(mock_supabase, error_type):
         )
 
     assert exc.value.status_code == 503
+    assert exc.value.code == ErrorCode.AUTH_SERVICE_UNAVAILABLE
+    assert exc.value.detail == "Authentication service unavailable"
 
 
 @pytest.mark.parametrize(
@@ -279,7 +293,7 @@ def test_network_failure(mock_supabase, error_type):
 def test_malformed_auth_response(mock_supabase, response_data):
     mock_supabase(lambda request: httpx.Response(200, json=response_data))
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.sign_in(
                 "student@tum.de",
@@ -288,6 +302,8 @@ def test_malformed_auth_response(mock_supabase, response_data):
         )
 
     assert exc.value.status_code == 502
+    assert exc.value.code == ErrorCode.INVALID_AUTH_SERVICE_RESPONSE
+    assert exc.value.detail == "Invalid authentication service response"
 
 
 def test_non_json_auth_response(mock_supabase):
@@ -298,7 +314,7 @@ def test_non_json_auth_response(mock_supabase):
         )
     )
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(
             supabase_auth.sign_in(
                 "student@tum.de",
@@ -307,6 +323,8 @@ def test_non_json_auth_response(mock_supabase):
         )
 
     assert exc.value.status_code == 502
+    assert exc.value.code == ErrorCode.INVALID_AUTH_SERVICE_RESPONSE
+    assert exc.value.detail == "Invalid authentication service response"
 
 
 def test_refresh_session_success(monkeypatch):
@@ -347,10 +365,11 @@ def test_refresh_session_invalid_token(monkeypatch, status_code):
 
     monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(supabase_auth.refresh_session("invalid-token"))
 
     assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_REFRESH_TOKEN
     assert exc.value.detail == "Invalid or expired refresh token"
 
 
@@ -363,10 +382,12 @@ def test_refresh_session_invalid_response(monkeypatch):
 
     monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(supabase_auth.refresh_session("test-refresh-token"))
 
     assert exc.value.status_code == 502
+    assert exc.value.code == ErrorCode.INVALID_AUTH_SERVICE_RESPONSE
+    assert exc.value.detail == "Invalid authentication service response"
 
 
 def test_sign_out_success(monkeypatch):
@@ -392,8 +413,9 @@ def test_sign_out_invalid_token(monkeypatch, status_code):
 
     monkeypatch.setattr(supabase_auth, "auth_request", mock_auth_request)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(supabase_auth.sign_out("invalid-token"))
 
     assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_ACCESS_TOKEN
     assert exc.value.detail == "Invalid or expired access token"

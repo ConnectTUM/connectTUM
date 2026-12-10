@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.core.csrf import require_trusted_origin
+from app.core.exceptions import register_exception_handlers
 
 
 TRUSTED_ORIGIN = "http://localhost:4200"
@@ -18,6 +19,8 @@ def client(monkeypatch: pytest.MonkeyPatch):
     )
 
     app = FastAPI()
+
+    register_exception_handlers(app)
 
     @app.post(
         "/protected",
@@ -49,6 +52,7 @@ def test_missing_origin_is_rejected(client: TestClient):
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
 
@@ -81,36 +85,9 @@ def test_untrusted_origin_is_rejected(
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
-
-
-def test_duplicate_trusted_origins_are_rejected(
-    client: TestClient,
-):
-    response = client.post(
-        "/protected",
-        headers=[
-            ("Origin", TRUSTED_ORIGIN),
-            ("Origin", TRUSTED_ORIGIN),
-        ],
-    )
-
-    assert response.status_code == 403
-
-
-def test_conflicting_origins_are_rejected(
-    client: TestClient,
-):
-    response = client.post(
-        "/protected",
-        headers=[
-            ("Origin", TRUSTED_ORIGIN),
-            ("Origin", "https://malicious.example.com"),
-        ],
-    )
-
-    assert response.status_code == 403
 
 
 def test_origin_header_name_is_case_insensitive(
@@ -144,6 +121,50 @@ def test_production_origin_is_allowed(
     assert response.status_code == 200
 
 
+def test_unprotected_endpoint_does_not_require_origin(
+    client: TestClient,
+):
+    response = client.get("/unprotected")
+
+    assert response.status_code == 200
+
+
+def test_duplicate_trusted_origins_are_rejected(
+    client: TestClient,
+):
+    response = client.post(
+        "/protected",
+        headers=[
+            ("Origin", TRUSTED_ORIGIN),
+            ("Origin", TRUSTED_ORIGIN),
+        ],
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
+        "detail": "Untrusted request origin",
+    }
+
+
+def test_conflicting_origins_are_rejected(
+    client: TestClient,
+):
+    response = client.post(
+        "/protected",
+        headers=[
+            ("Origin", TRUSTED_ORIGIN),
+            ("Origin", "https://malicious.example.com"),
+        ],
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
+        "detail": "Untrusted request origin",
+    }
+
+
 def test_development_origin_is_rejected_in_production(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -160,14 +181,10 @@ def test_development_origin_is_rejected_in_production(
     )
 
     assert response.status_code == 403
-
-
-def test_unprotected_endpoint_does_not_require_origin(
-    client: TestClient,
-):
-    response = client.get("/unprotected")
-
-    assert response.status_code == 200
+    assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
+        "detail": "Untrusted request origin",
+    }
 
 
 def test_rejected_origin_prevents_endpoint_execution(
@@ -192,4 +209,8 @@ def test_rejected_origin_prevents_endpoint_execution(
     )
 
     assert response.status_code == 403
+    assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
+        "detail": "Untrusted request origin",
+    }
     assert executed is False

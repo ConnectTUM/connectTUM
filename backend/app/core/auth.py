@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services.auth import check_account_status
 from app.services.supabase_auth import get_current_auth_user
+from app.core.errors import APIError, ErrorCode
 
 bearer = HTTPBearer()
 optional_bearer = HTTPBearer(auto_error=False)
@@ -22,10 +23,7 @@ async def get_current_user(
     user = await session.get(User, auth_user.id)
 
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Complete account verification before continuing",
-        )
+        raise APIError(ErrorCode.ACCOUNT_VERIFICATION_REQUIRED)
 
     check_account_status(user)
 

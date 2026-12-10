@@ -1,18 +1,18 @@
+from http.cookies import SimpleCookie
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.cookies import REFRESH_COOKIE_NAME
+from app.core.errors import APIError, ErrorCode
 from app.db.session import get_db
 from app.main import app
 from app.schemas.auth import AuthSession
 from app.services import auth
-from http.cookies import SimpleCookie
-from app.core.cookies import REFRESH_COOKIE_NAME
-from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 TRUSTED_ORIGIN = "http://localhost:4200"
 
@@ -154,12 +154,7 @@ def test_registration_service_failure(client, registration_data, monkeypatch):
     monkeypatch.setattr(
         auth,
         "register",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=400,
-                detail="Unable to create account",
-            )
-        ),
+        AsyncMock(side_effect=APIError(ErrorCode.REGISTRATION_FAILED)),
     )
 
     response = client.post(
@@ -168,7 +163,10 @@ def test_registration_service_failure(client, registration_data, monkeypatch):
     )
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "Unable to create account"}
+    assert response.json() == {
+        "code": "REGISTRATION_FAILED",
+        "detail": "Unable to create account",
+    }
 
 
 def test_verify_email(client, verification_data, auth_session, monkeypatch):
@@ -210,12 +208,7 @@ def test_rejected_verification_code(client, verification_data, monkeypatch):
     monkeypatch.setattr(
         auth,
         "verify_email",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=400,
-                detail="Invalid or expired verification code",
-            )
-        ),
+        AsyncMock(side_effect=APIError(ErrorCode.INVALID_VERIFICATION_CODE)),
     )
 
     response = client.post(
@@ -224,7 +217,10 @@ def test_rejected_verification_code(client, verification_data, monkeypatch):
     )
 
     assert response.status_code == 400
-    assert response.json() == {"detail": "Invalid or expired verification code"}
+    assert response.json() == {
+        "code": "INVALID_VERIFICATION_CODE",
+        "detail": "Invalid or expired verification code",
+    }
 
 
 def test_resend_code(client, verification_response, monkeypatch):
@@ -278,12 +274,7 @@ def test_login_invalid_credentials(client, login_data, monkeypatch):
     monkeypatch.setattr(
         auth,
         "login",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=401,
-                detail="Invalid email or password",
-            )
-        ),
+        AsyncMock(side_effect=APIError(ErrorCode.INVALID_CREDENTIALS)),
     )
 
     response = client.post(
@@ -292,23 +283,24 @@ def test_login_invalid_credentials(client, login_data, monkeypatch):
     )
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "Invalid email or password"}
+    assert response.json() == {
+        "code": "INVALID_CREDENTIALS",
+        "detail": "Invalid email or password",
+    }
 
 
 @pytest.mark.parametrize(
-    "detail",
-    ["Account is banned", "Account is suspended"],
+    ("code", "detail"),
+    [
+        (ErrorCode.ACCOUNT_BANNED, "Account is banned"),
+        (ErrorCode.ACCOUNT_SUSPENDED, "Account is suspended"),
+    ],
 )
-def test_login_restricted_account(client, login_data, monkeypatch, detail):
+def test_login_restricted_account(client, login_data, monkeypatch, code, detail):
     monkeypatch.setattr(
         auth,
         "login",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=403,
-                detail=detail,
-            )
-        ),
+        AsyncMock(side_effect=APIError(code)),
     )
 
     response = client.post(
@@ -317,7 +309,7 @@ def test_login_restricted_account(client, login_data, monkeypatch, detail):
     )
 
     assert response.status_code == 403
-    assert response.json() == {"detail": detail}
+    assert response.json() == {"code": code.value, "detail": detail}
 
 
 def test_login_non_tum_email(client, login_data, monkeypatch):
@@ -352,23 +344,24 @@ def test_login_missing_field(client, login_data, monkeypatch, field):
 
 
 @pytest.mark.parametrize(
-    ("status_code", "detail"),
+    ("status_code", "code", "detail"),
     [
-        (429, "Too many authentication requests"),
-        (502, "Invalid authentication service response"),
-        (503, "Authentication service unavailable"),
+        (429, ErrorCode.AUTH_RATE_LIMITED, "Too many authentication requests"),
+        (
+            502,
+            ErrorCode.INVALID_AUTH_SERVICE_RESPONSE,
+            "Invalid authentication service response",
+        ),
+        (503, ErrorCode.AUTH_SERVICE_UNAVAILABLE, "Authentication service unavailable"),
     ],
 )
-def test_login_upstream_failure(client, login_data, monkeypatch, status_code, detail):
+def test_login_upstream_failure(
+    client, login_data, monkeypatch, status_code, code, detail
+):
     monkeypatch.setattr(
         auth,
         "login",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=status_code,
-                detail=detail,
-            )
-        ),
+        AsyncMock(side_effect=APIError(code)),
     )
 
     response = client.post(
@@ -377,7 +370,7 @@ def test_login_upstream_failure(client, login_data, monkeypatch, status_code, de
     )
 
     assert response.status_code == status_code
-    assert response.json() == {"detail": detail}
+    assert response.json() == {"code": code.value, "detail": detail}
 
 
 @pytest.mark.parametrize(
@@ -438,6 +431,7 @@ def test_refresh_missing_cookie(client, monkeypatch):
 
     assert response.status_code == 401
     assert response.json() == {
+        "code": "MISSING_REFRESH_TOKEN",
         "detail": "Missing refresh token",
     }
     assert "set-cookie" not in response.headers
@@ -455,6 +449,7 @@ def test_refresh_empty_cookie(client, monkeypatch):
 
     assert response.status_code == 401
     assert response.json() == {
+        "code": "MISSING_REFRESH_TOKEN",
         "detail": "Missing refresh token",
     }
 
@@ -469,12 +464,7 @@ def test_refresh_empty_cookie(client, monkeypatch):
 
 
 def test_refresh_invalid_token(client, session, monkeypatch):
-    refresh = AsyncMock(
-        side_effect=HTTPException(
-            status_code=401,
-            detail="Invalid or expired refresh token",
-        )
-    )
+    refresh = AsyncMock(side_effect=APIError(ErrorCode.INVALID_REFRESH_TOKEN))
 
     monkeypatch.setattr(auth, "refresh", refresh)
 
@@ -487,6 +477,7 @@ def test_refresh_invalid_token(client, session, monkeypatch):
 
     assert response.status_code == 401
     assert response.json() == {
+        "code": "INVALID_REFRESH_TOKEN",
         "detail": "Invalid or expired refresh token",
     }
 
@@ -504,25 +495,24 @@ def test_refresh_invalid_token(client, session, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "detail",
+    ("code", "detail"),
     [
-        "Account is banned",
-        "Account is suspended",
-        "Complete account verification before continuing",
+        (ErrorCode.ACCOUNT_BANNED, "Account is banned"),
+        (ErrorCode.ACCOUNT_SUSPENDED, "Account is suspended"),
+        (
+            ErrorCode.ACCOUNT_VERIFICATION_REQUIRED,
+            "Complete account verification before continuing",
+        ),
     ],
 )
 def test_refresh_restricted_account(
     client,
     session,
     monkeypatch,
+    code,
     detail,
 ):
-    refresh = AsyncMock(
-        side_effect=HTTPException(
-            status_code=403,
-            detail=detail,
-        )
-    )
+    refresh = AsyncMock(side_effect=APIError(code))
 
     monkeypatch.setattr(auth, "refresh", refresh)
 
@@ -534,7 +524,7 @@ def test_refresh_restricted_account(
     response = client.post("/api/v1/auth/refresh")
 
     assert response.status_code == 403
-    assert response.json() == {"detail": detail}
+    assert response.json() == {"code": code.value, "detail": detail}
 
     cookies = SimpleCookie()
     cookies.load(response.headers["set-cookie"])
@@ -618,12 +608,7 @@ def test_logout_missing_or_invalid_header(
 
 
 def test_logout_invalid_token(client, monkeypatch):
-    logout = AsyncMock(
-        side_effect=HTTPException(
-            status_code=401,
-            detail="Invalid or expired access token",
-        )
-    )
+    logout = AsyncMock(side_effect=APIError(ErrorCode.INVALID_ACCESS_TOKEN))
     monkeypatch.setattr(auth, "logout", logout)
 
     client.cookies.set(
@@ -750,6 +735,7 @@ def test_authentication_rejects_missing_origin(
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
     assert "set-cookie" not in response.headers
@@ -784,6 +770,7 @@ def test_authentication_rejects_untrusted_origin(
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
     assert "set-cookie" not in response.headers
@@ -798,19 +785,24 @@ def test_failed_authentication_does_not_set_refresh_cookie(
 ):
     path, service_name, payload = session_endpoint
 
-    service = AsyncMock(
-        side_effect=HTTPException(
-            status_code=400,
-            detail="Authentication failed",
-        )
-    )
+    if service_name == "login":
+        code = ErrorCode.INVALID_CREDENTIALS
+        expected_status = 401
+        expected_detail = "Invalid email or password"
+    else:
+        code = ErrorCode.INVALID_VERIFICATION_CODE
+        expected_status = 400
+        expected_detail = "Invalid or expired verification code"
+
+    service = AsyncMock(side_effect=APIError(code))
     monkeypatch.setattr(auth, service_name, service)
 
     response = client.post(path, json=payload)
 
-    assert response.status_code == 400
+    assert response.status_code == expected_status
     assert response.json() == {
-        "detail": "Authentication failed",
+        "code": code.value,
+        "detail": expected_detail,
     }
     assert "set-cookie" not in response.headers
 
@@ -933,6 +925,7 @@ def test_refresh_rejects_missing_origin(client, monkeypatch):
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
     assert "set-cookie" not in response.headers
@@ -965,6 +958,7 @@ def test_refresh_rejects_untrusted_origin(
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
     assert "set-cookie" not in response.headers
@@ -973,11 +967,15 @@ def test_refresh_rejects_untrusted_origin(
 
 
 @pytest.mark.parametrize(
-    ("status_code", "detail"),
+    ("status_code", "code", "detail"),
     [
-        (429, "Too many authentication requests"),
-        (502, "Invalid authentication service response"),
-        (503, "Authentication service unavailable"),
+        (429, ErrorCode.AUTH_RATE_LIMITED, "Too many authentication requests"),
+        (
+            502,
+            ErrorCode.INVALID_AUTH_SERVICE_RESPONSE,
+            "Invalid authentication service response",
+        ),
+        (503, ErrorCode.AUTH_SERVICE_UNAVAILABLE, "Authentication service unavailable"),
     ],
 )
 def test_refresh_preserves_cookie_on_service_failure(
@@ -985,14 +983,10 @@ def test_refresh_preserves_cookie_on_service_failure(
     session,
     monkeypatch,
     status_code,
+    code,
     detail,
 ):
-    refresh = AsyncMock(
-        side_effect=HTTPException(
-            status_code=status_code,
-            detail=detail,
-        )
-    )
+    refresh = AsyncMock(side_effect=APIError(code))
     monkeypatch.setattr(auth, "refresh", refresh)
 
     client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
@@ -1000,7 +994,7 @@ def test_refresh_preserves_cookie_on_service_failure(
     response = client.post("/api/v1/auth/refresh")
 
     assert response.status_code == status_code
-    assert response.json() == {"detail": detail}
+    assert response.json() == {"code": code.value, "detail": detail}
     assert response.headers["cache-control"] == "no-store"
     assert "set-cookie" not in response.headers
 
@@ -1030,6 +1024,7 @@ def test_refresh_preserves_cookie_on_database_unavailability(
 
     assert response.status_code == 503
     assert response.json() == {
+        "code": "DATABASE_UNAVAILABLE",
         "detail": "Database temporarily unavailable",
     }
     assert "set-cookie" not in response.headers
@@ -1054,6 +1049,7 @@ def test_refresh_preserves_cookie_on_database_error(
 
     assert response.status_code == 500
     assert response.json() == {
+        "code": "DATABASE_ERROR",
         "detail": "An internal database error occurred",
     }
     assert "set-cookie" not in response.headers
@@ -1078,6 +1074,7 @@ def test_refresh_does_not_accept_token_from_request_body(
 
     assert response.status_code == 401
     assert response.json() == {
+        "code": "MISSING_REFRESH_TOKEN",
         "detail": "Missing refresh token",
     }
     assert "set-cookie" not in response.headers
@@ -1123,26 +1120,26 @@ def test_refresh_openapi_contract_has_no_request_body(client):
 
 
 @pytest.mark.parametrize(
-    ("status_code", "detail"),
+    ("status_code", "code", "detail"),
     [
-        (401, "Invalid or expired refresh token"),
-        (403, "Account is banned"),
-        (403, "Account is suspended"),
-        (403, "Complete account verification before continuing"),
+        (401, ErrorCode.INVALID_REFRESH_TOKEN, "Invalid or expired refresh token"),
+        (403, ErrorCode.ACCOUNT_BANNED, "Account is banned"),
+        (403, ErrorCode.ACCOUNT_SUSPENDED, "Account is suspended"),
+        (
+            403,
+            ErrorCode.ACCOUNT_VERIFICATION_REQUIRED,
+            "Complete account verification before continuing",
+        ),
     ],
 )
 def test_refresh_cookie_deletion_preserves_security_attributes(
     client,
     monkeypatch,
     status_code,
+    code,
     detail,
 ):
-    refresh = AsyncMock(
-        side_effect=HTTPException(
-            status_code=status_code,
-            detail=detail,
-        )
-    )
+    refresh = AsyncMock(side_effect=APIError(code))
     monkeypatch.setattr(auth, "refresh", refresh)
 
     client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
@@ -1150,6 +1147,7 @@ def test_refresh_cookie_deletion_preserves_security_attributes(
     response = client.post("/api/v1/auth/refresh")
 
     assert response.status_code == status_code
+    assert response.json() == {"code": code.value, "detail": detail}
     assert response.headers["cache-control"] == "no-store"
 
     cookies = SimpleCookie()
@@ -1273,6 +1271,7 @@ def test_logout_rejects_missing_origin(client, monkeypatch):
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
     assert "set-cookie" not in response.headers
@@ -1308,6 +1307,7 @@ def test_logout_rejects_untrusted_origin(
 
     assert response.status_code == 403
     assert response.json() == {
+        "code": "UNTRUSTED_ORIGIN",
         "detail": "Untrusted request origin",
     }
     assert "set-cookie" not in response.headers
@@ -1383,25 +1383,25 @@ def test_logout_cookie_supports_local_development(
 
 
 @pytest.mark.parametrize(
-    ("status_code", "detail"),
+    ("status_code", "code", "detail"),
     [
-        (429, "Too many authentication requests"),
-        (502, "Invalid authentication service response"),
-        (503, "Authentication service unavailable"),
+        (429, ErrorCode.AUTH_RATE_LIMITED, "Too many authentication requests"),
+        (
+            502,
+            ErrorCode.INVALID_AUTH_SERVICE_RESPONSE,
+            "Invalid authentication service response",
+        ),
+        (503, ErrorCode.AUTH_SERVICE_UNAVAILABLE, "Authentication service unavailable"),
     ],
 )
 def test_logout_clears_cookie_on_service_failure(
     client,
     monkeypatch,
     status_code,
+    code,
     detail,
 ):
-    logout = AsyncMock(
-        side_effect=HTTPException(
-            status_code=status_code,
-            detail=detail,
-        )
-    )
+    logout = AsyncMock(side_effect=APIError(code))
     monkeypatch.setattr(auth, "logout", logout)
 
     client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
@@ -1412,7 +1412,7 @@ def test_logout_clears_cookie_on_service_failure(
     )
 
     assert response.status_code == status_code
-    assert response.json() == {"detail": detail}
+    assert response.json() == {"code": code.value, "detail": detail}
     assert response.headers["cache-control"] == "no-store"
 
     cookies = SimpleCookie()
@@ -1438,9 +1438,8 @@ def test_logout_preserves_exception_headers(
     monkeypatch,
 ):
     logout = AsyncMock(
-        side_effect=HTTPException(
-            status_code=429,
-            detail="Too many authentication requests",
+        side_effect=APIError(
+            ErrorCode.AUTH_RATE_LIMITED,
             headers={"Retry-After": "60"},
         )
     )
@@ -1454,6 +1453,10 @@ def test_logout_preserves_exception_headers(
     )
 
     assert response.status_code == 429
+    assert response.json() == {
+        "code": "AUTH_RATE_LIMITED",
+        "detail": "Too many authentication requests",
+    }
     assert response.headers["retry-after"] == "60"
     assert response.headers["cache-control"] == "no-store"
 
@@ -1566,10 +1569,7 @@ def test_refresh_after_logout_fails(
     logout = AsyncMock(return_value=None)
 
     if revocation_fails:
-        logout.side_effect = HTTPException(
-            status_code=503,
-            detail="Authentication service unavailable",
-        )
+        logout.side_effect = APIError(ErrorCode.AUTH_SERVICE_UNAVAILABLE)
 
     refresh = AsyncMock()
 
@@ -1589,12 +1589,22 @@ def test_refresh_after_logout_fails(
     )
 
     assert logout_response.status_code == (503 if revocation_fails else 204)
+
+    if revocation_fails:
+        assert logout_response.json() == {
+            "code": "AUTH_SERVICE_UNAVAILABLE",
+            "detail": "Authentication service unavailable",
+        }
+    else:
+        assert logout_response.content == b""
+
     assert client.cookies.get(REFRESH_COOKIE_NAME) is None
 
     refresh_response = client.post("/api/v1/auth/refresh")
 
     assert refresh_response.status_code == 401
     assert refresh_response.json() == {
+        "code": "MISSING_REFRESH_TOKEN",
         "detail": "Missing refresh token",
     }
 

@@ -1,10 +1,10 @@
 import logging
 
-from fastapi import FastAPI, Request, status, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
-from app.core.errors import APIError
+from app.core.errors import APIError, ErrorCode
 from app.schemas.errors import ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -46,10 +46,7 @@ async def database_operational_error_handler(
         type(exc).__name__,
     )
 
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": "Database temporarily unavailable"},
-    )
+    return create_error_response(APIError(ErrorCode.DATABASE_UNAVAILABLE))
 
 
 async def database_error_handler(
@@ -63,10 +60,7 @@ async def database_error_handler(
         type(exc).__name__,
     )
 
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "An internal database error occurred"},
-    )
+    return create_error_response(APIError(ErrorCode.DATABASE_ERROR))
 
 
 def register_exception_handlers(app: FastAPI) -> None:

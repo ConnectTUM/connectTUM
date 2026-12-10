@@ -3,11 +3,11 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import auth as core_auth
+from app.core.errors import APIError, ErrorCode
 from app.db.session import get_db
 from app.enums.user import UserStatus
 from app.main import app
@@ -172,10 +172,7 @@ def test_missing_access_token(client, mock_auth, method):
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
 def test_invalid_access_token(client, mock_auth, method):
-    mock_auth.side_effect = HTTPException(
-        status_code=401,
-        detail="Invalid or expired access token",
-    )
+    mock_auth.side_effect = APIError(ErrorCode.INVALID_ACCESS_TOKEN)
 
     response = client.request(
         method,
@@ -185,7 +182,10 @@ def test_invalid_access_token(client, mock_auth, method):
     )
 
     assert response.status_code == 401
-    assert response.json() == {"detail": "Invalid or expired access token"}
+    assert response.json() == {
+        "code": "INVALID_ACCESS_TOKEN",
+        "detail": "Invalid or expired access token",
+    }
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
@@ -202,7 +202,8 @@ def test_unregistered_application_user(client, headers, session, method):
 
     assert response.status_code == 403
     assert response.json() == {
-        "detail": "Complete account verification before continuing"
+        "code": "ACCOUNT_VERIFICATION_REQUIRED",
+        "detail": "Complete account verification before continuing",
     }
 
 
@@ -218,7 +219,10 @@ def test_banned_user(client, headers, user, method):
     )
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "Account is banned"}
+    assert response.json() == {
+        "code": "ACCOUNT_BANNED",
+        "detail": "Account is banned",
+    }
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
@@ -234,7 +238,10 @@ def test_suspended_user(client, headers, user, method):
     )
 
     assert response.status_code == 403
-    assert response.json() == {"detail": "Account is suspended"}
+    assert response.json() == {
+        "code": "ACCOUNT_SUSPENDED",
+        "detail": "Account is suspended",
+    }
 
 
 def test_indefinitely_suspended_user(client, headers, user):
@@ -247,6 +254,10 @@ def test_indefinitely_suspended_user(client, headers, user):
     )
 
     assert response.status_code == 403
+    assert response.json() == {
+        "code": "ACCOUNT_SUSPENDED",
+        "detail": "Account is suspended",
+    }
 
 
 def test_expired_suspension(client, headers, user):
@@ -263,7 +274,6 @@ def test_expired_suspension(client, headers, user):
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
 def test_missing_profile(client, headers, session, user, method):
-    session.get.side_effect = None
     session.get.side_effect = [user, None]
 
     response = client.request(
@@ -353,10 +363,7 @@ def test_update_learning_languages(client, headers):
 
 
 def test_authentication_service_unavailable(client, headers, mock_auth):
-    mock_auth.side_effect = HTTPException(
-        status_code=503,
-        detail="Authentication service unavailable",
-    )
+    mock_auth.side_effect = APIError(ErrorCode.AUTH_SERVICE_UNAVAILABLE)
 
     response = client.get(
         "/api/v1/profiles/me",
@@ -364,3 +371,7 @@ def test_authentication_service_unavailable(client, headers, mock_auth):
     )
 
     assert response.status_code == 503
+    assert response.json() == {
+        "code": "AUTH_SERVICE_UNAVAILABLE",
+        "detail": "Authentication service unavailable",
+    }

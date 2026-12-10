@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.schemas.supabase_auth import SupabaseUser
@@ -17,6 +16,7 @@ from app.schemas.auth import (
 from app.services import supabase_auth
 from sqlalchemy.dialects.postgresql import insert
 from app.core.config import settings
+from app.core.errors import APIError, ErrorCode
 
 
 def pending_expiration() -> datetime:
@@ -53,10 +53,7 @@ async def recover_registration(
     auth_user: SupabaseUser,
 ) -> User:
     if auth_user.email is None or auth_user.email_confirmed_at is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Complete account verification before continuing",
-        )
+        raise APIError(ErrorCode.ACCOUNT_VERIFICATION_REQUIRED)
 
     pending = await session.get(
         PendingRegistration,
@@ -70,10 +67,7 @@ async def recover_registration(
         return user
 
     if pending is None or pending.auth_user_id != auth_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Complete account verification before continuing",
-        )
+        raise APIError(ErrorCode.ACCOUNT_VERIFICATION_REQUIRED)
 
     return await finalize_registration(session, pending)
 
@@ -136,10 +130,7 @@ async def verify_email(
     )
 
     if pending is None or pending.expires_at <= datetime.now(timezone.utc):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid or expired verification code",
-        )
+        raise APIError(ErrorCode.INVALID_VERIFICATION_CODE)
 
     verification = await supabase_auth.verify_email(
         payload.email,
@@ -147,10 +138,7 @@ async def verify_email(
     )
 
     if verification.user.id != pending.auth_user_id:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Invalid authentication service response",
-        )
+        raise APIError(ErrorCode.INVALID_AUTH_SERVICE_RESPONSE)
 
     response = AuthSession.model_validate(
         verification,
@@ -218,19 +206,13 @@ async def login(
 
 def check_account_status(user: User) -> None:
     if user.status == UserStatus.BANNED:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is banned",
-        )
+        raise APIError(ErrorCode.ACCOUNT_BANNED)
 
     if user.status == UserStatus.SUSPENDED:
         if user.suspended_until is None or user.suspended_until > datetime.now(
             timezone.utc
         ):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Account is suspended",
-            )
+            raise APIError(ErrorCode.ACCOUNT_SUSPENDED)
 
 
 async def refresh(
@@ -242,10 +224,7 @@ async def refresh(
     user = await session.get(User, authentication.user.id)
 
     if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Complete account verification before continuing",
-        )
+        raise APIError(ErrorCode.ACCOUNT_VERIFICATION_REQUIRED)
 
     check_account_status(user)
 

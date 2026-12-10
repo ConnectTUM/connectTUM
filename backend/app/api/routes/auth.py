@@ -21,6 +21,7 @@ from app.core.cookies import (
     clear_refresh_cookie,
 )
 from app.core.csrf import require_trusted_origin
+from app.core.errors import APIError, ErrorCode
 from app.core.exceptions import create_error_response
 
 
@@ -117,10 +118,7 @@ async def refresh(
 
     if not refresh_token:
         return _create_auth_error_response(
-            HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Missing refresh token",
-            ),
+            APIError(ErrorCode.MISSING_REFRESH_TOKEN),
             clear_cookie=refresh_token is not None,
         )
 
