@@ -6,6 +6,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.main import app
 from app.services import auth
+from app.core.config import settings
 
 
 @pytest.mark.parametrize(
@@ -37,6 +38,7 @@ def test_database_exception_handler(monkeypatch, exception, status_code, detail)
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/auth/login",
+            headers={"Origin": settings.frontend_url},
             json={
                 "email": "student@tum.de",
                 "password": "TestPassword123",

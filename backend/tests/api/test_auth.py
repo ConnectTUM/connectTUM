@@ -8,8 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
-from app.schemas.auth import AuthResponse
+from app.schemas.auth import AuthResponse, AuthSession
 from app.services import auth
+from http.cookies import SimpleCookie
+from app.core.cookies import REFRESH_COOKIE_NAME
+
+TRUSTED_ORIGIN = "http://localhost:4200"
 
 
 @pytest.fixture
@@ -18,14 +22,25 @@ def session():
 
 
 @pytest.fixture
-def client(session):
+def client(session, monkeypatch):
+    monkeypatch.setattr(settings, "frontend_url", TRUSTED_ORIGIN)
+    monkeypatch.setattr(settings, "refresh_cookie_secure", True)
+    monkeypatch.setattr(
+        settings,
+        "refresh_cookie_max_age_seconds",
+        2_592_000,
+    )
+
     async def override_get_db():
         yield session
 
     app.dependency_overrides[get_db] = override_get_db
 
     try:
-        with TestClient(app) as test_client:
+        with TestClient(
+            app,
+            headers={"Origin": TRUSTED_ORIGIN},
+        ) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
@@ -58,8 +73,8 @@ def verification_data():
 
 
 @pytest.fixture
-def auth_response():
-    return AuthResponse(
+def auth_session():
+    return AuthSession(
         access_token="test-access-token",
         refresh_token="test-refresh-token",
         expires_in=3600,
@@ -155,8 +170,8 @@ def test_registration_service_failure(client, registration_data, monkeypatch):
     assert response.json() == {"detail": "Unable to create account"}
 
 
-def test_verify_email(client, verification_data, auth_response, monkeypatch):
-    verify = AsyncMock(return_value=auth_response)
+def test_verify_email(client, verification_data, auth_session, monkeypatch):
+    verify = AsyncMock(return_value=auth_session)
     monkeypatch.setattr(auth, "verify_email", verify)
 
     response = client.post(
@@ -165,7 +180,11 @@ def test_verify_email(client, verification_data, auth_response, monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json() == auth_response.model_dump()
+    assert response.json() == {
+        "access_token": auth_session.access_token,
+        "expires_in": auth_session.expires_in,
+        "token_type": auth_session.token_type,
+    }
 
     verify.assert_awaited_once()
 
@@ -235,8 +254,8 @@ def test_resend_non_tum_email(client, monkeypatch):
     resend.assert_not_awaited()
 
 
-def test_login(client, login_data, auth_response, monkeypatch):
-    login = AsyncMock(return_value=auth_response)
+def test_login(client, login_data, auth_session, monkeypatch):
+    login = AsyncMock(return_value=auth_session)
     monkeypatch.setattr(auth, "login", login)
 
     response = client.post(
@@ -245,7 +264,11 @@ def test_login(client, login_data, auth_response, monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json() == auth_response.model_dump()
+    assert response.json() == {
+        "access_token": auth_session.access_token,
+        "expires_in": auth_session.expires_in,
+        "token_type": auth_session.token_type,
+    }
 
     login.assert_awaited_once()
 
@@ -530,3 +553,197 @@ def test_logout_invalid_token(client, monkeypatch):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired access token"
+
+
+@pytest.fixture(params=["login", "verify-email"])
+def session_endpoint(request, login_data, verification_data):
+    if request.param == "login":
+        return (
+            "/api/v1/auth/login",
+            "login",
+            login_data,
+        )
+
+    return (
+        "/api/v1/auth/verify-email",
+        "verify_email",
+        verification_data,
+    )
+
+
+def test_authentication_sets_refresh_cookie(
+    client,
+    session_endpoint,
+    auth_session,
+    monkeypatch,
+):
+    path, service_name, payload = session_endpoint
+
+    service = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, service_name, service)
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 200
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert cookie.value == auth_session.refresh_token
+    assert cookie["httponly"] is True
+    assert cookie["secure"] is True
+    assert cookie["samesite"] == "strict"
+    assert cookie["path"] == "/api/v1/auth"
+    assert cookie["max-age"] == "2592000"
+    assert not cookie["domain"]
+
+    service.assert_awaited_once()
+
+
+def test_authentication_does_not_expose_refresh_token(
+    client,
+    session_endpoint,
+    auth_session,
+    monkeypatch,
+):
+    path, service_name, payload = session_endpoint
+
+    service = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, service_name, service)
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 200
+    assert "refresh_token" not in response.json()
+    assert auth_session.refresh_token not in response.text
+
+
+def test_authentication_response_is_not_cacheable(
+    client,
+    session_endpoint,
+    auth_session,
+    monkeypatch,
+):
+    path, service_name, payload = session_endpoint
+
+    service = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, service_name, service)
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_authentication_rejects_missing_origin(
+    client,
+    session_endpoint,
+    monkeypatch,
+):
+    path, service_name, payload = session_endpoint
+
+    service = AsyncMock()
+    monkeypatch.setattr(auth, service_name, service)
+
+    client.headers.pop("Origin", None)
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Untrusted request origin",
+    }
+    assert "set-cookie" not in response.headers
+
+    service.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://malicious.example.com",
+        "null",
+        "http://localhost:8000",
+    ],
+)
+def test_authentication_rejects_untrusted_origin(
+    client,
+    session_endpoint,
+    monkeypatch,
+    origin,
+):
+    path, service_name, payload = session_endpoint
+
+    service = AsyncMock()
+    monkeypatch.setattr(auth, service_name, service)
+
+    response = client.post(
+        path,
+        json=payload,
+        headers={"Origin": origin},
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Untrusted request origin",
+    }
+    assert "set-cookie" not in response.headers
+
+    service.assert_not_awaited()
+
+
+def test_failed_authentication_does_not_set_refresh_cookie(
+    client,
+    session_endpoint,
+    monkeypatch,
+):
+    path, service_name, payload = session_endpoint
+
+    service = AsyncMock(
+        side_effect=HTTPException(
+            status_code=400,
+            detail="Authentication failed",
+        )
+    )
+    monkeypatch.setattr(auth, service_name, service)
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "Authentication failed",
+    }
+    assert "set-cookie" not in response.headers
+
+    service.assert_awaited_once()
+
+
+def test_authentication_cookie_supports_local_development(
+    client,
+    session_endpoint,
+    auth_session,
+    monkeypatch,
+):
+    monkeypatch.setattr(settings, "refresh_cookie_secure", False)
+
+    path, service_name, payload = session_endpoint
+
+    service = AsyncMock(return_value=auth_session)
+    monkeypatch.setattr(auth, service_name, service)
+
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 200
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert not cookie["secure"]
+    assert cookie["httponly"] is True
+    assert cookie["samesite"] == "strict"
