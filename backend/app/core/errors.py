@@ -1,0 +1,124 @@
+from dataclasses import dataclass
+from enum import StrEnum
+
+from fastapi import HTTPException, status
+
+
+class ErrorCode(StrEnum):
+    REGISTRATION_FAILED = "REGISTRATION_FAILED"
+    VERIFICATION_RESEND_FAILED = "VERIFICATION_RESEND_FAILED"
+    INVALID_VERIFICATION_CODE = "INVALID_VERIFICATION_CODE"
+
+    INVALID_CREDENTIALS = "INVALID_CREDENTIALS"
+    MISSING_ACCESS_TOKEN = "MISSING_ACCESS_TOKEN"
+    INVALID_ACCESS_TOKEN = "INVALID_ACCESS_TOKEN"
+    MISSING_REFRESH_TOKEN = "MISSING_REFRESH_TOKEN"
+    INVALID_REFRESH_TOKEN = "INVALID_REFRESH_TOKEN"
+
+    ACCOUNT_VERIFICATION_REQUIRED = "ACCOUNT_VERIFICATION_REQUIRED"
+    ACCOUNT_BANNED = "ACCOUNT_BANNED"
+    ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED"
+
+    UNTRUSTED_ORIGIN = "UNTRUSTED_ORIGIN"
+
+    AUTH_RATE_LIMITED = "AUTH_RATE_LIMITED"
+    DATABASE_ERROR = "DATABASE_ERROR"
+    INVALID_AUTH_SERVICE_RESPONSE = "INVALID_AUTH_SERVICE_RESPONSE"
+    AUTH_SERVICE_UNAVAILABLE = "AUTH_SERVICE_UNAVAILABLE"
+    DATABASE_UNAVAILABLE = "DATABASE_UNAVAILABLE"
+
+
+@dataclass(frozen=True)
+class ErrorDefinition:
+    status_code: int
+    detail: str
+
+
+ERROR_DEFINITIONS: dict[ErrorCode, ErrorDefinition] = {
+    ErrorCode.REGISTRATION_FAILED: ErrorDefinition(
+        status.HTTP_400_BAD_REQUEST,
+        "Unable to create account",
+    ),
+    ErrorCode.VERIFICATION_RESEND_FAILED: ErrorDefinition(
+        status.HTTP_400_BAD_REQUEST,
+        "Unable to resend verification code",
+    ),
+    ErrorCode.INVALID_VERIFICATION_CODE: ErrorDefinition(
+        status.HTTP_400_BAD_REQUEST,
+        "Invalid or expired verification code",
+    ),
+    ErrorCode.INVALID_CREDENTIALS: ErrorDefinition(
+        status.HTTP_401_UNAUTHORIZED,
+        "Invalid email or password",
+    ),
+    ErrorCode.MISSING_ACCESS_TOKEN: ErrorDefinition(
+        status.HTTP_401_UNAUTHORIZED,
+        "Missing access token",
+    ),
+    ErrorCode.INVALID_ACCESS_TOKEN: ErrorDefinition(
+        status.HTTP_401_UNAUTHORIZED,
+        "Invalid or expired access token",
+    ),
+    ErrorCode.MISSING_REFRESH_TOKEN: ErrorDefinition(
+        status.HTTP_401_UNAUTHORIZED,
+        "Missing refresh token",
+    ),
+    ErrorCode.INVALID_REFRESH_TOKEN: ErrorDefinition(
+        status.HTTP_401_UNAUTHORIZED,
+        "Invalid or expired refresh token",
+    ),
+    ErrorCode.ACCOUNT_VERIFICATION_REQUIRED: ErrorDefinition(
+        status.HTTP_403_FORBIDDEN,
+        "Complete account verification before continuing",
+    ),
+    ErrorCode.ACCOUNT_BANNED: ErrorDefinition(
+        status.HTTP_403_FORBIDDEN,
+        "Account is banned",
+    ),
+    ErrorCode.ACCOUNT_SUSPENDED: ErrorDefinition(
+        status.HTTP_403_FORBIDDEN,
+        "Account is suspended",
+    ),
+    ErrorCode.UNTRUSTED_ORIGIN: ErrorDefinition(
+        status.HTTP_403_FORBIDDEN,
+        "Untrusted request origin",
+    ),
+    ErrorCode.AUTH_RATE_LIMITED: ErrorDefinition(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "Too many authentication requests",
+    ),
+    ErrorCode.DATABASE_ERROR: ErrorDefinition(
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+        "An internal database error occurred",
+    ),
+    ErrorCode.INVALID_AUTH_SERVICE_RESPONSE: ErrorDefinition(
+        status.HTTP_502_BAD_GATEWAY,
+        "Invalid authentication service response",
+    ),
+    ErrorCode.AUTH_SERVICE_UNAVAILABLE: ErrorDefinition(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Authentication service unavailable",
+    ),
+    ErrorCode.DATABASE_UNAVAILABLE: ErrorDefinition(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Database temporarily unavailable",
+    ),
+}
+
+
+class APIError(HTTPException):
+    def __init__(
+        self,
+        code: ErrorCode,
+        *,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        definition = ERROR_DEFINITIONS[code]
+
+        self.code = code
+
+        super().__init__(
+            status_code=definition.status_code,
+            detail=definition.detail,
+            headers=headers,
+        )

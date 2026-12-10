@@ -21,6 +21,7 @@ from app.core.cookies import (
     clear_refresh_cookie,
 )
 from app.core.csrf import require_trusted_origin
+from app.core.exceptions import create_error_response
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -46,11 +47,7 @@ def _create_auth_error_response(
     *,
     clear_cookie: bool = False,
 ) -> JSONResponse:
-    response = JSONResponse(
-        status_code=exc.status_code,
-        content={"detail": exc.detail},
-        headers=exc.headers,
-    )
+    response = create_error_response(exc)
 
     response.headers["Cache-Control"] = "no-store"
 
