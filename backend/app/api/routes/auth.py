@@ -43,8 +43,6 @@ def _create_auth_response(
 ) -> AuthResponse:
     set_refresh_cookie(response, auth_session.refresh_token)
 
-    response.headers["Cache-Control"] = "no-store"
-
     return AuthResponse(
         access_token=auth_session.access_token,
         expires_in=auth_session.expires_in,
@@ -58,8 +56,6 @@ def _create_auth_error_response(
     clear_cookie: bool = False,
 ) -> JSONResponse:
     response = create_error_response(exc)
-
-    response.headers["Cache-Control"] = "no-store"
 
     if clear_cookie:
         clear_refresh_cookie(response)
@@ -173,8 +169,6 @@ async def logout(
     response = Response(
         status_code=status.HTTP_204_NO_CONTENT,
     )
-
-    response.headers["Cache-Control"] = "no-store"
 
     clear_refresh_cookie(response)
 

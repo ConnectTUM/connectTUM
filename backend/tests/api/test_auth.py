@@ -1809,3 +1809,372 @@ def test_refresh_preserves_retry_after_and_cookie(client, session, monkeypatch):
     assert "set-cookie" not in response.headers
     assert client.cookies.get(REFRESH_COOKIE_NAME) == "test-refresh-token"
     refresh.assert_awaited_once_with(session, "test-refresh-token")
+
+
+@pytest.mark.parametrize(
+    ("path", "payload", "expected_errors", "sensitive_values"),
+    [
+        pytest.param(
+            "/api/v1/auth/register",
+            {
+                "email": "student@tum.de",
+                "first_name": "Test",
+                "last_name": "Student",
+                "password": "abc123",
+            },
+            [
+                {
+                    "type": "string_too_short",
+                    "loc": ["body", "password"],
+                    "msg": "Value is too short",
+                }
+            ],
+            ["abc123", "student@tum.de"],
+            id="registration-short-password",
+        ),
+        pytest.param(
+            "/api/v1/auth/register",
+            {
+                "email": "student@tum.de",
+                "first_name": "Test",
+                "last_name": "Student",
+                "password": "SecretPassword",
+            },
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["body", "password"],
+                    "msg": "Invalid field value",
+                }
+            ],
+            ["SecretPassword", "student@tum.de"],
+            id="registration-password-without-digits",
+        ),
+        pytest.param(
+            "/api/v1/auth/register",
+            {
+                "email": "student@tum.de",
+                "first_name": "Test",
+                "last_name": "Student",
+                "password": "987654321",
+            },
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["body", "password"],
+                    "msg": "Invalid field value",
+                }
+            ],
+            ["987654321", "student@tum.de"],
+            id="registration-password-without-letters",
+        ),
+        pytest.param(
+            "/api/v1/auth/register",
+            {
+                "email": "student@tum.de",
+                "password": "SecretPassword123",
+            },
+            [
+                {
+                    "type": "missing",
+                    "loc": ["body", "first_name"],
+                    "msg": "Field required",
+                },
+                {
+                    "type": "missing",
+                    "loc": ["body", "last_name"],
+                    "msg": "Field required",
+                },
+            ],
+            ["SecretPassword123", "student@tum.de"],
+            id="registration-missing-names",
+        ),
+        pytest.param(
+            "/api/v1/auth/register",
+            {},
+            [
+                {
+                    "type": "missing",
+                    "loc": ["body", "email"],
+                    "msg": "Field required",
+                },
+                {
+                    "type": "missing",
+                    "loc": ["body", "first_name"],
+                    "msg": "Field required",
+                },
+                {
+                    "type": "missing",
+                    "loc": ["body", "last_name"],
+                    "msg": "Field required",
+                },
+                {
+                    "type": "missing",
+                    "loc": ["body", "password"],
+                    "msg": "Field required",
+                },
+            ],
+            [],
+            id="registration-empty-body",
+        ),
+        pytest.param(
+            "/api/v1/auth/login",
+            {
+                "email": "student@example.com",
+                "password": "SecretPassword123",
+            },
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["body", "email"],
+                    "msg": "Invalid field value",
+                }
+            ],
+            ["student@example.com", "SecretPassword123"],
+            id="login-non-tum-email",
+        ),
+        pytest.param(
+            "/api/v1/auth/login",
+            {
+                "email": "invalid-email",
+                "password": "SecretPassword123",
+            },
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["body", "email"],
+                    "msg": "Invalid field value",
+                }
+            ],
+            ["invalid-email", "SecretPassword123"],
+            id="login-invalid-email-format",
+        ),
+        pytest.param(
+            "/api/v1/auth/login",
+            {
+                "password": "SecretPassword123",
+            },
+            [
+                {
+                    "type": "missing",
+                    "loc": ["body", "email"],
+                    "msg": "Field required",
+                }
+            ],
+            ["SecretPassword123"],
+            id="login-missing-email",
+        ),
+        pytest.param(
+            "/api/v1/auth/login",
+            {
+                "email": "student@tum.de",
+            },
+            [
+                {
+                    "type": "missing",
+                    "loc": ["body", "password"],
+                    "msg": "Field required",
+                }
+            ],
+            ["student@tum.de"],
+            id="login-missing-password",
+        ),
+        pytest.param(
+            "/api/v1/auth/login",
+            {
+                "email": "student@tum.de",
+                "password": 987654321,
+            },
+            [
+                {
+                    "type": "string_type",
+                    "loc": ["body", "password"],
+                    "msg": "Value must be a string",
+                }
+            ],
+            ["987654321", "student@tum.de"],
+            id="login-invalid-password-type",
+        ),
+        pytest.param(
+            "/api/v1/auth/login",
+            "SecretPassword123",
+            [
+                {
+                    "type": "model_attributes_type",
+                    "loc": ["body"],
+                    "msg": "Invalid request body",
+                }
+            ],
+            ["SecretPassword123"],
+            id="login-invalid-body-type",
+        ),
+        pytest.param(
+            "/api/v1/auth/verify-email",
+            {
+                "email": "student@tum.de",
+                "code": "12345",
+            },
+            [
+                {
+                    "type": "string_too_short",
+                    "loc": ["body", "code"],
+                    "msg": "Value is too short",
+                }
+            ],
+            ["12345", "student@tum.de"],
+            id="verification-short-code",
+        ),
+        pytest.param(
+            "/api/v1/auth/verify-email",
+            {
+                "email": "student@tum.de",
+                "code": "1234567",
+            },
+            [
+                {
+                    "type": "string_too_long",
+                    "loc": ["body", "code"],
+                    "msg": "Value is too long",
+                }
+            ],
+            ["1234567", "student@tum.de"],
+            id="verification-long-code",
+        ),
+        pytest.param(
+            "/api/v1/auth/verify-email",
+            {
+                "code": "987654",
+            },
+            [
+                {
+                    "type": "missing",
+                    "loc": ["body", "email"],
+                    "msg": "Field required",
+                }
+            ],
+            ["987654"],
+            id="verification-missing-email",
+        ),
+        pytest.param(
+            "/api/v1/auth/verify-email",
+            {
+                "email": "student@tum.de",
+                "code": 987654,
+            },
+            [
+                {
+                    "type": "string_type",
+                    "loc": ["body", "code"],
+                    "msg": "Value must be a string",
+                }
+            ],
+            ["987654", "student@tum.de"],
+            id="verification-invalid-code-type",
+        ),
+        pytest.param(
+            "/api/v1/auth/resend-code",
+            {
+                "email": "student@example.com",
+            },
+            [
+                {
+                    "type": "value_error",
+                    "loc": ["body", "email"],
+                    "msg": "Invalid field value",
+                }
+            ],
+            ["student@example.com"],
+            id="resend-non-tum-email",
+        ),
+        pytest.param(
+            "/api/v1/auth/resend-code",
+            {},
+            [
+                {
+                    "type": "missing",
+                    "loc": ["body", "email"],
+                    "msg": "Field required",
+                }
+            ],
+            [],
+            id="resend-missing-email",
+        ),
+    ],
+)
+def test_auth_validation_responses_are_sanitized(
+    client,
+    path,
+    payload,
+    expected_errors,
+    sensitive_values,
+):
+    response = client.post(path, json=payload)
+
+    assert response.status_code == 422
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert response.json() == {"detail": expected_errors}
+    assert "set-cookie" not in response.headers
+
+    for sensitive_value in sensitive_values:
+        assert sensitive_value not in response.text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/auth/register",
+        "/api/v1/auth/login",
+        "/api/v1/auth/verify-email",
+        "/api/v1/auth/resend-code",
+    ],
+)
+def test_auth_malformed_json_responses_are_sanitized(client, path):
+    response = client.post(
+        path,
+        content='{"password": "SecretPassword123", "code": "987654",',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert response.json() == {
+        "detail": [
+            {
+                "type": "json_invalid",
+                "loc": ["body"],
+                "msg": "Invalid JSON",
+            }
+        ]
+    }
+    assert "set-cookie" not in response.headers
+    assert "SecretPassword123" not in response.text
+    assert "987654" not in response.text
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/auth/register",
+        "/api/v1/auth/login",
+        "/api/v1/auth/verify-email",
+        "/api/v1/auth/resend-code",
+    ],
+)
+def test_auth_missing_request_body_responses_are_sanitized(
+    client,
+    path,
+):
+    response = client.post(path)
+
+    assert response.status_code == 422
+    assert response.headers.get_list("cache-control") == ["no-store"]
+    assert response.json() == {
+        "detail": [
+            {
+                "type": "missing",
+                "loc": ["body"],
+                "msg": "Field required",
+            }
+        ]
+    }
+    assert "set-cookie" not in response.headers
