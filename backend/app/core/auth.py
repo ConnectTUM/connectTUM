@@ -10,6 +10,7 @@ from app.services.auth import check_account_status
 from app.services.supabase_auth import get_current_auth_user
 
 bearer = HTTPBearer()
+optional_bearer = HTTPBearer(auto_error=False)
 
 
 async def get_current_user(

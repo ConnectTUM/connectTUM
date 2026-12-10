@@ -14,7 +14,7 @@ from app.schemas.auth import (
     VerifyEmailRequest,
 )
 from app.services import auth
-from app.core.auth import bearer
+from app.core.auth import optional_bearer
 from app.core.cookies import (
     set_refresh_cookie,
     get_refresh_cookie,
@@ -41,7 +41,7 @@ def _create_auth_response(
     )
 
 
-def _create_refresh_error_response(
+def _create_auth_error_response(
     exc: HTTPException,
     *,
     clear_cookie: bool = False,
@@ -119,7 +119,7 @@ async def refresh(
     refresh_token = get_refresh_cookie(request)
 
     if not refresh_token:
-        return _create_refresh_error_response(
+        return _create_auth_error_response(
             HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Missing refresh token",
@@ -130,7 +130,7 @@ async def refresh(
     try:
         auth_session = await auth.refresh(session, refresh_token)
     except HTTPException as exc:
-        return _create_refresh_error_response(
+        return _create_auth_error_response(
             exc,
             clear_cookie=exc.status_code
             in (
@@ -146,13 +146,31 @@ async def refresh(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
     response_class=Response,
+    dependencies=[Depends(require_trusted_origin)],
+    openapi_extra={"security": [{}]},
 )
 async def logout(
     credentials: Annotated[
-        HTTPAuthorizationCredentials,
-        Depends(bearer),
+        HTTPAuthorizationCredentials | None,
+        Depends(optional_bearer),
     ],
 ) -> Response:
-    await auth.logout(credentials.credentials)
+    if credentials is not None:
+        try:
+            await auth.logout(credentials.credentials)
+        except HTTPException as exc:
+            if exc.status_code != status.HTTP_401_UNAUTHORIZED:
+                return _create_auth_error_response(
+                    exc,
+                    clear_cookie=True,
+                )
 
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    response = Response(
+        status_code=status.HTTP_204_NO_CONTENT,
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    clear_refresh_cookie(response)
+
+    return response

@@ -553,6 +553,11 @@ def test_logout_success(client, monkeypatch):
     logout = AsyncMock(return_value=None)
     monkeypatch.setattr(auth, "logout", logout)
 
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-refresh-token",
+    )
+
     response = client.post(
         "/api/v1/auth/logout",
         headers={"Authorization": "Bearer test-access-token"},
@@ -560,6 +565,14 @@ def test_logout_success(client, monkeypatch):
 
     assert response.status_code == 204
     assert response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+    assert cookies[REFRESH_COOKIE_NAME].value == ""
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
 
     logout.assert_awaited_once_with("test-access-token")
 
@@ -572,29 +585,50 @@ def test_logout_success(client, monkeypatch):
         {"Authorization": "Bearer"},
     ],
 )
-def test_logout_missing_or_invalid_header(client, monkeypatch, headers):
+def test_logout_missing_or_invalid_header(
+    client,
+    monkeypatch,
+    headers,
+):
     logout = AsyncMock()
     monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-refresh-token",
+    )
 
     response = client.post(
         "/api/v1/auth/logout",
         headers=headers,
     )
 
-    assert response.status_code in (401, 403)
+    assert response.status_code == 204
+    assert response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+    assert cookies[REFRESH_COOKIE_NAME].value == ""
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
     logout.assert_not_awaited()
 
 
 def test_logout_invalid_token(client, monkeypatch):
-    monkeypatch.setattr(
-        auth,
-        "logout",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=401,
-                detail="Invalid or expired access token",
-            )
-        ),
+    logout = AsyncMock(
+        side_effect=HTTPException(
+            status_code=401,
+            detail="Invalid or expired access token",
+        )
+    )
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-refresh-token",
     )
 
     response = client.post(
@@ -602,8 +636,18 @@ def test_logout_invalid_token(client, monkeypatch):
         headers={"Authorization": "Bearer invalid-token"},
     )
 
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid or expired access token"
+    assert response.status_code == 204
+    assert response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+    assert cookies[REFRESH_COOKIE_NAME].value == ""
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
+    logout.assert_awaited_once_with("invalid-token")
 
 
 @pytest.fixture(params=["login", "verify-email"])
@@ -1213,3 +1257,402 @@ def test_refresh_uses_rotated_cookie_on_subsequent_request(
     cookies.load(second_response.headers["set-cookie"])
 
     assert cookies[REFRESH_COOKIE_NAME].value == "second-refresh-token"
+
+
+def test_logout_rejects_missing_origin(client, monkeypatch):
+    logout = AsyncMock()
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+    client.headers.pop("Origin", None)
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Untrusted request origin",
+    }
+    assert "set-cookie" not in response.headers
+
+    logout.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://malicious.example.com",
+        "null",
+        "http://localhost:8000",
+    ],
+)
+def test_logout_rejects_untrusted_origin(
+    client,
+    monkeypatch,
+    origin,
+):
+    logout = AsyncMock()
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={
+            "Origin": origin,
+            "Authorization": "Bearer test-access-token",
+        },
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {
+        "detail": "Untrusted request origin",
+    }
+    assert "set-cookie" not in response.headers
+
+    logout.assert_not_awaited()
+
+
+def test_logout_cookie_deletion_preserves_security_attributes(
+    client,
+    monkeypatch,
+):
+    logout = AsyncMock(return_value=None)
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert response.status_code == 204
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert cookie.value == ""
+    assert cookie["max-age"] == "0"
+    assert cookie["path"] == "/api/v1/auth"
+    assert cookie["httponly"] is True
+    assert cookie["secure"] is True
+    assert cookie["samesite"] == "strict"
+    assert not cookie["domain"]
+
+
+def test_logout_cookie_supports_local_development(
+    client,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        settings,
+        "refresh_cookie_secure",
+        False,
+    )
+
+    logout = AsyncMock(return_value=None)
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert response.status_code == 204
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert cookie.value == ""
+    assert cookie["max-age"] == "0"
+    assert cookie["path"] == "/api/v1/auth"
+    assert not cookie["secure"]
+    assert cookie["httponly"] is True
+    assert cookie["samesite"] == "strict"
+
+
+@pytest.mark.parametrize(
+    ("status_code", "detail"),
+    [
+        (429, "Too many authentication requests"),
+        (502, "Invalid authentication service response"),
+        (503, "Authentication service unavailable"),
+    ],
+)
+def test_logout_clears_cookie_on_service_failure(
+    client,
+    monkeypatch,
+    status_code,
+    detail,
+):
+    logout = AsyncMock(
+        side_effect=HTTPException(
+            status_code=status_code,
+            detail=detail,
+        )
+    )
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert response.status_code == status_code
+    assert response.json() == {"detail": detail}
+    assert response.headers["cache-control"] == "no-store"
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert REFRESH_COOKIE_NAME in cookies
+
+    cookie = cookies[REFRESH_COOKIE_NAME]
+
+    assert cookie.value == ""
+    assert cookie["max-age"] == "0"
+    assert cookie["path"] == "/api/v1/auth"
+    assert cookie["httponly"] is True
+    assert cookie["secure"] is True
+    assert cookie["samesite"] == "strict"
+    assert not cookie["domain"]
+
+    logout.assert_awaited_once_with("test-access-token")
+
+
+def test_logout_preserves_exception_headers(
+    client,
+    monkeypatch,
+):
+    logout = AsyncMock(
+        side_effect=HTTPException(
+            status_code=429,
+            detail="Too many authentication requests",
+            headers={"Retry-After": "60"},
+        )
+    )
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "60"
+    assert response.headers["cache-control"] == "no-store"
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
+    logout.assert_awaited_once_with("test-access-token")
+
+
+def test_logout_without_access_or_refresh_token(
+    client,
+    monkeypatch,
+):
+    logout = AsyncMock()
+    monkeypatch.setattr(auth, "logout", logout)
+
+    response = client.post("/api/v1/auth/logout")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+
+    assert cookies[REFRESH_COOKIE_NAME].value == ""
+    assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
+    logout.assert_not_awaited()
+
+
+def test_logout_is_idempotent(client, monkeypatch):
+    logout = AsyncMock(return_value=None)
+    monkeypatch.setattr(auth, "logout", logout)
+
+    first_response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    second_response = client.post("/api/v1/auth/logout")
+
+    for response in (first_response, second_response):
+        assert response.status_code == 204
+        assert response.content == b""
+        assert response.headers["cache-control"] == "no-store"
+
+        cookies = SimpleCookie()
+        cookies.load(response.headers["set-cookie"])
+
+        assert cookies[REFRESH_COOKIE_NAME]["max-age"] == "0"
+
+    logout.assert_awaited_once_with("test-access-token")
+
+
+@pytest.mark.parametrize("with_access_token", [True, False])
+def test_logout_removes_refresh_cookie_from_client(
+    client,
+    monkeypatch,
+    with_access_token,
+):
+    monkeypatch.setattr(
+        settings,
+        "refresh_cookie_secure",
+        False,
+    )
+
+    logout = AsyncMock(return_value=None)
+    monkeypatch.setattr(auth, "logout", logout)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-refresh-token",
+        domain="testserver.local",
+        path="/api/v1/auth",
+    )
+
+    assert client.cookies.get(REFRESH_COOKIE_NAME) == "test-refresh-token"
+
+    headers = {"Authorization": "Bearer test-access-token"} if with_access_token else {}
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers=headers,
+    )
+
+    assert response.status_code == 204
+    assert client.cookies.get(REFRESH_COOKIE_NAME) is None
+
+    if with_access_token:
+        logout.assert_awaited_once_with("test-access-token")
+    else:
+        logout.assert_not_awaited()
+
+
+@pytest.mark.parametrize("revocation_fails", [False, True])
+def test_refresh_after_logout_fails(
+    client,
+    monkeypatch,
+    revocation_fails,
+):
+    monkeypatch.setattr(
+        settings,
+        "refresh_cookie_secure",
+        False,
+    )
+
+    logout = AsyncMock(return_value=None)
+
+    if revocation_fails:
+        logout.side_effect = HTTPException(
+            status_code=503,
+            detail="Authentication service unavailable",
+        )
+
+    refresh = AsyncMock()
+
+    monkeypatch.setattr(auth, "logout", logout)
+    monkeypatch.setattr(auth, "refresh", refresh)
+
+    client.cookies.set(
+        REFRESH_COOKIE_NAME,
+        "test-refresh-token",
+        domain="testserver.local",
+        path="/api/v1/auth",
+    )
+
+    logout_response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert logout_response.status_code == (503 if revocation_fails else 204)
+    assert client.cookies.get(REFRESH_COOKIE_NAME) is None
+
+    refresh_response = client.post("/api/v1/auth/refresh")
+
+    assert refresh_response.status_code == 401
+    assert refresh_response.json() == {
+        "detail": "Missing refresh token",
+    }
+
+    logout.assert_awaited_once_with("test-access-token")
+    refresh.assert_not_awaited()
+
+
+def test_logout_openapi_contract_has_no_request_body(client):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    operation = response.json()["paths"]["/api/v1/auth/logout"]["post"]
+
+    assert "requestBody" not in operation
+    assert "204" in operation["responses"]
+    assert "content" not in operation["responses"]["204"]
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": "Basic test-token"},
+        {"Authorization": "Bearer"},
+    ],
+)
+def test_protected_endpoint_still_requires_bearer(
+    client,
+    headers,
+):
+    response = client.get(
+        "/api/v1/profiles/me",
+        headers=headers,
+    )
+
+    assert response.status_code in (401, 403)
+
+
+def test_logout_openapi_declares_optional_bearer(client):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    operation = response.json()["paths"]["/api/v1/auth/logout"]["post"]
+
+    security = operation["security"]
+
+    assert len(security) == 2
+    assert {"HTTPBearer": []} in security
+    assert {} in security
+
+
+def test_protected_endpoint_openapi_declares_required_bearer(client):
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    operation = response.json()["paths"]["/api/v1/profiles/me"]["get"]
+
+    assert operation["security"] == [{"HTTPBearer": []}]
