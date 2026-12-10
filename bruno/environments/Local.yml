@@ -2,16 +2,14 @@ name: Local
 variables:
   - name: baseUrl
     value: http://localhost:8000
-    description: ""
   - name: frontendOrigin
     value: http://localhost:4200
+  - secret: true
+    name: email
     description: ""
-  - name: email
-    value: ""
-    secret: true
-  - name: password
-    value: ""
-    secret: true
-  - name: verificationCode
-    value: ""
-    secret: true
+  - secret: true
+    name: password
+    description: ""
+  - secret: true
+    name: verificationCode
+    description: ""
