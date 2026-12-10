@@ -2838,3 +2838,47 @@ def test_current_user_openapi_contract(client):
     assert {
         "type": "null",
     } in properties["suspended_until"]["anyOf"]
+
+
+def test_current_user_normalizes_stale_suspension_metadata(
+    client,
+    session,
+    current_user,
+    mock_current_user_auth,
+    current_user_headers,
+):
+    stale_suspended_until = datetime.now(timezone.utc) + timedelta(hours=1)
+
+    current_user.status = UserStatus.ACTIVE
+    current_user.suspended_until = stale_suspended_until
+
+    original_updated_at = current_user.updated_at
+
+    response = client.get(
+        "/api/v1/auth/me",
+        headers=current_user_headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": str(current_user.id),
+        "email": current_user.email,
+        "role": "student",
+        "status": "active",
+        "suspended_until": None,
+    }
+
+    assert_current_user_response_headers(response)
+
+    assert current_user.status is UserStatus.ACTIVE
+    assert current_user.suspended_until == stale_suspended_until
+    assert current_user.updated_at == original_updated_at
+
+    mock_current_user_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_awaited_once_with(
+        User,
+        current_user.id,
+    )
+    assert session.mock_calls == [
+        call.get(User, current_user.id),
+    ]

@@ -235,9 +235,13 @@ def test_registration_already_pending(session, pending, register_request, monkey
     response = asyncio.run(auth.register(session, register_request))
 
     signup.assert_not_awaited()
+    session.execute.assert_not_awaited()
     session.commit.assert_not_awaited()
 
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
 
 def test_obfuscated_signup_response(session, register_request, auth_user, monkeypatch):
@@ -246,18 +250,23 @@ def test_obfuscated_signup_response(session, register_request, auth_user, monkey
 
     auth_user.identities = []
 
-    monkeypatch.setattr(
-        auth.supabase_auth,
-        "signup",
-        AsyncMock(return_value=auth_user),
-    )
+    signup = AsyncMock(return_value=auth_user)
+    monkeypatch.setattr(auth.supabase_auth, "signup", signup)
 
     response = asyncio.run(auth.register(session, register_request))
+
+    signup.assert_awaited_once_with(
+        register_request.email,
+        register_request.password,
+    )
 
     session.execute.assert_not_awaited()
     session.commit.assert_not_awaited()
 
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
 
 def test_successful_verification(
@@ -380,7 +389,11 @@ def test_successful_resend(session, pending, resend_request, monkeypatch):
     resend.assert_awaited_once_with(resend_request.email)
 
     assert pending.expires_at > previous_expiration
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
     session.commit.assert_awaited_once()
 
@@ -400,7 +413,10 @@ def test_resend_without_pending_registration(session, resend_request, monkeypatc
     resend.assert_not_awaited()
     session.commit.assert_not_awaited()
 
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
 
 def test_successful_login(session, user, login_request, auth_session, monkeypatch):
@@ -778,3 +794,57 @@ def test_logout_invalid_token(monkeypatch):
     assert exc.value.status_code == 401
     assert exc.value.code == ErrorCode.INVALID_ACCESS_TOKEN
     assert exc.value.detail == "Invalid or expired access token"
+
+
+def test_suspension_expiring_at_current_time(user, monkeypatch):
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+
+    user.status = UserStatus.SUSPENDED
+    user.suspended_until = now
+
+    clock = MagicMock(wraps=datetime)
+    clock.now.return_value = now
+    monkeypatch.setattr(auth, "datetime", clock)
+
+    auth.check_account_status(user)
+
+    clock.now.assert_called_once_with(timezone.utc)
+
+    assert user.status == UserStatus.SUSPENDED
+    assert user.suspended_until == now
+
+
+def test_verification_expiring_at_current_time(
+    session, pending, verify_request, monkeypatch
+):
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+
+    pending.expires_at = now
+    session.get.return_value = pending
+
+    clock = MagicMock(wraps=datetime)
+    clock.now.return_value = now
+    monkeypatch.setattr(auth, "datetime", clock)
+
+    verify = AsyncMock()
+    monkeypatch.setattr(auth.supabase_auth, "verify_email", verify)
+
+    with pytest.raises(APIError) as exc:
+        asyncio.run(auth.verify_email(session, verify_request))
+
+    assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.INVALID_VERIFICATION_CODE
+    assert exc.value.detail == "Invalid or expired verification code"
+
+    clock.now.assert_called_once_with(timezone.utc)
+
+    session.get.assert_awaited_once_with(
+        PendingRegistration,
+        verify_request.email,
+        with_for_update=True,
+    )
+
+    verify.assert_not_awaited()
+    session.add_all.assert_not_called()
+    session.delete.assert_not_awaited()
+    session.commit.assert_not_awaited()
