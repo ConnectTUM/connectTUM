@@ -27,6 +27,15 @@ from app.core.exceptions import create_error_response
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+REFRESH_COOKIE_INVALIDATION_CODES = frozenset(
+    {
+        ErrorCode.INVALID_REFRESH_TOKEN,
+        ErrorCode.ACCOUNT_BANNED,
+        ErrorCode.ACCOUNT_SUSPENDED,
+        ErrorCode.ACCOUNT_VERIFICATION_REQUIRED,
+    }
+)
+
 
 def _create_auth_response(
     response: Response,
@@ -127,10 +136,9 @@ async def refresh(
     except HTTPException as exc:
         return _create_auth_error_response(
             exc,
-            clear_cookie=exc.status_code
-            in (
-                status.HTTP_401_UNAUTHORIZED,
-                status.HTTP_403_FORBIDDEN,
+            clear_cookie=(
+                isinstance(exc, APIError)
+                and exc.code in REFRESH_COOKIE_INVALIDATION_CODES
             ),
         )
 
@@ -154,7 +162,9 @@ async def logout(
         try:
             await auth.logout(credentials.credentials)
         except HTTPException as exc:
-            if exc.status_code != status.HTTP_401_UNAUTHORIZED:
+            if not (
+                isinstance(exc, APIError) and exc.code == ErrorCode.INVALID_ACCESS_TOKEN
+            ):
                 return _create_auth_error_response(
                     exc,
                     clear_cookie=True,

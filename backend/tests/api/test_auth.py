@@ -2,6 +2,7 @@ from http.cookies import SimpleCookie
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -1625,23 +1626,23 @@ def test_logout_openapi_contract_has_no_request_body(client):
 
 
 @pytest.mark.parametrize(
-    "headers",
+    ("headers", "code", "detail"),
     [
-        {},
-        {"Authorization": "Basic test-token"},
-        {"Authorization": "Bearer"},
+        ({}, "MISSING_ACCESS_TOKEN", "Missing access token"),
+        (
+            {"Authorization": "Basic test-token"},
+            "INVALID_ACCESS_TOKEN",
+            "Invalid or expired access token",
+        ),
+        ({"Authorization": "Bearer"}, "MISSING_ACCESS_TOKEN", "Missing access token"),
     ],
 )
-def test_protected_endpoint_still_requires_bearer(
-    client,
-    headers,
-):
-    response = client.get(
-        "/api/v1/profiles/me",
-        headers=headers,
-    )
+def test_protected_endpoint_still_requires_bearer(client, headers, code, detail):
+    response = client.get("/api/v1/profiles/me", headers=headers)
 
-    assert response.status_code in (401, 403)
+    assert response.status_code == 401
+    assert response.json() == {"code": code, "detail": detail}
+    assert response.headers["www-authenticate"] == "Bearer"
 
 
 def test_logout_openapi_declares_optional_bearer(client):
@@ -1663,6 +1664,148 @@ def test_protected_endpoint_openapi_declares_required_bearer(client):
 
     assert response.status_code == 200
 
-    operation = response.json()["paths"]["/api/v1/profiles/me"]["get"]
+    schema = response.json()
+    assert schema["components"]["securitySchemes"] == {
+        "HTTPBearer": {"type": "http", "scheme": "bearer"},
+    }
+    for method in ("get", "patch"):
+        operation = schema["paths"]["/api/v1/profiles/me"][method]
+        assert operation["security"] == [{"HTTPBearer": []}]
 
-    assert operation["security"] == [{"HTTPBearer": []}]
+
+@pytest.mark.parametrize(
+    ("error", "status_code", "body"),
+    [
+        (
+            APIError(ErrorCode.INVALID_CREDENTIALS),
+            401,
+            {"code": "INVALID_CREDENTIALS", "detail": "Invalid email or password"},
+        ),
+        (
+            APIError(ErrorCode.MISSING_ACCESS_TOKEN),
+            401,
+            {"code": "MISSING_ACCESS_TOKEN", "detail": "Missing access token"},
+        ),
+        (
+            APIError(ErrorCode.INVALID_ACCESS_TOKEN),
+            401,
+            {
+                "code": "INVALID_ACCESS_TOKEN",
+                "detail": "Invalid or expired access token",
+            },
+        ),
+        (
+            APIError(ErrorCode.MISSING_REFRESH_TOKEN),
+            401,
+            {"code": "MISSING_REFRESH_TOKEN", "detail": "Missing refresh token"},
+        ),
+        (
+            APIError(ErrorCode.UNTRUSTED_ORIGIN),
+            403,
+            {"code": "UNTRUSTED_ORIGIN", "detail": "Untrusted request origin"},
+        ),
+        (
+            HTTPException(401, "Legacy unauthorized"),
+            401,
+            {"detail": "Legacy unauthorized"},
+        ),
+        (HTTPException(403, "Legacy forbidden"), 403, {"detail": "Legacy forbidden"}),
+    ],
+)
+def test_refresh_preserves_cookie_on_unrelated_auth_error(
+    client, session, monkeypatch, error, status_code, body
+):
+    refresh = AsyncMock(side_effect=error)
+    monkeypatch.setattr(auth, "refresh", refresh)
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == status_code
+    assert response.json() == body
+    assert response.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in response.headers
+    assert client.cookies.get(REFRESH_COOKIE_NAME) == "test-refresh-token"
+    refresh.assert_awaited_once_with(session, "test-refresh-token")
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code", "body"),
+    [
+        (
+            APIError(ErrorCode.INVALID_CREDENTIALS),
+            401,
+            {"code": "INVALID_CREDENTIALS", "detail": "Invalid email or password"},
+        ),
+        (
+            APIError(ErrorCode.MISSING_ACCESS_TOKEN),
+            401,
+            {"code": "MISSING_ACCESS_TOKEN", "detail": "Missing access token"},
+        ),
+        (
+            APIError(ErrorCode.INVALID_REFRESH_TOKEN),
+            401,
+            {
+                "code": "INVALID_REFRESH_TOKEN",
+                "detail": "Invalid or expired refresh token",
+            },
+        ),
+        (
+            HTTPException(
+                401, "Legacy unauthorized", headers={"WWW-Authenticate": "Bearer"}
+            ),
+            401,
+            {"detail": "Legacy unauthorized"},
+        ),
+        (HTTPException(403, "Legacy forbidden"), 403, {"detail": "Legacy forbidden"}),
+    ],
+)
+def test_logout_returns_unrelated_auth_error_and_clears_cookie(
+    client, monkeypatch, error, status_code, body
+):
+    logout = AsyncMock(side_effect=error)
+    monkeypatch.setattr(auth, "logout", logout)
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": "Bearer test-access-token"},
+    )
+
+    assert response.status_code == status_code
+    assert response.json() == body
+    assert response.headers["cache-control"] == "no-store"
+    for name, value in (error.headers or {}).items():
+        assert response.headers[name] == value
+    cookies = SimpleCookie()
+    cookies.load(response.headers["set-cookie"])
+    cookie = cookies[REFRESH_COOKIE_NAME]
+    assert cookie.value == ""
+    assert cookie["max-age"] == "0"
+    assert cookie["path"] == "/api/v1/auth"
+    assert cookie["httponly"] is True
+    assert cookie["secure"] is True
+    assert cookie["samesite"] == "strict"
+    assert not cookie["domain"]
+    logout.assert_awaited_once_with("test-access-token")
+
+
+def test_refresh_preserves_retry_after_and_cookie(client, session, monkeypatch):
+    refresh = AsyncMock(
+        side_effect=APIError(ErrorCode.AUTH_RATE_LIMITED, headers={"Retry-After": "60"})
+    )
+    monkeypatch.setattr(auth, "refresh", refresh)
+    client.cookies.set(REFRESH_COOKIE_NAME, "test-refresh-token")
+
+    response = client.post("/api/v1/auth/refresh")
+
+    assert response.status_code == 429
+    assert response.json() == {
+        "code": "AUTH_RATE_LIMITED",
+        "detail": "Too many authentication requests",
+    }
+    assert response.headers["retry-after"] == "60"
+    assert response.headers["cache-control"] == "no-store"
+    assert "set-cookie" not in response.headers
+    assert client.cookies.get(REFRESH_COOKIE_NAME) == "test-refresh-token"
+    refresh.assert_awaited_once_with(session, "test-refresh-token")

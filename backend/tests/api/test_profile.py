@@ -158,20 +158,27 @@ def test_partial_update_preserves_fields(client, headers):
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
-def test_missing_access_token(client, mock_auth, method):
+def test_missing_access_token(client, mock_auth, session, method):
     response = client.request(
         method,
         "/api/v1/profiles/me",
         json={} if method == "PATCH" else None,
     )
 
-    assert response.status_code in (401, 403)
+    assert response.status_code == 401
+    assert response.json() == {
+        "code": "MISSING_ACCESS_TOKEN",
+        "detail": "Missing access token",
+    }
+    assert response.headers["www-authenticate"] == "Bearer"
 
     mock_auth.assert_not_awaited()
+    session.get.assert_not_awaited()
+    session.commit.assert_not_awaited()
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
-def test_invalid_access_token(client, mock_auth, method):
+def test_invalid_access_token(client, mock_auth, session, method):
     mock_auth.side_effect = APIError(ErrorCode.INVALID_ACCESS_TOKEN)
 
     response = client.request(
@@ -186,6 +193,63 @@ def test_invalid_access_token(client, mock_auth, method):
         "code": "INVALID_ACCESS_TOKEN",
         "detail": "Invalid or expired access token",
     }
+    assert response.headers["www-authenticate"] == "Bearer"
+
+    mock_auth.assert_awaited_once_with("invalid-token")
+    session.get.assert_not_awaited()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("method", ["GET", "PATCH"])
+def test_unsupported_authentication_scheme(
+    client,
+    mock_auth,
+    session,
+    method,
+):
+    response = client.request(
+        method,
+        "/api/v1/profiles/me",
+        headers={"Authorization": "Basic test-token"},
+        json={} if method == "PATCH" else None,
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "code": "INVALID_ACCESS_TOKEN",
+        "detail": "Invalid or expired access token",
+    }
+    assert response.headers["www-authenticate"] == "Bearer"
+
+    mock_auth.assert_not_awaited()
+    session.get.assert_not_awaited()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("method", ["GET", "PATCH"])
+def test_bearer_scheme_without_token(
+    client,
+    mock_auth,
+    session,
+    method,
+):
+    response = client.request(
+        method,
+        "/api/v1/profiles/me",
+        headers={"Authorization": "Bearer"},
+        json={} if method == "PATCH" else None,
+    )
+
+    assert response.status_code == 401
+    assert response.json() == {
+        "code": "MISSING_ACCESS_TOKEN",
+        "detail": "Missing access token",
+    }
+    assert response.headers["www-authenticate"] == "Bearer"
+
+    mock_auth.assert_not_awaited()
+    session.get.assert_not_awaited()
+    session.commit.assert_not_awaited()
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
@@ -205,10 +269,13 @@ def test_unregistered_application_user(client, headers, session, method):
         "code": "ACCOUNT_VERIFICATION_REQUIRED",
         "detail": "Complete account verification before continuing",
     }
+    assert "www-authenticate" not in response.headers
+
+    session.commit.assert_not_awaited()
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
-def test_banned_user(client, headers, user, method):
+def test_banned_user(client, headers, user, session, method):
     user.status = UserStatus.BANNED
 
     response = client.request(
@@ -223,10 +290,13 @@ def test_banned_user(client, headers, user, method):
         "code": "ACCOUNT_BANNED",
         "detail": "Account is banned",
     }
+    assert "www-authenticate" not in response.headers
+
+    session.commit.assert_not_awaited()
 
 
 @pytest.mark.parametrize("method", ["GET", "PATCH"])
-def test_suspended_user(client, headers, user, method):
+def test_suspended_user(client, headers, user, session, method):
     user.status = UserStatus.SUSPENDED
     user.suspended_until = datetime.now(timezone.utc) + timedelta(hours=1)
 
@@ -242,6 +312,9 @@ def test_suspended_user(client, headers, user, method):
         "code": "ACCOUNT_SUSPENDED",
         "detail": "Account is suspended",
     }
+    assert "www-authenticate" not in response.headers
+
+    session.commit.assert_not_awaited()
 
 
 def test_indefinitely_suspended_user(client, headers, user):
@@ -258,6 +331,7 @@ def test_indefinitely_suspended_user(client, headers, user):
         "code": "ACCOUNT_SUSPENDED",
         "detail": "Account is suspended",
     }
+    assert "www-authenticate" not in response.headers
 
 
 def test_expired_suspension(client, headers, user):
@@ -362,16 +436,102 @@ def test_update_learning_languages(client, headers):
     assert response.json()["learning_languages"] == languages
 
 
-def test_authentication_service_unavailable(client, headers, mock_auth):
-    mock_auth.side_effect = APIError(ErrorCode.AUTH_SERVICE_UNAVAILABLE)
+@pytest.mark.parametrize("method", ["GET", "PATCH"])
+@pytest.mark.parametrize(
+    ("code", "status_code", "detail"),
+    [
+        (
+            ErrorCode.AUTH_RATE_LIMITED,
+            429,
+            "Too many authentication requests",
+        ),
+        (
+            ErrorCode.INVALID_AUTH_SERVICE_RESPONSE,
+            502,
+            "Invalid authentication service response",
+        ),
+        (
+            ErrorCode.AUTH_SERVICE_UNAVAILABLE,
+            503,
+            "Authentication service unavailable",
+        ),
+    ],
+)
+def test_authentication_service_failure(
+    client,
+    headers,
+    mock_auth,
+    session,
+    method,
+    code,
+    status_code,
+    detail,
+):
+    mock_auth.side_effect = APIError(code)
 
-    response = client.get(
+    response = client.request(
+        method,
         "/api/v1/profiles/me",
         headers=headers,
+        json={} if method == "PATCH" else None,
     )
 
-    assert response.status_code == 503
+    assert response.status_code == status_code
     assert response.json() == {
-        "code": "AUTH_SERVICE_UNAVAILABLE",
-        "detail": "Authentication service unavailable",
+        "code": code.value,
+        "detail": detail,
     }
+    assert "www-authenticate" not in response.headers
+
+    mock_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_not_awaited()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("method", ["GET", "PATCH"])
+def test_authentication_rate_limit_preserves_retry_after(
+    client,
+    headers,
+    mock_auth,
+    session,
+    method,
+):
+    mock_auth.side_effect = APIError(
+        ErrorCode.AUTH_RATE_LIMITED,
+        headers={"Retry-After": "60"},
+    )
+
+    response = client.request(
+        method,
+        "/api/v1/profiles/me",
+        headers=headers,
+        json={} if method == "PATCH" else None,
+    )
+
+    assert response.status_code == 429
+    assert response.json() == {
+        "code": "AUTH_RATE_LIMITED",
+        "detail": "Too many authentication requests",
+    }
+    assert response.headers["retry-after"] == "60"
+    assert "www-authenticate" not in response.headers
+
+    mock_auth.assert_awaited_once_with("test-access-token")
+    session.get.assert_not_awaited()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("scheme", ["bearer", "BEARER", "bEaReR"])
+def test_bearer_scheme_is_case_insensitive(
+    client,
+    mock_auth,
+    scheme,
+):
+    response = client.get(
+        "/api/v1/profiles/me",
+        headers={"Authorization": f"{scheme} test-access-token"},
+    )
+
+    assert response.status_code == 200
+
+    mock_auth.assert_awaited_once_with("test-access-token")
