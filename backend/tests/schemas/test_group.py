@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
+
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
+from app.schemas.group import StudyGroupSearch
 from app.enums.group import GroupType
 from app.schemas.group import (
     GroupCreate,
@@ -178,7 +180,6 @@ def test_group_response():
     assert group.created_at == now
 
 
-from app.schemas.group import StudyGroupSearch
 
 
 def test_study_group_rejects_unknown_goal():
