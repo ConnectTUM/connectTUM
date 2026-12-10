@@ -698,6 +698,18 @@ def test_endpoint_error_mapping(
             headers={"x-sb-error-code": "refresh_token_not_found"},
             json={"code": 400, "error_code": "refresh_token_not_found"},
         ),
+        httpx.Response(
+            400,
+            headers={"x-sb-error-code": ""},
+            json={"error_code": "refresh_token_not_found"},
+        ),
+        httpx.Response(
+            400,
+            headers=[
+                ("x-sb-error-code", ""),
+                ("x-sb-error-code", "refresh_token_not_found"),
+            ],
+        ),
     ],
 )
 def test_refresh_error_formats(mock_supabase, response):
@@ -723,6 +735,7 @@ def test_refresh_error_formats(mock_supabase, response):
         httpx.Response(400, json={"error_code": []}),
         httpx.Response(400, json={"error_code": "unknown"}),
         httpx.Response(400, json={"error_code": "bad_jwt"}),
+        httpx.Response(400, headers={"x-sb-error-code": ""}),
         httpx.Response(
             400, json={"error_code": "refresh_token_not_found", "code": "conflict"}
         ),

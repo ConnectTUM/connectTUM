@@ -130,6 +130,8 @@ def test_frontend_url_accepts_valid_origins(
         "http://localhost:4200/settings",
         "http://localhost:4200?tab=profile",
         "http://localhost:4200#profile",
+        "http://localhost:4200?",
+        "http://localhost:4200#",
         "http://user:password@localhost:4200",
         "http://localhost:invalid",
         "http://localhost:65536",
@@ -140,6 +142,7 @@ def test_frontend_url_accepts_valid_origins(
         " http://localhost:4200",
         "http://localhost:4200 ",
         "http://LOCALHOST:4200",
+        "HTTPS://connecttum.example.com",
     ],
 )
 def test_frontend_url_rejects_invalid_origins(
