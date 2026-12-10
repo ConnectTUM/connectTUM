@@ -844,3 +844,118 @@ def test_unexpected_redirect(mock_supabase, operation, args, status):
     assert exc.value.code == ErrorCode.INVALID_AUTH_SERVICE_RESPONSE
     assert exc.value.status_code == 502
     assert exc.value.detail == "Invalid authentication service response"
+
+
+@pytest.mark.parametrize(
+    "headers,payload",
+    [
+        (
+            {},
+            {"error_code": "validation_failed"},
+        ),
+        (
+            {"x-sb-error-code": "validation_failed"},
+            {
+                "code": 400,
+                "error_code": "validation_failed",
+                "msg": "Refresh token is not valid",
+            },
+        ),
+    ],
+)
+def test_refresh_session_validation_failed(mock_supabase, headers, payload):
+    mock_supabase(
+        lambda request: httpx.Response(
+            400,
+            headers=headers,
+            json=payload,
+        )
+    )
+
+    with pytest.raises(APIError) as exc:
+        asyncio.run(supabase_auth.refresh_session("invalid-refresh-token"))
+
+    assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_REFRESH_TOKEN
+    assert exc.value.detail == "Invalid or expired refresh token"
+
+
+@pytest.mark.parametrize(
+    "status,headers,expected_code,expected_status,expected_detail",
+    [
+        (
+            400,
+            {"x-sb-error-code": "conflict"},
+            ErrorCode.INVALID_AUTH_SERVICE_RESPONSE,
+            502,
+            "Invalid authentication service response",
+        ),
+        (
+            500,
+            {"x-sb-error-code": "validation_failed"},
+            ErrorCode.AUTH_SERVICE_UNAVAILABLE,
+            503,
+            "Authentication service unavailable",
+        ),
+    ],
+)
+def test_refresh_validation_failed_error_precedence(
+    mock_supabase,
+    status,
+    headers,
+    expected_code,
+    expected_status,
+    expected_detail,
+):
+    mock_supabase(
+        lambda request: httpx.Response(
+            status,
+            headers=headers,
+            json={"error_code": "validation_failed"},
+        )
+    )
+
+    with pytest.raises(APIError) as exc:
+        asyncio.run(supabase_auth.refresh_session("invalid-refresh-token"))
+
+    assert exc.value.status_code == expected_status
+    assert exc.value.code == expected_code
+    assert exc.value.detail == expected_detail
+
+
+@pytest.mark.parametrize(
+    "operation,args",
+    [
+        (
+            "sign_in",
+            ("student@tum.de", "TestPassword123"),
+        ),
+        (
+            "get_current_auth_user",
+            ("test-token",),
+        ),
+    ],
+)
+def test_validation_failed_remains_unrecognized_for_other_operations(
+    mock_supabase,
+    operation,
+    args,
+):
+    mock_supabase(
+        lambda request: httpx.Response(
+            400,
+            headers={"x-sb-error-code": "validation_failed"},
+            json={
+                "code": 400,
+                "error_code": "validation_failed",
+                "msg": "Upstream validation failed",
+            },
+        )
+    )
+
+    with pytest.raises(APIError) as exc:
+        asyncio.run(getattr(supabase_auth, operation)(*args))
+
+    assert exc.value.status_code == 502
+    assert exc.value.code == ErrorCode.INVALID_AUTH_SERVICE_RESPONSE
+    assert exc.value.detail == "Invalid authentication service response"

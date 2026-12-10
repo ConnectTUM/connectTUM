@@ -38,6 +38,7 @@ REFRESH_TOKEN_ERROR_CODES = frozenset(
         "session_expired",
         "session_not_found",
         "user_not_found",
+        "validation_failed",
     }
 )
 ACCESS_TOKEN_ERROR_CODES = frozenset(
