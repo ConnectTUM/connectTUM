@@ -65,7 +65,7 @@ class StudyGroupSearch(BaseModel):
     )
     course: str = Field(min_length=1, max_length=150)
     academic_goal: AcademicGoal
-    weekDay: Weekday
+    weekday: Weekday
     available_from: time
     available_until: time
 

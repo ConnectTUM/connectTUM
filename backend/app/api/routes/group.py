@@ -33,7 +33,7 @@ async def get_groups(current_user: CurrentUser):
     response_model=GroupResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def create_group(group: GroupCreat, current_user: CurrentUser, session: DbSession)-> GroupResponse:
+async def create_group(group: GroupCreate, current_user: CurrentUser, session: DbSession)-> GroupResponse:
     if isinstance(group, LanguageGroupCreate):
         raise HTTPException(status_code=501)
     return await group_service.create_study_group(session, current_user.id, group)

@@ -4,7 +4,7 @@ from uuid import UUID,uuid4
 
 from fastapi import HTTPException, status
 from sqlalchemy import select, delete, exists, func, or_
-from sqlaclhemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums.group import GroupType
@@ -21,12 +21,7 @@ def slot_covers(group_start: time, group_end: time, wanted_start: time, wanted_e
     return group_start <= wanted_start and group_end >= wanted_end
 
 def _to_response(group: Group, member_count:int) -> GroupResponse:
-    return (
-        select(func.count(GroupMember.id))
-        .where(GroupMember.group_id == Group.id)
-        .correlate(Group)
-        .scalar_subquery()
-    )
+    return GroupResponse.model_validate(group).model_copy(update={"member_count": member_count})
 
 def _member_count_subquery():
     return (
@@ -53,18 +48,18 @@ async def create_study_group(session: AsyncSession, user_id: UUID, payload: Stud
         academic_goal=payload.academic_goal.value,
         weekday=int(payload.weekday),
         start_time=payload.start_time,
-        end_time=payload.start_time,
+        end_time=payload.end_time,
         created_by=user_id,
     )
     session.add(group)
-    await session.flush() 
+    await session.flush() # writes to DB, reversible
     session.add(GroupMember(group_id=group.id, user_id=user_id)) # adds creator to group
-    await session.commit()
-    await session.refresh(group)
+    await session.commit() # writes to DB, irreversible
+    await session.refresh(group) 
     return _to_response(group, member_count=1)
 
 
-async def seach_study_groups(session: AsyncSession, user_id: UUID, params: StudyGroupSearch) -> list[GroupResponse]:
+async def search_study_groups(session: AsyncSession, user_id: UUID, params: StudyGroupSearch) -> list[GroupResponse]:
     key = normalize_course(params.course)
     member_count = _member_count_subquery()
     already_member = exists().where(GroupMember.group_id == Group.id, GroupMember.user_id == user_id)
@@ -75,7 +70,7 @@ async def seach_study_groups(session: AsyncSession, user_id: UUID, params: Study
                 Group.type == GroupType.STUDY,
                 or_(
                     Group.course_key == key,
-                    func.lower(Group.course+code) == key,
+                    func.lower(Group.course_code) == key,
                 ),
                 Group.academic_goal == params.academic_goal.value,
                 Group.weekday == int(params.weekday),
@@ -107,6 +102,8 @@ async def get_group_members(session: AsyncSession, group_id: UUID) -> list[Group
     )
     return list(result)
 
+
+# creates new group member instance for group_member table and stores it, later member_count computed with sql count on group_member table
 async def join_group(session: AsyncSession, user_id: UUID, group_id:UUID) ->GroupMember:
     group = await session.get(Group, group_id, with_for_update=True)
     if group is None:
