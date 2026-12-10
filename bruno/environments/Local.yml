@@ -3,8 +3,12 @@ variables:
   - name: baseUrl
     value: http://localhost:8000
     description: ""
+  - name: frontendOrigin
+    value: http://localhost:4200
+    description: ""
   - name: email
     value: ""
+    secret: true
   - name: password
     value: ""
     secret: true

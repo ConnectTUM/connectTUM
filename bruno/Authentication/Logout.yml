@@ -1,13 +1,16 @@
 info:
   name: Logout
   type: http
-  seq: 6
+  seq: 7
   tags:
     - Authentication
 
 http:
   method: POST
   url: "{{baseUrl}}/api/v1/auth/logout"
+  headers:
+    - name: Origin
+      value: "{{frontendOrigin}}"
   auth:
     type: bearer
     token: "{{accessToken}}"
@@ -16,9 +19,21 @@ runtime:
   scripts:
     - type: after-response
       code: |-
-        if (res.getStatus() === 204) {
+        const status = res.getStatus();
+
+        if (status === 204) {
           bru.deleteVar("accessToken");
-          bru.deleteVar("refreshToken");
+        } else {
+          const body = res.getBody();
+          const sessionTerminationErrors = [
+            "AUTH_RATE_LIMITED",
+            "INVALID_AUTH_SERVICE_RESPONSE",
+            "AUTH_SERVICE_UNAVAILABLE"
+          ];
+
+          if (body && sessionTerminationErrors.includes(body.code)) {
+            bru.deleteVar("accessToken");
+          }
         }
 
 settings:
