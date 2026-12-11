@@ -15,6 +15,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideTransloco } from '@jsverse/transloco';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
 import { LanguageService } from './core/i18n/language.service';
+import { AuthService } from './core/auth/auth.service';
 
 declare const PRIMEUI_LICENSE_KEY: string;
 
@@ -37,6 +38,9 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       inject(ThemeService);
       inject(LanguageService);
+    }),
+    provideAppInitializer(() => {
+      inject(AuthService).restoreSession().subscribe();
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

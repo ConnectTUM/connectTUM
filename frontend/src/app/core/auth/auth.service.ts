@@ -6,6 +6,8 @@ import {
   finalize,
   map,
   Observable,
+  of,
+  shareReplay,
   switchMap,
   throwError,
 } from 'rxjs';
@@ -24,6 +26,8 @@ import {
   isCurrentUserResponse,
 } from './auth-response.validation';
 import { AccessToken, AuthState } from './auth-state';
+
+type EstablishmentMode = 'interactive' | 'restoration';
 
 @Injectable({
   providedIn: 'root',
@@ -59,6 +63,7 @@ export class AuthService {
 
   private accessToken: AccessToken | null = null;
   private establishmentInProgress = false;
+  private restoration$: Observable<void> | null = null;
 
   login(payload: LoginRequest): Observable<CurrentUserResponse> {
     return this.authenticate(
@@ -70,6 +75,59 @@ export class AuthService {
     return this.authenticate(
       () => this.authApi.verifyEmail(payload)
     );
+  }
+
+  restoreSession(): Observable<void> {
+    return defer(() => {
+      if (this.restoration$ !== null) {
+        return this.restoration$;
+      }
+
+      const status = this.state().status;
+
+      if (
+        status === 'authenticated' ||
+        status === 'unauthenticated'
+      ) {
+        return of(undefined);
+      }
+
+      if (this.establishmentInProgress) {
+        return throwError(
+          () => new AuthError('AUTH_OPERATION_IN_PROGRESS')
+        );
+      }
+
+      this.establishmentInProgress = true;
+
+      this.authState.set({
+        status: 'initializing',
+      });
+
+      const requestStartedAt = Date.now();
+
+      this.restoration$ = defer(() => this.authApi.refresh()).pipe(
+        switchMap((response) =>
+          this.establishSession(response, requestStartedAt)
+        ),
+        map(() => undefined),
+        catchError((error: unknown) => {
+          this.handleEstablishmentFailure(error, 'restoration');
+
+          return of(undefined);
+        }),
+        finalize(() => {
+          this.establishmentInProgress = false;
+          this.restoration$ = null;
+        }),
+        shareReplay({
+          bufferSize: 1,
+          refCount: false,
+        })
+      );
+
+      return this.restoration$;
+    });
   }
 
   private authenticate(
@@ -97,7 +155,7 @@ export class AuthService {
           this.establishSession(response, requestStartedAt)
         ),
         catchError((error: unknown) => {
-          this.handleEstablishmentFailure(error);
+          this.handleEstablishmentFailure(error, 'interactive');
 
           return throwError(() => error);
         }),
@@ -173,17 +231,36 @@ export class AuthService {
     };
   }
 
-  private handleEstablishmentFailure(error: unknown): void {
+  private handleEstablishmentFailure(
+    error: unknown,
+    mode: EstablishmentMode
+  ): void {
     this.accessToken = null;
 
+    if (this.isDefinitiveAuthenticationFailure(error, mode)) {
+      this.authState.set({
+        status: 'unauthenticated',
+      });
+
+      return;
+    }
+
+    if (
+      mode === 'interactive' &&
+      this.state().status === 'unauthenticated'
+    ) {
+      return;
+    }
+
     this.authState.set({
-      status: this.isDefinitiveAuthenticationFailure(error)
-        ? 'unauthenticated'
-        : 'unavailable',
+      status: 'unavailable',
     });
   }
 
-  private isDefinitiveAuthenticationFailure(error: unknown): boolean {
+  private isDefinitiveAuthenticationFailure(
+    error: unknown,
+    mode: EstablishmentMode
+  ): boolean {
     if (error instanceof AuthError) {
       return error.code === 'ACCOUNT_NOT_ACTIVE';
     }
@@ -196,13 +273,26 @@ export class AuthService {
 
     switch (error.status) {
       case 400:
-        return code === 'INVALID_VERIFICATION_CODE';
+        return (
+          mode === 'interactive' &&
+          code === 'INVALID_VERIFICATION_CODE'
+        );
 
       case 401:
         return (
-          code === 'INVALID_CREDENTIALS' ||
           code === 'MISSING_ACCESS_TOKEN' ||
-          code === 'INVALID_ACCESS_TOKEN'
+          code === 'INVALID_ACCESS_TOKEN' ||
+          (
+            mode === 'interactive' &&
+            code === 'INVALID_CREDENTIALS'
+          ) ||
+          (
+            mode === 'restoration' &&
+            (
+              code === 'MISSING_REFRESH_TOKEN' ||
+              code === 'INVALID_REFRESH_TOKEN'
+            )
+          )
         );
 
       case 403:
@@ -213,7 +303,7 @@ export class AuthService {
         );
 
       case 422:
-        return true;
+        return mode === 'interactive';
 
       default:
         return false;
