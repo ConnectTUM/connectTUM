@@ -13,7 +13,9 @@ from app.schemas.group import (
     LanguageGroupCreate,
     StudyGroupCreate,
 )
+
 STUDY_SLOT = {"weekday": 2, "start_time": "16:00", "end_time": "19:00"}
+
 
 def test_valid_study_group():
     group = StudyGroupCreate(
@@ -51,9 +53,9 @@ def test_valid_language_group():
 def test_study_group_missing_course_name():
     with pytest.raises(ValidationError):
         StudyGroupCreate(
-                    weekday=STUDY_SLOT["weekday"],
-        start_time=STUDY_SLOT["start_time"],
-        end_time=STUDY_SLOT["end_time"],
+            weekday=STUDY_SLOT["weekday"],
+            start_time=STUDY_SLOT["start_time"],
+            end_time=STUDY_SLOT["end_time"],
             type=GroupType.STUDY,
             max_members=5,
             academic_goal="good_grades",
@@ -64,9 +66,9 @@ def test_study_group_missing_course_name():
 def test_invalid_group_capacity(max_members):
     with pytest.raises(ValidationError):
         StudyGroupCreate(
-                    weekday=STUDY_SLOT["weekday"],
-        start_time=STUDY_SLOT["start_time"],
-        end_time=STUDY_SLOT["end_time"],
+            weekday=STUDY_SLOT["weekday"],
+            start_time=STUDY_SLOT["start_time"],
+            end_time=STUDY_SLOT["end_time"],
             type=GroupType.STUDY,
             max_members=max_members,
             course_name="Operating Systems",
@@ -76,7 +78,7 @@ def test_invalid_group_capacity(max_members):
 
 def test_study_group_optional_fields():
     group = StudyGroupCreate(
-                weekday=STUDY_SLOT["weekday"],
+        weekday=STUDY_SLOT["weekday"],
         start_time=STUDY_SLOT["start_time"],
         end_time=STUDY_SLOT["end_time"],
         type=GroupType.STUDY,
@@ -92,9 +94,9 @@ def test_study_group_optional_fields():
 def test_unexpected_group_attribute():
     with pytest.raises(ValidationError):
         StudyGroupCreate(
-                    weekday=STUDY_SLOT["weekday"],
-        start_time=STUDY_SLOT["start_time"],
-        end_time=STUDY_SLOT["end_time"],
+            weekday=STUDY_SLOT["weekday"],
+            start_time=STUDY_SLOT["start_time"],
+            end_time=STUDY_SLOT["end_time"],
             type=GroupType.STUDY,
             max_members=5,
             course_name="Operating Systems",
@@ -180,23 +182,39 @@ def test_group_response():
     assert group.created_at == now
 
 
-
-
 def test_study_group_rejects_unknown_goal():
     with pytest.raises(ValidationError):
-        StudyGroupCreate(type=GroupType.STUDY, max_members=5,
-                         course_name="OS", academic_goal="Exam preparation", **STUDY_SLOT)
+        StudyGroupCreate(
+            type=GroupType.STUDY,
+            max_members=5,
+            course_name="OS",
+            academic_goal="Exam preparation",
+            **STUDY_SLOT,
+        )
 
 
 @pytest.mark.parametrize("start,end", [("19:00", "17:00"), ("17:00", "17:00")])
 def test_study_group_rejects_bad_time_order(start, end):
     with pytest.raises(ValidationError):
-        StudyGroupCreate(type=GroupType.STUDY, max_members=5, course_name="OS",
-                         academic_goal="pass", weekday=2, start_time=start, end_time=end)
-        
+        StudyGroupCreate(
+            type=GroupType.STUDY,
+            max_members=5,
+            course_name="OS",
+            academic_goal="pass",
+            weekday=2,
+            start_time=start,
+            end_time=end,
+        )
+
+
 @pytest.mark.parametrize("weekday", [0, 8])
 def test_search_rejects_bad_weekday(weekday):
     with pytest.raises(ValidationError) as exc:
-        StudyGroupSearch(course="OS", academic_goal="pass", weekday=weekday,
-                         available_from="17:00", available_until="19:00")
+        StudyGroupSearch(
+            course="OS",
+            academic_goal="pass",
+            weekday=weekday,
+            available_from="17:00",
+            available_until="19:00",
+        )
     assert exc.value.errors()[0]["loc"] == ("weekday",)

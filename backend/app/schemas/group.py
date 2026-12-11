@@ -1,4 +1,4 @@
-from datetime import datetime,time
+from datetime import datetime, time
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -18,7 +18,8 @@ class GroupBase(BaseModel):
     description: str | None = None
     max_members: int = Field(ge=2)
 
-def _check_time_order(start:time, end:time) ->None:
+
+def _check_time_order(start: time, end: time) -> None:
     if start >= end:
         raise ValueError("start time must be before end time")
 
@@ -37,10 +38,8 @@ class StudyGroupCreate(GroupBase):
 
     @model_validator(mode="after")
     def validate_time_order(self) -> Self:
-        _check_time_order(self.start_time,self.end_time)
+        _check_time_order(self.start_time, self.end_time)
         return self
-
-    
 
 
 # Request schema for creating language listings
@@ -74,6 +73,7 @@ class StudyGroupSearch(BaseModel):
         _check_time_order(self.available_from, self.available_until)
         return self
 
+
 # Response schema for groups
 class GroupResponse(GroupBase):
     model_config = ConfigDict(from_attributes=True)
@@ -89,7 +89,7 @@ class GroupResponse(GroupBase):
     start_time: time | None = None
     end_time: time | None = None
     created_by: UUID | None = None
-    member_count: int = 0 
+    member_count: int = 0
 
     language: str | None = None
     offered_level: str | None = None

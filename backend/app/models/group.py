@@ -1,4 +1,4 @@
-from datetime import datetime,time
+from datetime import datetime, time
 from uuid import UUID, uuid4
 from typing import TYPE_CHECKING
 from sqlalchemy import (
@@ -32,11 +32,11 @@ class Group(Base):
         ),
         CheckConstraint(
             "start_time < end_time",
-            name = "ck_groups_time_order",
+            name="ck_groups_time_order",
         ),
         CheckConstraint(
             "weekday BETWEEN 1 AND 7",
-            name = "ck_groups_weekday",
+            name="ck_groups_weekday",
         ),
         CheckConstraint(
             "type <> 'study' OR ("
@@ -45,7 +45,7 @@ class Group(Base):
             "AND end_time IS NOT NULL)",
             name="ck_groups_study_fields",
         ),
-        #speeds up searching for study groups with specific attributes
+        # speeds up searching for study groups with specific attributes
         Index(
             "ix_groups_study_match",
             "type",
@@ -86,8 +86,8 @@ class Group(Base):
     start_time: Mapped[time | None] = mapped_column(Time)
     end_time: Mapped[time | None] = mapped_column(Time)
 
-    created_by: Mapped[UUID|None] = mapped_column( 
-        ForeignKey("users.id", ondelete="SET NULL",name="fk_groups_created_by_users"),
+    created_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_groups_created_by_users"),
     )
 
     language: Mapped[str | None] = mapped_column(String(50))

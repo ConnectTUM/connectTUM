@@ -40,6 +40,7 @@ SEARCH = {
 
 # ---------------------------------------------------------------- fixtures
 
+
 @pytest.fixture
 def user():
     return User(id=uuid4(), email="student@tum.de", status=UserStatus.ACTIVE)
@@ -99,7 +100,9 @@ def client(session, user, monkeypatch):
         "get_current_auth_user",
         AsyncMock(
             return_value=SupabaseUser(
-                id=user.id, email=user.email, email_confirmed_at=datetime.now(timezone.utc)
+                id=user.id,
+                email=user.email,
+                email_confirmed_at=datetime.now(timezone.utc),
             )
         ),
     )
@@ -117,7 +120,6 @@ def client(session, user, monkeypatch):
 
 def without(data: dict, key: str) -> dict:
     return {k: v for k, v in data.items() if k != key}
-
 
 
 def test_create_study_group(client, session, user):
@@ -153,16 +155,18 @@ def test_create_accepts_every_goal(client, goal):
     "overrides",
     [
         {"start_time": "16:00:00", "end_time": "19:00:00"},  # seconds included
-        {"start_time": "08:15", "end_time": "09:45"},        # quarter hours
-        {"weekday": 1},                                      # Monday
-        {"weekday": 7},                                      # Sunday
-        {"max_members": 2},                                  # smallest allowed group
+        {"start_time": "08:15", "end_time": "09:45"},  # quarter hours
+        {"weekday": 1},  # Monday
+        {"weekday": 7},  # Sunday
+        {"max_members": 2},  # smallest allowed group
         {"course_code": "MA0901", "description": "Weekly exam prep"},
         {"course_code": None, "description": None},
     ],
 )
 def test_create_accepts_valid_variants(client, overrides):
-    response = client.post("/api/v1/groups", json={**VALID, **overrides}, headers=HEADERS)
+    response = client.post(
+        "/api/v1/groups", json={**VALID, **overrides}, headers=HEADERS
+    )
     assert response.status_code == 201, response.text
 
 
@@ -176,7 +180,6 @@ def test_create_strips_whitespace(client, session):
     assert response.json()["course_name"] == "Linear Algebra"
 
 
-
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -186,9 +189,13 @@ def test_create_strips_whitespace(client, session):
         pytest.param({"weekday": 0}, id="weekday_0"),
         pytest.param({"weekday": 8}, id="weekday_8"),
         pytest.param({"weekday": "tuesday"}, id="weekday_name"),
-        pytest.param({"start_time": "19:00", "end_time": "17:00"}, id="end_before_start"),
+        pytest.param(
+            {"start_time": "19:00", "end_time": "17:00"}, id="end_before_start"
+        ),
         pytest.param({"start_time": "17:00", "end_time": "17:00"}, id="zero_length"),
-        pytest.param({"start_time": "23:00", "end_time": "01:00"}, id="crosses_midnight"),
+        pytest.param(
+            {"start_time": "23:00", "end_time": "01:00"}, id="crosses_midnight"
+        ),
         pytest.param({"start_time": "25:00"}, id="invalid_hour"),
         pytest.param({"end_time": "not-a-time"}, id="garbage_time"),
         pytest.param({"max_members": 1}, id="max_members_1"),
@@ -203,7 +210,9 @@ def test_create_strips_whitespace(client, session):
     ],
 )
 def test_create_rejects_invalid_input(client, session, overrides):
-    response = client.post("/api/v1/groups", json={**VALID, **overrides}, headers=HEADERS)
+    response = client.post(
+        "/api/v1/groups", json={**VALID, **overrides}, headers=HEADERS
+    )
 
     assert response.status_code == 422, response.text
     session.add.assert_not_called()
@@ -212,10 +221,20 @@ def test_create_rejects_invalid_input(client, session, overrides):
 
 @pytest.mark.parametrize(
     "missing",
-    ["type", "course_name", "academic_goal", "weekday", "start_time", "end_time", "max_members"],
+    [
+        "type",
+        "course_name",
+        "academic_goal",
+        "weekday",
+        "start_time",
+        "end_time",
+        "max_members",
+    ],
 )
 def test_create_rejects_missing_required_field(client, session, missing):
-    response = client.post("/api/v1/groups", json=without(VALID, missing), headers=HEADERS)
+    response = client.post(
+        "/api/v1/groups", json=without(VALID, missing), headers=HEADERS
+    )
 
     assert response.status_code == 422, response.text
     session.add.assert_not_called()
@@ -280,7 +299,9 @@ def test_join_full_group(client, session, group):
 
 def test_join_twice(client, session, group):
     session.scalar.return_value = 1
-    session.commit.side_effect = IntegrityError("INSERT", {}, Exception("duplicate key"))
+    session.commit.side_effect = IntegrityError(
+        "INSERT", {}, Exception("duplicate key")
+    )
 
     response = client.post(f"/api/v1/groups/{group.id}/members", headers=HEADERS)
 
@@ -307,6 +328,7 @@ def test_join_requires_auth(client, group):
 
 # ---------------------------------------------------------------- leave
 
+
 def test_leave_group(client, session, group):
     session.execute.return_value = MagicMock(rowcount=1)
 
@@ -326,7 +348,6 @@ def test_leave_group_not_member(client, session, group):
     session.commit.assert_not_awaited()
 
 
-
 def test_get_group_includes_member_count(client, session, group):
     session.scalar.return_value = 2
 
@@ -338,7 +359,6 @@ def test_get_group_includes_member_count(client, session, group):
 
 def test_get_unknown_group(client):
     assert client.get(f"/api/v1/groups/{uuid4()}", headers=HEADERS).status_code == 404
-
 
 
 def test_search_route_is_not_swallowed_by_group_id(client, session):
@@ -364,8 +384,12 @@ def test_search_returns_groups_with_member_count(client, session, group):
 @pytest.mark.parametrize(
     "overrides",
     [
-        pytest.param({"available_from": "19:00", "available_until": "17:00"}, id="reversed"),
-        pytest.param({"available_from": "17:00", "available_until": "17:00"}, id="zero_length"),
+        pytest.param(
+            {"available_from": "19:00", "available_until": "17:00"}, id="reversed"
+        ),
+        pytest.param(
+            {"available_from": "17:00", "available_until": "17:00"}, id="zero_length"
+        ),
         pytest.param({"academic_goal": "chill"}, id="unknown_goal"),
         pytest.param({"weekday": 9}, id="bad_weekday"),
         pytest.param({"course": ""}, id="empty_course"),
@@ -385,7 +409,6 @@ def test_search_rejects_missing_param(client, missing):
         "/api/v1/groups/search", params=without(SEARCH, missing), headers=HEADERS
     )
     assert response.status_code == 422, response.text
-
 
 
 def test_search_requires_auth(client):

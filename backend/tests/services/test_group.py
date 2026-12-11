@@ -16,7 +16,7 @@ from app.services import group as group_service
 from app.services.group import normalize_course, slot_covers
 
 
-# mocks a session 
+# mocks a session
 @pytest.fixture
 def session():
     session = MagicMock(spec=AsyncSession)
@@ -62,14 +62,16 @@ def make_payload(**overrides) -> StudyGroupCreate:
     data.update(overrides)
     return StudyGroupCreate(**data)
 
-#recors every object passed to session.add()
+
+# recors every object passed to session.add()
 def added_objects(session):
     return [call.args[0] for call in session.add.call_args_list]
 
 
 def integrity_error():
-    return IntegrityError("INSERT INTO group_members ...", {}, Exception("duplicate key"))
-
+    return IntegrityError(
+        "INSERT INTO group_members ...", {}, Exception("duplicate key")
+    )
 
 
 @pytest.mark.parametrize(
@@ -89,10 +91,10 @@ def test_normalize_course(raw, expected):
 @pytest.mark.parametrize(
     "group_slot,expected",
     [
-        ((16, 19), True),   # starts earlier, ends exactly
-        ((16, 20), True),   # covers with room on both sides
-        ((17, 19), True),   # identical window
-        ((17, 20), True),   # starts exactly, ends later
+        ((16, 19), True),  # starts earlier, ends exactly
+        ((16, 20), True),  # covers with room on both sides
+        ((17, 19), True),  # identical window
+        ((17, 20), True),  # starts exactly, ends later
         ((18, 20), False),  # starts too late
         ((16, 18), False),  # ends too early
         ((18, 19), False),  # inside the window, too short
@@ -110,13 +112,14 @@ def test_slot_covers_handles_minutes():
     assert slot_covers(time(17, 15), time(19, 15), time(17), time(19)) is False
 
 
-
 def test_create_saves_group_and_creator_membership(session):
     user_id = uuid4()
 
     result = asyncio.run(
         group_service.create_study_group(
-            session, user_id, make_payload(course_code="MA0901", description="Exam prep")
+            session,
+            user_id,
+            make_payload(course_code="MA0901", description="Exam prep"),
         )
     )
 
@@ -144,7 +147,8 @@ def test_create_saves_group_and_creator_membership(session):
     assert result.member_count == 1
     assert result.created_by == user_id
 
-#recors name of called events and makes sure the order is correct, that is a groupmember is added after a group is created + flushed
+
+# recors name of called events and makes sure the order is correct, that is a groupmember is added after a group is created + flushed
 def test_create_flushes_group_before_adding_member(session):
     events = []
     session.add.side_effect = lambda obj: events.append(type(obj).__name__)
@@ -179,7 +183,9 @@ def test_create_optional_fields_are_none(session):
 @pytest.mark.parametrize("goal", list(AcademicGoal))
 def test_create_stores_every_goal_as_plain_value(session, goal):
     asyncio.run(
-        group_service.create_study_group(session, uuid4(), make_payload(academic_goal=goal.value))
+        group_service.create_study_group(
+            session, uuid4(), make_payload(academic_goal=goal.value)
+        )
     )
     assert added_objects(session)[0].academic_goal == goal.value
 
@@ -189,7 +195,6 @@ def test_create_does_not_swallow_database_errors(session):
 
     with pytest.raises(OperationalError):
         asyncio.run(group_service.create_study_group(session, uuid4(), make_payload()))
-
 
 
 def test_join_with_free_seats(session, group):
@@ -216,7 +221,9 @@ def test_join_takes_last_free_seat(session, group):
     session.commit.assert_awaited_once()
 
 
-@pytest.mark.parametrize("current_members", [3, 4])  # exactly full, and over-full (bad data)
+@pytest.mark.parametrize(
+    "current_members", [3, 4]
+)  # exactly full, and over-full (bad data)
 def test_join_full_group_is_rejected(session, group, current_members):
     session.get.return_value = group
     session.scalar.return_value = current_members

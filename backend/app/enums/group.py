@@ -5,6 +5,7 @@ class GroupType(StrEnum):
     STUDY = "study"
     LANGUAGE = "language"
 
+
 class AcademicGoal(StrEnum):
     PASS = "pass"
     GOOD_GRADES = "good_grades"
@@ -20,4 +21,3 @@ class Weekday(IntEnum):
     FRIDAY = 5
     SATURDAY = 6
     SUNDAY = 7
-

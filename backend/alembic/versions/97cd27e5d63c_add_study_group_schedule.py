@@ -5,6 +5,7 @@ Revises: acc9d755d68e
 Create Date: 2026-12-02 14:21:59.463539
 
 """
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -12,15 +13,17 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '97cd27e5d63c'
-down_revision: Union[str, Sequence[str], None] = 'acc9d755d68e'
+revision: str = "97cd27e5d63c"
+down_revision: Union[str, Sequence[str], None] = "acc9d755d68e"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.add_column("groups", sa.Column("course_key", sa.String(length=150), nullable=True))
+    op.add_column(
+        "groups", sa.Column("course_key", sa.String(length=150), nullable=True)
+    )
     op.add_column("groups", sa.Column("weekday", sa.SmallInteger(), nullable=True))
     op.add_column("groups", sa.Column("start_time", sa.Time(), nullable=True))
     op.add_column("groups", sa.Column("end_time", sa.Time(), nullable=True))
@@ -34,7 +37,9 @@ def upgrade() -> None:
         ["id"],
         ondelete="SET NULL",
     )
-    op.create_check_constraint("ck_groups_time_order", "groups", "start_time < end_time")
+    op.create_check_constraint(
+        "ck_groups_time_order", "groups", "start_time < end_time"
+    )
     op.create_check_constraint("ck_groups_weekday", "groups", "weekday BETWEEN 1 AND 7")
     op.create_check_constraint(
         "ck_groups_study_fields",
@@ -52,7 +57,6 @@ def upgrade() -> None:
     )
 
 
-
 def downgrade() -> None:
     """Downgrade schema."""
     op.drop_index("ix_groups_study_match", table_name="groups")
@@ -65,4 +69,3 @@ def downgrade() -> None:
     op.drop_column("groups", "start_time")
     op.drop_column("groups", "weekday")
     op.drop_column("groups", "course_key")
-
