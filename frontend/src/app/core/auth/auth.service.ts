@@ -250,6 +250,54 @@ export class AuthService {
     }
   }
 
+  recoverSession(online = true): Observable<void> {
+    return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
+      if (this.hasPendingLogout() || this.logout$ !== null) {
+        if (online) {
+          return this.retryPendingLogout();
+        }
+
+        if (this.state().status !== 'unauthenticated') {
+          this.clearSession();
+        }
+
+        return of(undefined);
+      }
+
+      this.markExpiredSessionUnavailable();
+
+      if (
+        !online ||
+        this.establishmentInProgress ||
+        this.getRefreshRestriction() !== null
+      ) {
+        return of(undefined);
+      }
+
+      const status = this.state().status;
+
+      if (status === 'initializing' || status === 'unavailable') {
+        return this.restoreSession();
+      }
+
+      if (status === 'authenticated') {
+        const token = this.accessToken;
+
+        if (token !== null && token.refreshAt <= Date.now()) {
+          return this.refreshAccessToken().pipe(
+            map(() => undefined)
+          );
+        }
+
+        this.scheduleSessionTimers();
+      }
+
+      return of(undefined);
+    });
+  }
+
   restoreSession(): Observable<void> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);

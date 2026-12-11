@@ -18,6 +18,7 @@ import {
 import { provideTransloco } from '@jsverse/transloco';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
 import { LanguageService } from './core/i18n/language.service';
+import { AuthLifecycleService } from './core/auth/auth-lifecycle.service';
 import { AuthService } from './core/auth/auth.service';
 import { authInterceptor } from './core/auth/auth.interceptor';
 
@@ -44,7 +45,12 @@ export const appConfig: ApplicationConfig = {
       inject(LanguageService);
     }),
     provideAppInitializer(() => {
-      inject(AuthService).restoreSession().subscribe();
+      inject(AuthLifecycleService);
+      inject(AuthService).restoreSession().subscribe({
+        error: () => {
+          // Recovery remains available through lifecycle events.
+        },
+      });
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
