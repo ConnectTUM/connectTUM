@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -63,28 +63,39 @@ export class AuthApiService {
     );
   }
 
-  getCurrentUser(): Observable<CurrentUserResponse> {
+  getCurrentUser(accessToken: string): Observable<CurrentUserResponse> {
     return this.http.get<CurrentUserResponse>(
       `${this.baseUrl}/me`,
-      this.requestOptions('session')
+      this.requestOptions('session', accessToken)
     );
   }
 
-  logout(): Observable<void> {
+  logout(accessToken: string | null): Observable<void> {
     return this.http.post<void>(
       `${this.baseUrl}/logout`,
       null,
-      this.requestOptions('session')
+      this.requestOptions('session', accessToken)
     );
   }
 
-  private requestOptions(authMode: AuthMode): {
+  private requestOptions(
+    authMode: AuthMode,
+    accessToken: string | null = null
+  ): {
     context: HttpContext;
     timeout: number;
+    headers: HttpHeaders;
   } {
+    let headers = new HttpHeaders();
+
+    if (accessToken !== null) {
+      headers = headers.set('Authorization', `Bearer ${accessToken}`);
+    }
+
     return {
       context: new HttpContext().set(AUTH_MODE, authMode),
       timeout: this.requestTimeout,
+      headers,
     };
   }
 }

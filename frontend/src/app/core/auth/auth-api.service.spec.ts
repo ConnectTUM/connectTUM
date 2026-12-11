@@ -34,6 +34,7 @@ describe('AuthApiService', () => {
   let httpTesting: HttpTestingController;
 
   const baseUrl = '/api/v1/auth';
+  const accessToken = 'test-access-token';
 
   const registerPayload: RegisterRequest = {
     email: 'student@tum.de',
@@ -62,7 +63,7 @@ describe('AuthApiService', () => {
   };
 
   const authResponse: AuthResponse = {
-    access_token: 'test-access-token',
+    access_token: accessToken,
     expires_in: 3600,
     token_type: 'bearer',
   };
@@ -221,16 +222,19 @@ describe('AuthApiService', () => {
   });
 
   describe('getCurrentUser', () => {
-    it('requests the current user without enabling automatic refresh', () => {
+    it('requests the current user using the supplied access token', () => {
       const next = vi.fn();
 
-      service.getCurrentUser().subscribe({ next });
+      service.getCurrentUser(accessToken).subscribe({ next });
 
       const request = httpTesting.expectOne(`${baseUrl}/me`);
 
       expect(request.request.method).toBe('GET');
       expect(request.request.body).toBeNull();
       expect(request.request.context.get(AUTH_MODE)).toBe('session');
+      expect(request.request.headers.get('Authorization')).toBe(
+        `Bearer ${accessToken}`
+      );
 
       request.flush(currentUserResponse);
 
@@ -245,7 +249,7 @@ describe('AuthApiService', () => {
         role: 'admin',
       };
 
-      service.getCurrentUser().subscribe({ next });
+      service.getCurrentUser(accessToken).subscribe({ next });
 
       const request = httpTesting.expectOne(`${baseUrl}/me`);
 
@@ -253,20 +257,64 @@ describe('AuthApiService', () => {
 
       expect(next).toHaveBeenCalledExactlyOnceWith(adminResponse);
     });
+
+    it('uses the explicitly supplied token for each request', () => {
+      service.getCurrentUser('first-token').subscribe();
+      service.getCurrentUser('second-token').subscribe();
+
+      const requests = httpTesting.match(`${baseUrl}/me`);
+
+      expect(requests).toHaveLength(2);
+      expect(requests[0].request.headers.get('Authorization')).toBe(
+        'Bearer first-token'
+      );
+      expect(requests[1].request.headers.get('Authorization')).toBe(
+        'Bearer second-token'
+      );
+
+      for (const request of requests) {
+        request.flush(currentUserResponse);
+      }
+    });
   });
 
   describe('logout', () => {
-    it('sends a bodyless logout request and completes successfully', () => {
+    it('sends a bodyless authenticated logout request', () => {
       const complete = vi.fn();
       const error = vi.fn();
 
-      service.logout().subscribe({ complete, error });
+      service.logout(accessToken).subscribe({ complete, error });
 
       const request = httpTesting.expectOne(`${baseUrl}/logout`);
 
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toBeNull();
       expect(request.request.context.get(AUTH_MODE)).toBe('session');
+      expect(request.request.headers.get('Authorization')).toBe(
+        `Bearer ${accessToken}`
+      );
+
+      request.flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('supports logout without an access token', () => {
+      const complete = vi.fn();
+      const error = vi.fn();
+
+      service.logout(null).subscribe({ complete, error });
+
+      const request = httpTesting.expectOne(`${baseUrl}/logout`);
+
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toBeNull();
+      expect(request.request.context.get(AUTH_MODE)).toBe('session');
+      expect(request.request.headers.has('Authorization')).toBe(false);
 
       request.flush(null, {
         status: 204,
@@ -282,36 +330,44 @@ describe('AuthApiService', () => {
     interface EndpointTestCase {
       endpoint: string;
       execute: () => Observable<unknown>;
+      expectedAuthorization: string | null;
     }
 
     const endpoints: EndpointTestCase[] = [
       {
         endpoint: 'register',
         execute: () => service.register(registerPayload),
+        expectedAuthorization: null,
       },
       {
         endpoint: 'verify-email',
         execute: () => service.verifyEmail(verifyEmailPayload),
+        expectedAuthorization: null,
       },
       {
         endpoint: 'resend-code',
         execute: () => service.resendCode(resendCodePayload),
+        expectedAuthorization: null,
       },
       {
         endpoint: 'login',
         execute: () => service.login(loginPayload),
+        expectedAuthorization: null,
       },
       {
         endpoint: 'refresh',
         execute: () => service.refresh(),
+        expectedAuthorization: null,
       },
       {
         endpoint: 'me',
-        execute: () => service.getCurrentUser(),
+        execute: () => service.getCurrentUser(accessToken),
+        expectedAuthorization: `Bearer ${accessToken}`,
       },
       {
         endpoint: 'logout',
-        execute: () => service.logout(),
+        execute: () => service.logout(accessToken),
+        expectedAuthorization: `Bearer ${accessToken}`,
       },
     ];
 
@@ -329,13 +385,15 @@ describe('AuthApiService', () => {
     );
 
     it.each(endpoints)(
-      'does not manually attach authentication headers to $endpoint',
-      ({ endpoint, execute }) => {
+      'configures the expected authentication headers for $endpoint',
+      ({ endpoint, execute, expectedAuthorization }) => {
         execute().subscribe();
 
         const request = httpTesting.expectOne(`${baseUrl}/${endpoint}`);
 
-        expect(request.request.headers.has('Authorization')).toBe(false);
+        expect(request.request.headers.get('Authorization')).toBe(
+          expectedAuthorization
+        );
         expect(request.request.headers.has('Cookie')).toBe(false);
         expect(request.request.headers.has('Origin')).toBe(false);
 
@@ -374,6 +432,26 @@ describe('AuthApiService', () => {
       ).toBe('none');
 
       loginRequest.flush(authResponse);
+      refreshRequest.flush(authResponse);
+    });
+
+    it('does not retain access tokens between requests', () => {
+      service.getCurrentUser(accessToken).subscribe();
+
+      const currentUserRequest = httpTesting.expectOne(`${baseUrl}/me`);
+
+      expect(currentUserRequest.request.headers.get('Authorization')).toBe(
+        `Bearer ${accessToken}`
+      );
+
+      currentUserRequest.flush(currentUserResponse);
+
+      service.refresh().subscribe();
+
+      const refreshRequest = httpTesting.expectOne(`${baseUrl}/refresh`);
+
+      expect(refreshRequest.request.headers.has('Authorization')).toBe(false);
+
       refreshRequest.flush(authResponse);
     });
   });
@@ -549,7 +627,7 @@ describe('AuthApiService', () => {
       const error = vi.fn();
       const complete = vi.fn();
 
-      service.logout().subscribe({ error, complete });
+      service.logout(accessToken).subscribe({ error, complete });
 
       const request = httpTesting.expectOne(`${baseUrl}/logout`);
 
