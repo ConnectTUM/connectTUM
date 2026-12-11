@@ -3,6 +3,8 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from './app.routes';
+import { AuthLayout } from './features/auth/components/auth-layout/auth-layout';
+import { AuthService } from './core/auth/auth.service';
 import { AppShell } from './layout/app-shell/app-shell';
 import { NotFound } from './shared/pages/not-found/not-found';
 import { getTranslocoTestingModule } from './shared/testing/transloco-testing';
@@ -40,6 +42,7 @@ describe('Application routing', () => {
       imports: [getTranslocoTestingModule()],
       providers: [
         provideRouter(routes),
+        { provide: AuthService, useValue: { login: vi.fn() } },
         {
           provide: SidebarService,
           useValue: {
@@ -64,6 +67,13 @@ describe('Application routing', () => {
     document.documentElement.removeAttribute('lang');
 
     vi.unstubAllGlobals();
+  });
+
+  it('should render login outside the application shell', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/login', AuthLayout);
+    expect(harness.routeNativeElement?.querySelector('app-login')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-sidebar')).toBeNull();
   });
 
   it('should redirect the root route to study groups', async () => {

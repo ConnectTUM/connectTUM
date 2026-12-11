@@ -1,0 +1,29 @@
+<section *transloco="let t" aria-labelledby="login-heading">
+  <h1 id="login-heading">{{ t('auth.login.title') }}</h1>
+  <p class="description">{{ t('auth.login.description') }}</p>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label for="login-email">{{ t('auth.email') }}</label>
+      <input pInputText id="login-email" type="email" autocomplete="username" formControlName="email"
+        [readOnly]="submitting()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+        aria-describedby="login-email-error" />
+      <small id="login-email-error" class="error" aria-live="polite">@if (form.controls.email.touched && form.controls.email.invalid) { {{ t('auth.invalidEmail') }} }</small>
+    </div>
+    <div class="field">
+      <label for="login-password">{{ t('auth.password') }}</label>
+      <div class="password-field">
+        <input pInputText id="login-password" [type]="showPassword() ? 'text' : 'password'" autocomplete="current-password"
+          formControlName="password" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          aria-describedby="login-password-error" />
+        <button type="button" class="password-toggle" [attr.aria-label]="t(showPassword() ? 'auth.hidePassword' : 'auth.showPassword')" (click)="showPassword.set(!showPassword())">
+          <i class="pi" [class.pi-eye]="!showPassword()" [class.pi-eye-slash]="showPassword()" aria-hidden="true"></i>
+        </button>
+      </div>
+      <small id="login-password-error" class="error" aria-live="polite">@if (form.controls.password.touched && form.controls.password.invalid) { {{ t('auth.requiredPassword') }} }</small>
+    </div>
+    @if (errorKey(); as key) {
+      <p class="error" role="alert">{{ t(key) }}</p>
+    }
+    <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.login.submit') }}</button>
+  </form>
+</section>

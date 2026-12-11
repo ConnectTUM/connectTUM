@@ -94,5 +94,39 @@
       "description": "Choose your preferred application language.",
       "applicationLanguage": "Application language"
     }
+  },
+  "auth": {
+    "email": "TUM email address",
+    "password": "Password",
+    "invalidEmail": "Enter a valid @tum.de or @mytum.de email address.",
+    "requiredPassword": "Enter your password.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "login": {
+      "title": "Welcome back",
+      "description": "Log in to your account.",
+      "submit": "Log in"
+    },
+    "errors": {
+      "REGISTRATION_FAILED": "Something went wrong. Please try again.",
+      "VERIFICATION_RESEND_FAILED": "Something went wrong. Please try again.",
+      "INVALID_VERIFICATION_CODE": "Something went wrong. Please try again.",
+      "INVALID_CREDENTIALS": "Incorrect email or password.",
+      "MISSING_ACCESS_TOKEN": "Something went wrong. Please try again.",
+      "INVALID_ACCESS_TOKEN": "Something went wrong. Please try again.",
+      "MISSING_REFRESH_TOKEN": "Something went wrong. Please try again.",
+      "INVALID_REFRESH_TOKEN": "Something went wrong. Please try again.",
+      "ACCOUNT_VERIFICATION_REQUIRED": "Verify your email before logging in.",
+      "ACCOUNT_BANNED": "Your account is banned.",
+      "ACCOUNT_SUSPENDED": "Your account is suspended.",
+      "UNTRUSTED_ORIGIN": "Something went wrong. Please try again.",
+      "AUTH_RATE_LIMITED": "Too many attempts. Try again later.",
+      "DATABASE_ERROR": "Something went wrong. Please try again.",
+      "INVALID_AUTH_SERVICE_RESPONSE": "Something went wrong. Please try again.",
+      "AUTH_SERVICE_UNAVAILABLE": "Something went wrong. Please try again.",
+      "DATABASE_UNAVAILABLE": "Something went wrong. Please try again.",
+      "unexpected": "Something went wrong. Please try again.",
+      "connection": "Check your connection and try again."
+    }
   }
 }

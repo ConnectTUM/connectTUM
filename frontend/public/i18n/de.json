@@ -94,5 +94,39 @@
       "description": "Wähle deine bevorzugte Anwendungssprache.",
       "applicationLanguage": "Anwendungssprache"
     }
+  },
+  "auth": {
+    "email": "TUM-E-Mail-Adresse",
+    "password": "Passwort",
+    "invalidEmail": "Gib eine gültige @tum.de- oder @mytum.de-E-Mail-Adresse ein.",
+    "requiredPassword": "Gib dein Passwort ein.",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
+    "login": {
+      "title": "Willkommen zurück",
+      "description": "Melde dich bei deinem Konto an.",
+      "submit": "Anmelden"
+    },
+    "errors": {
+      "REGISTRATION_FAILED": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "VERIFICATION_RESEND_FAILED": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_VERIFICATION_CODE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_CREDENTIALS": "E-Mail-Adresse oder Passwort ist falsch.",
+      "MISSING_ACCESS_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_ACCESS_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "MISSING_REFRESH_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_REFRESH_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "ACCOUNT_VERIFICATION_REQUIRED": "Bestätige deine E-Mail-Adresse vor der Anmeldung.",
+      "ACCOUNT_BANNED": "Dein Konto wurde gesperrt.",
+      "ACCOUNT_SUSPENDED": "Dein Konto ist vorübergehend gesperrt.",
+      "UNTRUSTED_ORIGIN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "AUTH_RATE_LIMITED": "Zu viele Versuche. Versuche es später erneut.",
+      "DATABASE_ERROR": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_AUTH_SERVICE_RESPONSE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "AUTH_SERVICE_UNAVAILABLE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "DATABASE_UNAVAILABLE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "connection": "Prüfe deine Verbindung und versuche es erneut."
+    }
   }
 }

@@ -1,0 +1,17 @@
+<div *transloco="let t" class="auth-layout">
+  <header class="auth-header">
+    <div role="group" [attr.aria-label]="t('language.title')" class="language-options">
+      <button type="button" lang="en" [attr.aria-pressed]="language() === 'en'" (click)="setLanguage('en')">English</button>
+      <button type="button" lang="de" [attr.aria-pressed]="language() === 'de'" (click)="setLanguage('de')">Deutsch</button>
+    </div>
+  </header>
+  <main class="auth-content">
+    <div class="auth-brand">
+      <span>{{ t('common.appName') }}</span>
+      <p>{{ t('home.description') }}</p>
+    </div>
+    <div class="auth-card">
+      <router-outlet />
+    </div>
+  </main>
+</div>

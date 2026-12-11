@@ -3,15 +3,29 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: '',
+    pathMatch: 'full',
+    redirectTo: 'discover/study'
+  },
+  {
+    path: '',
+    loadComponent: () =>
+      import('./features/auth/components/auth-layout/auth-layout')
+        .then(m => m.AuthLayout),
+    children: [
+      {
+        path: 'login',
+        loadComponent: () =>
+          import('./features/auth/pages/login/login')
+            .then(m => m.Login)
+      }
+    ]
+  },
+  {
+    path: '',
     loadComponent: () =>
       import('./layout/app-shell/app-shell')
         .then(m => m.AppShell),
     children: [
-      {
-        path: '',
-        pathMatch: 'full',
-        redirectTo: 'discover/study'
-      },
       {
         path: 'discover/study',
         data: {

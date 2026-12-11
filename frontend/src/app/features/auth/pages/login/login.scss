@@ -1,0 +1,35 @@
+h1 {
+  margin: 0;
+  font-size: var(--app-font-size-2xl);
+}
+
+.description {
+  margin: var(--app-space-2) 0 var(--app-space-6);
+  color: var(--app-color-text-secondary);
+}
+
+form, .field {
+  display: flex;
+  flex-direction: column;
+}
+
+form { gap: var(--app-space-4); }
+.field { gap: var(--app-space-2); }
+label { font-weight: var(--app-font-weight-medium); }
+input { width: 100%; min-width: 0; min-height: 2.75rem; }
+.password-field { position: relative; }
+.password-field input { padding-inline-end: 3rem; }
+.password-toggle {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block: 0;
+  width: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--app-color-text-secondary);
+}
+.password-toggle:focus-visible { outline: 2px solid var(--app-color-primary); }
+.error { color: var(--p-red-600); margin: 0; }
+:host-context(.app-dark) .error { color: var(--p-red-300); }
+.error:empty { display: none; }
+button[type='submit'] { min-height: 2.75rem; justify-content: center; }
