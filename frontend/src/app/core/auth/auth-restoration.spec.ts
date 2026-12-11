@@ -326,8 +326,10 @@ describe('AuthService session restoration', () => {
       expect(complete).toHaveBeenCalledTimes(1);
     });
 
-    it('permits restoration from the unavailable state', () => {
+    it('permits restoration from the unavailable state after cooldown', () => {
       resolveAsUnavailable();
+
+      vi.mocked(Date.now).mockReturnValue(initialTime + 30_000);
 
       service.restoreSession().subscribe();
 
@@ -689,12 +691,12 @@ describe('AuthService session restoration', () => {
       {
         status: 401,
         code: 'INVALID_ACCESS_TOKEN',
-        expectedState: 'unauthenticated',
+        expectedState: 'unavailable',
       },
       {
         status: 401,
         code: 'MISSING_ACCESS_TOKEN',
-        expectedState: 'unauthenticated',
+        expectedState: 'unavailable',
       },
       {
         status: 403,
@@ -954,7 +956,7 @@ describe('AuthService session restoration', () => {
       expect(secondError).not.toHaveBeenCalled();
     });
 
-    it('starts a new operation after a shared restoration failure', () => {
+    it('starts a new operation after a shared restoration failure and cooldown', () => {
       service.restoreSession().subscribe();
       service.restoreSession().subscribe();
 
@@ -963,6 +965,8 @@ describe('AuthService session restoration', () => {
       );
 
       expectResolvedState('unavailable');
+
+      vi.mocked(Date.now).mockReturnValue(initialTime + 30_000);
 
       completeRestoration();
 
@@ -1079,6 +1083,8 @@ describe('AuthService session restoration', () => {
       refreshRequest.error(new ProgressEvent('error'));
 
       expectResolvedState('unavailable');
+
+      vi.mocked(Date.now).mockReturnValue(initialTime + 30_000);
 
       completeRestoration();
 
@@ -1264,8 +1270,8 @@ describe('AuthService session restoration', () => {
     });
   });
 
-  describe('interactive failure state preservation', () => {
-    it('preserves unauthenticated state after a login network failure', () => {
+  describe('interactive failure state classification', () => {
+    it('marks the session unavailable after a login network failure', () => {
       resolveAsUnauthenticated();
 
       const error = vi.fn();
@@ -1276,7 +1282,7 @@ describe('AuthService session restoration', () => {
         new ProgressEvent('error')
       );
 
-      expectResolvedState('unauthenticated');
+      expectResolvedState('unavailable');
 
       expect(error).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
@@ -1285,7 +1291,7 @@ describe('AuthService session restoration', () => {
       );
     });
 
-    it('preserves unauthenticated state after a login service failure', () => {
+    it('marks the session unavailable after a login service failure', () => {
       resolveAsUnauthenticated();
 
       const error = vi.fn();
@@ -1303,7 +1309,7 @@ describe('AuthService session restoration', () => {
         }
       );
 
-      expectResolvedState('unauthenticated');
+      expectResolvedState('unavailable');
 
       expect(error).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
@@ -1312,7 +1318,7 @@ describe('AuthService session restoration', () => {
       );
     });
 
-    it('preserves unauthenticated state after a verification network failure', () => {
+    it('marks the session unavailable after a verification network failure', () => {
       resolveAsUnauthenticated();
 
       const error = vi.fn();
@@ -1325,12 +1331,12 @@ describe('AuthService session restoration', () => {
         new ProgressEvent('error')
       );
 
-      expectResolvedState('unauthenticated');
+      expectResolvedState('unavailable');
 
       expect(error).toHaveBeenCalledTimes(1);
     });
 
-    it('preserves unauthenticated state after malformed login data', () => {
+    it('marks the session unavailable after malformed login data', () => {
       resolveAsUnauthenticated();
 
       const error = vi.fn();
@@ -1339,7 +1345,7 @@ describe('AuthService session restoration', () => {
 
       httpTesting.expectOne(`${baseUrl}/login`).flush({});
 
-      expectResolvedState('unauthenticated');
+      expectResolvedState('unavailable');
 
       expect(error).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
@@ -1348,7 +1354,7 @@ describe('AuthService session restoration', () => {
       );
     });
 
-    it('preserves unauthenticated state after a temporary Get Me failure', () => {
+    it('marks the session unavailable after a temporary Get Me failure', () => {
       resolveAsUnauthenticated();
 
       const error = vi.fn();
@@ -1363,7 +1369,7 @@ describe('AuthService session restoration', () => {
         new ProgressEvent('error')
       );
 
-      expectResolvedState('unauthenticated');
+      expectResolvedState('unavailable');
 
       expect(error).toHaveBeenCalledTimes(1);
     });

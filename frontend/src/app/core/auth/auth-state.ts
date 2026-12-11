@@ -9,4 +9,5 @@ export type AuthState =
 export interface AccessToken {
   value: string;
   expiresAt: number;
+  refreshAt: number;
 }

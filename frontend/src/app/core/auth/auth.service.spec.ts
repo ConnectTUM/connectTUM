@@ -948,12 +948,12 @@ describe('AuthService', () => {
       {
         status: 401,
         code: 'INVALID_ACCESS_TOKEN',
-        expectedState: 'unauthenticated',
+        expectedState: 'unavailable',
       },
       {
         status: 401,
         code: 'MISSING_ACCESS_TOKEN',
-        expectedState: 'unauthenticated',
+        expectedState: 'unavailable',
       },
       {
         status: 403,

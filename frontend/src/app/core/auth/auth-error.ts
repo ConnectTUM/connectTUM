@@ -4,7 +4,11 @@ export type AuthErrorCode =
   | 'ACCESS_TOKEN_EXPIRED'
   | 'ACCOUNT_NOT_ACTIVE'
   | 'AUTH_OPERATION_IN_PROGRESS'
-  | 'ALREADY_AUTHENTICATED';
+  | 'ALREADY_AUTHENTICATED'
+  | 'AUTHENTICATION_REQUIRED'
+  | 'SESSION_UNAVAILABLE'
+  | 'REFRESH_COOLDOWN_ACTIVE'
+  | 'REFRESH_BLOCKED';
 
 export class AuthError extends Error {
   constructor(public readonly code: AuthErrorCode) {

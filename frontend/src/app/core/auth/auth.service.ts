@@ -1,5 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  inject,
+  Injectable,
+  signal,
+} from '@angular/core';
 import {
   catchError,
   defer,
@@ -9,10 +15,14 @@ import {
   of,
   shareReplay,
   switchMap,
+  tap,
   throwError,
 } from 'rxjs';
 
-import { getApiErrorCode } from '../api/api-error';
+import {
+  getApiErrorCode,
+  getRetryAfterSeconds,
+} from '../api/api-error';
 import { AuthApiService } from './auth-api.service';
 import { AuthError } from './auth-error';
 import {
@@ -27,13 +37,27 @@ import {
 } from './auth-response.validation';
 import { AccessToken, AuthState } from './auth-state';
 
-type EstablishmentMode = 'interactive' | 'restoration';
+type InteractiveAuthenticationStage = 'login' | 'verification';
+
+type AuthenticationStage =
+  | InteractiveAuthenticationStage
+  | 'refresh'
+  | 'session-response'
+  | 'current-user';
+
+const MAX_REFRESH_MARGIN_MS = 60_000;
+const REFRESH_MARGIN_RATIO = 0.1;
+const REFRESH_RETRY_COOLDOWN_MS = 30_000;
+
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+const MIN_AUTOMATIC_REFRESH_DELAY_MS = 1_000;
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
   private readonly authApi = inject(AuthApiService);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly authState = signal<AuthState>({
     status: 'initializing',
@@ -62,18 +86,39 @@ export class AuthService {
   );
 
   private accessToken: AccessToken | null = null;
+
   private establishmentInProgress = false;
+
   private restoration$: Observable<void> | null = null;
+  private refresh$: Observable<string> | null = null;
+
+  private refreshRetryAt = 0;
+  private refreshBlocked = false;
+
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private expirationTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private destroyed = false;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+
+      this.clearSessionTimers();
+    });
+  }
 
   login(payload: LoginRequest): Observable<CurrentUserResponse> {
     return this.authenticate(
-      () => this.authApi.login(payload)
+      () => this.authApi.login(payload),
+      'login'
     );
   }
 
   verifyEmail(payload: VerifyEmailRequest): Observable<CurrentUserResponse> {
     return this.authenticate(
-      () => this.authApi.verifyEmail(payload)
+      () => this.authApi.verifyEmail(payload),
+      'verification'
     );
   }
 
@@ -98,7 +143,15 @@ export class AuthService {
         );
       }
 
-      this.establishmentInProgress = true;
+      const restriction = this.getRefreshRestriction();
+
+      if (restriction !== null) {
+        return throwError(() => restriction);
+      }
+
+      const releaseOperation = this.beginOperation(() => {
+        this.restoration$ = null;
+      });
 
       this.authState.set({
         status: 'initializing',
@@ -106,20 +159,31 @@ export class AuthService {
 
       const requestStartedAt = Date.now();
 
+      let stage: AuthenticationStage = 'refresh';
+
       this.restoration$ = defer(() => this.authApi.refresh()).pipe(
-        switchMap((response) =>
-          this.establishSession(response, requestStartedAt)
-        ),
+        switchMap((response) => {
+          stage = 'session-response';
+
+          return this.establishSession(
+            response,
+            requestStartedAt,
+            () => {
+              stage = 'current-user';
+            }
+          );
+        }),
         map(() => undefined),
         catchError((error: unknown) => {
-          this.handleEstablishmentFailure(error, 'restoration');
+          this.handleRefreshFailure(error, stage);
 
           return of(undefined);
         }),
-        finalize(() => {
-          this.establishmentInProgress = false;
-          this.restoration$ = null;
+        tap({
+          next: releaseOperation,
+          error: releaseOperation,
         }),
+        finalize(releaseOperation),
         shareReplay({
           bufferSize: 1,
           refCount: false,
@@ -130,8 +194,122 @@ export class AuthService {
     });
   }
 
+  getAccessToken(): Observable<string> {
+    return defer(() => {
+      if (this.refresh$ !== null) {
+        return this.refresh$.pipe(
+          catchError((error: unknown) =>
+            this.useValidTokenOrThrow(error)
+          )
+        );
+      }
+
+      const status = this.state().status;
+
+      if (
+        status === 'initializing' ||
+        status === 'unavailable'
+      ) {
+        return this.restoreSession().pipe(
+          switchMap(() => this.requireValidAccessToken())
+        );
+      }
+
+      if (status !== 'authenticated') {
+        return throwError(
+          () => new AuthError('AUTHENTICATION_REQUIRED')
+        );
+      }
+
+      const token = this.accessToken;
+      const now = Date.now();
+
+      if (
+        token !== null &&
+        token.expiresAt > now &&
+        token.refreshAt > now
+      ) {
+        return of(token.value);
+      }
+
+      return this.refreshAccessToken().pipe(
+        catchError((error: unknown) =>
+          this.useValidTokenOrThrow(error)
+        )
+      );
+    });
+  }
+
+  refreshAccessToken(): Observable<string> {
+    return defer(() => {
+      if (this.refresh$ !== null) {
+        return this.refresh$;
+      }
+
+      if (this.establishmentInProgress) {
+        return throwError(
+          () => new AuthError('AUTH_OPERATION_IN_PROGRESS')
+        );
+      }
+
+      if (!this.isAuthenticated()) {
+        return throwError(
+          () => this.createSessionError()
+        );
+      }
+
+      const restriction = this.getRefreshRestriction();
+
+      if (restriction !== null) {
+        this.markExpiredSessionUnavailable();
+
+        return throwError(() => restriction);
+      }
+
+      const releaseOperation = this.beginOperation(() => {
+        this.refresh$ = null;
+      });
+
+      const requestStartedAt = Date.now();
+
+      let stage: AuthenticationStage = 'refresh';
+
+      this.refresh$ = defer(() => this.authApi.refresh()).pipe(
+        switchMap((response) => {
+          stage = 'session-response';
+
+          return this.establishSession(
+            response,
+            requestStartedAt,
+            () => {
+              stage = 'current-user';
+            }
+          );
+        }),
+        switchMap(() => this.requireValidAccessToken()),
+        catchError((error: unknown) => {
+          this.handleRefreshFailure(error, stage);
+
+          return throwError(() => error);
+        }),
+        tap({
+          next: releaseOperation,
+          error: releaseOperation,
+        }),
+        finalize(releaseOperation),
+        shareReplay({
+          bufferSize: 1,
+          refCount: false,
+        })
+      );
+
+      return this.refresh$;
+    });
+  }
+
   private authenticate(
-    request: () => Observable<AuthResponse>
+    request: () => Observable<AuthResponse>,
+    initialStage: InteractiveAuthenticationStage
   ): Observable<CurrentUserResponse> {
     return defer(() => {
       if (this.establishmentInProgress) {
@@ -146,29 +324,66 @@ export class AuthService {
         );
       }
 
-      this.establishmentInProgress = true;
+      const releaseOperation = this.beginOperation();
 
       const requestStartedAt = Date.now();
 
+      let stage: AuthenticationStage = initialStage;
+
       return defer(request).pipe(
-        switchMap((response) =>
-          this.establishSession(response, requestStartedAt)
-        ),
+        switchMap((response) => {
+          stage = 'session-response';
+
+          return this.establishSession(
+            response,
+            requestStartedAt,
+            () => {
+              stage = 'current-user';
+            }
+          );
+        }),
         catchError((error: unknown) => {
-          this.handleEstablishmentFailure(error, 'interactive');
+          this.handleInteractiveFailure(error, stage);
 
           return throwError(() => error);
         }),
-        finalize(() => {
-          this.establishmentInProgress = false;
-        })
+        tap({
+          next: releaseOperation,
+          error: releaseOperation,
+        }),
+        finalize(releaseOperation)
       );
     });
   }
 
+  private beginOperation(
+    onRelease?: () => void
+  ): () => void {
+    this.establishmentInProgress = true;
+
+    this.clearRefreshTimer();
+
+    let released = false;
+
+    return () => {
+      if (released) {
+        return;
+      }
+
+      released = true;
+
+      this.establishmentInProgress = false;
+
+      onRelease?.();
+
+      this.scheduleSessionTimers();
+    };
+  }
+
   private establishSession(
     response: unknown,
-    requestStartedAt: number
+    requestStartedAt: number,
+    onCurrentUserRequest: () => void
   ): Observable<CurrentUserResponse> {
     if (!isAuthResponse(response)) {
       return throwError(
@@ -180,6 +395,8 @@ export class AuthService {
       response,
       requestStartedAt
     );
+
+    onCurrentUserRequest();
 
     return this.authApi.getCurrentUser(candidateToken.value).pipe(
       map((user) => {
@@ -196,6 +413,8 @@ export class AuthService {
         }
 
         this.accessToken = candidateToken;
+
+        this.resetRefreshRestrictions();
 
         this.authState.set({
           status: 'authenticated',
@@ -225,28 +444,378 @@ export class AuthService {
       throw new AuthError('ACCESS_TOKEN_EXPIRED');
     }
 
+    const refreshMargin = Math.min(
+      MAX_REFRESH_MARGIN_MS,
+      Math.floor(lifetime * REFRESH_MARGIN_RATIO)
+    );
+
     return {
       value: response.access_token,
       expiresAt,
+      refreshAt: expiresAt - refreshMargin,
     };
   }
 
-  private handleEstablishmentFailure(
+  private hasValidAccessToken(): boolean {
+    return (
+      this.isAuthenticated() &&
+      this.accessToken !== null &&
+      this.accessToken.expiresAt > Date.now()
+    );
+  }
+
+  private requireValidAccessToken(): Observable<string> {
+    return defer(() => {
+      const token = this.accessToken;
+
+      if (
+        this.isAuthenticated() &&
+        token !== null &&
+        token.expiresAt > Date.now()
+      ) {
+        return of(token.value);
+      }
+
+      if (this.isAuthenticated()) {
+        this.markExpiredSessionUnavailable();
+
+        return throwError(
+          () => new AuthError('ACCESS_TOKEN_EXPIRED')
+        );
+      }
+
+      return throwError(
+        () => this.createSessionError()
+      );
+    });
+  }
+
+  private useValidTokenOrThrow(
+    error: unknown
+  ): Observable<string> {
+    return defer(() => {
+      const token = this.accessToken;
+
+      if (
+        this.isAuthenticated() &&
+        token !== null &&
+        token.expiresAt > Date.now()
+      ) {
+        return of(token.value);
+      }
+
+      this.markExpiredSessionUnavailable();
+
+      return throwError(() => error);
+    });
+  }
+
+  private createSessionError(): AuthError {
+    const status = this.state().status;
+
+    return new AuthError(
+      status === 'initializing' ||
+      status === 'unavailable'
+        ? 'SESSION_UNAVAILABLE'
+        : 'AUTHENTICATION_REQUIRED'
+    );
+  }
+
+  private markExpiredSessionUnavailable(): void {
+    if (
+      this.isAuthenticated() &&
+      !this.hasValidAccessToken()
+    ) {
+      this.accessToken = null;
+
+      this.clearSessionTimers();
+
+      this.authState.set({
+        status: 'unavailable',
+      });
+    }
+  }
+
+  private scheduleSessionTimers(): void {
+    this.clearSessionTimers();
+
+    if (this.destroyed || !this.isAuthenticated()) {
+      return;
+    }
+
+    const token = this.accessToken;
+
+    if (
+      token === null ||
+      token.expiresAt <= Date.now()
+    ) {
+      this.markExpiredSessionUnavailable();
+
+      return;
+    }
+
+    this.scheduleExpirationTimer(token);
+    this.scheduleRefreshTimer(token);
+  }
+
+  private scheduleExpirationTimer(
+    token: AccessToken
+  ): void {
+    this.clearExpirationTimer();
+
+    if (
+      this.destroyed ||
+      this.accessToken !== token ||
+      !this.isAuthenticated()
+    ) {
+      return;
+    }
+
+    const remainingLifetime = token.expiresAt - Date.now();
+
+    if (remainingLifetime <= 0) {
+      this.markExpiredSessionUnavailable();
+
+      return;
+    }
+
+    const delay = Math.min(
+      remainingLifetime,
+      MAX_TIMER_DELAY_MS
+    );
+
+    this.expirationTimer = setTimeout(() => {
+      this.expirationTimer = null;
+
+      if (
+        this.destroyed ||
+        this.accessToken !== token
+      ) {
+        return;
+      }
+
+      if (token.expiresAt <= Date.now()) {
+        this.markExpiredSessionUnavailable();
+
+        return;
+      }
+
+      this.scheduleExpirationTimer(token);
+    }, delay);
+  }
+
+  private scheduleRefreshTimer(
+    token: AccessToken
+  ): void {
+    this.clearRefreshTimer();
+
+    if (
+      this.destroyed ||
+      this.establishmentInProgress ||
+      this.refreshBlocked ||
+      !this.isAuthenticated() ||
+      this.accessToken !== token
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+
+    const nextRefreshAt = Math.max(
+      token.refreshAt,
+      this.refreshRetryAt,
+      now + MIN_AUTOMATIC_REFRESH_DELAY_MS
+    );
+
+    if (nextRefreshAt >= token.expiresAt) {
+      return;
+    }
+
+    const delay = Math.min(
+      nextRefreshAt - now,
+      MAX_TIMER_DELAY_MS
+    );
+
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = null;
+
+      if (
+        this.destroyed ||
+        this.accessToken !== token ||
+        !this.isAuthenticated()
+      ) {
+        return;
+      }
+
+      if (token.expiresAt <= Date.now()) {
+        this.markExpiredSessionUnavailable();
+
+        return;
+      }
+
+      if (
+        this.establishmentInProgress ||
+        this.refreshBlocked
+      ) {
+        return;
+      }
+
+      const eligibleAt = Math.max(
+        token.refreshAt,
+        this.refreshRetryAt
+      );
+
+      if (Date.now() < eligibleAt) {
+        this.scheduleRefreshTimer(token);
+
+        return;
+      }
+
+      this.refreshAccessToken().subscribe({
+        error: () => {
+          // Failure handling and rescheduling are performed
+          // by the refresh operation itself.
+        },
+      });
+    }, delay);
+  }
+
+  private clearRefreshTimer(): void {
+    if (this.refreshTimer !== null) {
+      clearTimeout(this.refreshTimer);
+
+      this.refreshTimer = null;
+    }
+  }
+
+  private clearExpirationTimer(): void {
+    if (this.expirationTimer !== null) {
+      clearTimeout(this.expirationTimer);
+
+      this.expirationTimer = null;
+    }
+  }
+
+  private clearSessionTimers(): void {
+    this.clearRefreshTimer();
+    this.clearExpirationTimer();
+  }
+
+  private getRefreshRestriction(): AuthError | null {
+    if (this.refreshBlocked) {
+      return new AuthError('REFRESH_BLOCKED');
+    }
+
+    if (Date.now() < this.refreshRetryAt) {
+      return new AuthError('REFRESH_COOLDOWN_ACTIVE');
+    }
+
+    return null;
+  }
+
+  private resetRefreshRestrictions(): void {
+    this.refreshRetryAt = 0;
+    this.refreshBlocked = false;
+  }
+
+  private applyRefreshRestriction(
     error: unknown,
-    mode: EstablishmentMode
+    stage: AuthenticationStage
+  ): void {
+    if (
+      stage === 'refresh' &&
+      error instanceof HttpErrorResponse &&
+      error.status === 403 &&
+      getApiErrorCode(error) === 'UNTRUSTED_ORIGIN'
+    ) {
+      this.refreshBlocked = true;
+
+      return;
+    }
+
+    const retryAfterSeconds = getRetryAfterSeconds(error);
+    const now = Date.now();
+
+    const maximumDelay = Math.max(
+      0,
+      Number.MAX_SAFE_INTEGER - now
+    );
+
+    const serverDelay = retryAfterSeconds === null
+      ? 0
+      : retryAfterSeconds > maximumDelay / 1000
+        ? maximumDelay
+        : retryAfterSeconds * 1000;
+
+    const delay = Math.min(
+      maximumDelay,
+      Math.max(
+        REFRESH_RETRY_COOLDOWN_MS,
+        serverDelay
+      )
+    );
+
+    this.refreshRetryAt = Math.max(
+      this.refreshRetryAt,
+      now + delay
+    );
+  }
+
+  private clearSession(): void {
+    this.accessToken = null;
+
+    this.clearSessionTimers();
+    this.resetRefreshRestrictions();
+
+    this.authState.set({
+      status: 'unauthenticated',
+    });
+  }
+
+  private handleRefreshFailure(
+    error: unknown,
+    stage: AuthenticationStage
+  ): void {
+    if (this.isDefinitiveAuthenticationFailure(error, stage)) {
+      this.clearSession();
+
+      return;
+    }
+
+    this.applyRefreshRestriction(error, stage);
+
+    if (this.hasValidAccessToken()) {
+      return;
+    }
+
+    this.accessToken = null;
+
+    this.clearSessionTimers();
+
+    this.authState.set({
+      status: 'unavailable',
+    });
+  }
+
+  private handleInteractiveFailure(
+    error: unknown,
+    stage: AuthenticationStage
   ): void {
     this.accessToken = null;
 
-    if (this.isDefinitiveAuthenticationFailure(error, mode)) {
-      this.authState.set({
-        status: 'unauthenticated',
-      });
+    this.clearSessionTimers();
+
+    if (this.isDefinitiveAuthenticationFailure(error, stage)) {
+      this.clearSession();
 
       return;
     }
 
     if (
-      mode === 'interactive' &&
+      this.isInteractiveRequestStage(stage) &&
+      error instanceof HttpErrorResponse &&
+      error.status === 429 &&
+      getApiErrorCode(error) === 'AUTH_RATE_LIMITED' &&
       this.state().status === 'unauthenticated'
     ) {
       return;
@@ -257,12 +826,21 @@ export class AuthService {
     });
   }
 
+  private isInteractiveRequestStage(
+    stage: AuthenticationStage
+  ): boolean {
+    return stage === 'login' || stage === 'verification';
+  }
+
   private isDefinitiveAuthenticationFailure(
     error: unknown,
-    mode: EstablishmentMode
+    stage: AuthenticationStage
   ): boolean {
     if (error instanceof AuthError) {
-      return error.code === 'ACCOUNT_NOT_ACTIVE';
+      return (
+        stage === 'current-user' &&
+        error.code === 'ACCOUNT_NOT_ACTIVE'
+      );
     }
 
     if (!(error instanceof HttpErrorResponse)) {
@@ -274,20 +852,18 @@ export class AuthService {
     switch (error.status) {
       case 400:
         return (
-          mode === 'interactive' &&
+          stage === 'verification' &&
           code === 'INVALID_VERIFICATION_CODE'
         );
 
       case 401:
         return (
-          code === 'MISSING_ACCESS_TOKEN' ||
-          code === 'INVALID_ACCESS_TOKEN' ||
           (
-            mode === 'interactive' &&
+            stage === 'login' &&
             code === 'INVALID_CREDENTIALS'
           ) ||
           (
-            mode === 'restoration' &&
+            stage === 'refresh' &&
             (
               code === 'MISSING_REFRESH_TOKEN' ||
               code === 'INVALID_REFRESH_TOKEN'
@@ -297,13 +873,16 @@ export class AuthService {
 
       case 403:
         return (
-          code === 'ACCOUNT_VERIFICATION_REQUIRED' ||
-          code === 'ACCOUNT_BANNED' ||
-          code === 'ACCOUNT_SUSPENDED'
+          stage !== 'session-response' &&
+          (
+            code === 'ACCOUNT_VERIFICATION_REQUIRED' ||
+            code === 'ACCOUNT_BANNED' ||
+            code === 'ACCOUNT_SUSPENDED'
+          )
         );
 
       case 422:
-        return mode === 'interactive';
+        return this.isInteractiveRequestStage(stage);
 
       default:
         return false;
