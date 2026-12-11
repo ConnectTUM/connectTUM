@@ -86,6 +86,7 @@ export class AuthService {
   );
 
   private accessToken: AccessToken | null = null;
+  private rejectedAccessToken: string | null = null;
 
   private establishmentInProgress = false;
 
@@ -237,6 +238,54 @@ export class AuthService {
           this.useValidTokenOrThrow(error)
         )
       );
+    });
+  }
+
+  recoverRejectedAccessToken(
+    rejectedToken: string
+  ): Observable<string> {
+    return defer(() => {
+      this.invalidateRejectedAccessToken(rejectedToken);
+
+      const token = this.accessToken;
+
+      if (
+        this.refresh$ === null &&
+        token !== null &&
+        token.value !== rejectedToken &&
+        this.hasValidAccessToken()
+      ) {
+        return of(token.value);
+      }
+
+      return this.getAccessToken().pipe(
+        switchMap((token) => {
+          if (token === rejectedToken) {
+            this.invalidateRejectedAccessToken(token);
+
+            return throwError(
+              () => new AuthError('SESSION_UNAVAILABLE')
+            );
+          }
+
+          return of(token);
+        })
+      );
+    });
+  }
+
+  invalidateRejectedAccessToken(rejectedToken: string): void {
+    if (this.accessToken?.value !== rejectedToken) {
+      return;
+    }
+
+    this.rejectedAccessToken = rejectedToken;
+    this.accessToken = null;
+
+    this.clearSessionTimers();
+
+    this.authState.set({
+      status: 'unavailable',
     });
   }
 
@@ -396,6 +445,12 @@ export class AuthService {
       requestStartedAt
     );
 
+    if (candidateToken.value === this.rejectedAccessToken) {
+      return throwError(
+        () => new AuthError('SESSION_UNAVAILABLE')
+      );
+    }
+
     onCurrentUserRequest();
 
     return this.authApi.getCurrentUser(candidateToken.value).pipe(
@@ -410,6 +465,10 @@ export class AuthService {
 
         if (candidateToken.expiresAt <= Date.now()) {
           throw new AuthError('ACCESS_TOKEN_EXPIRED');
+        }
+
+        if (candidateToken.value === this.rejectedAccessToken) {
+          throw new AuthError('SESSION_UNAVAILABLE');
         }
 
         this.accessToken = candidateToken;
