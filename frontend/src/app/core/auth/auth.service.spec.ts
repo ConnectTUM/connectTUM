@@ -1328,8 +1328,8 @@ describe('AuthService', () => {
     });
   });
 
-  describe('operation cancellation', () => {
-    it('cancels the login request when unsubscribed', () => {
+  describe('interactive operation lifetime', () => {
+    it('continues login after the subscriber unsubscribes', () => {
       const next = vi.fn();
       const error = vi.fn();
       const complete = vi.fn();
@@ -1344,22 +1344,31 @@ describe('AuthService', () => {
 
       subscription.unsubscribe();
 
-      expect(request.cancelled).toBe(true);
+      expect(request.cancelled).toBe(false);
+      expectNoAuthenticatedUser();
+      httpTesting.expectNone(`${baseUrl}/me`);
+
+      request.flush(authResponse);
 
       expectNoAuthenticatedUser();
 
+      httpTesting.expectOne(`${baseUrl}/me`).flush(studentUser);
+
+      expectAuthenticatedUser(studentUser);
       expect(next).not.toHaveBeenCalled();
       expect(error).not.toHaveBeenCalled();
       expect(complete).not.toHaveBeenCalled();
-
-      httpTesting.expectNone(`${baseUrl}/me`);
     });
 
-    it('does not establish an incomplete session after cancellation', () => {
+    it('continues current-user validation after unsubscription', () => {
       const next = vi.fn();
+      const error = vi.fn();
+      const complete = vi.fn();
 
       const subscription = service.login(loginPayload).subscribe({
         next,
+        error,
+        complete,
       });
 
       httpTesting.expectOne(`${baseUrl}/login`).flush(authResponse);
@@ -1370,27 +1379,57 @@ describe('AuthService', () => {
 
       subscription.unsubscribe();
 
-      expect(currentUserRequest.cancelled).toBe(true);
-
+      expect(currentUserRequest.cancelled).toBe(false);
       expectNoAuthenticatedUser();
+
+      currentUserRequest.flush(studentUser);
+
+      expectAuthenticatedUser(studentUser);
       expect(next).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(complete).not.toHaveBeenCalled();
     });
 
-    it('allows another operation after cancelling login', () => {
+    it('blocks another login until the detached login settles', () => {
       const subscription = service.login(loginPayload).subscribe();
-
       const request = httpTesting.expectOne(`${baseUrl}/login`);
 
       subscription.unsubscribe();
 
-      expect(request.cancelled).toBe(true);
+      expect(request.cancelled).toBe(false);
+
+      const error = vi.fn();
+
+      service.login(loginPayload).subscribe({ error });
+
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          code: 'AUTH_OPERATION_IN_PROGRESS',
+        })
+      );
+
+      httpTesting.expectNone(`${baseUrl}/login`);
+
+      request.flush(
+        {
+          code: 'INVALID_CREDENTIALS',
+          detail: 'Invalid email or password',
+        },
+        {
+          status: 401,
+          statusText: 'Unauthorized',
+        }
+      );
+
+      expectFailedState('unauthenticated');
+      httpTesting.expectNone(`${baseUrl}/me`);
 
       completeLogin();
 
       expectAuthenticatedUser(studentUser);
     });
 
-    it('allows another operation after cancelling Get Me', () => {
+    it('blocks another login until detached current-user retrieval settles', () => {
       const subscription = service.login(loginPayload).subscribe();
 
       httpTesting.expectOne(`${baseUrl}/login`).flush(authResponse);
@@ -1401,7 +1440,84 @@ describe('AuthService', () => {
 
       subscription.unsubscribe();
 
-      expect(currentUserRequest.cancelled).toBe(true);
+      expect(currentUserRequest.cancelled).toBe(false);
+
+      const error = vi.fn();
+
+      service.login(loginPayload).subscribe({ error });
+
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          code: 'AUTH_OPERATION_IN_PROGRESS',
+        })
+      );
+
+      httpTesting.expectNone(`${baseUrl}/login`);
+      expectNoAuthenticatedUser();
+
+      currentUserRequest.flush({});
+
+      expectFailedState('unavailable');
+
+      completeLogin();
+
+      expectAuthenticatedUser(studentUser);
+    });
+
+    it('continues email verification after unsubscription', () => {
+      const next = vi.fn();
+      const error = vi.fn();
+      const complete = vi.fn();
+
+      const subscription = service.verifyEmail(
+        verifyEmailPayload
+      ).subscribe({ next, error, complete });
+
+      const request = httpTesting.expectOne(
+        `${baseUrl}/verify-email`
+      );
+
+      subscription.unsubscribe();
+
+      expect(request.cancelled).toBe(false);
+      expectNoAuthenticatedUser();
+
+      request.flush(authResponse);
+
+      expectNoAuthenticatedUser();
+
+      httpTesting.expectOne(`${baseUrl}/me`).flush(studentUser);
+
+      expectAuthenticatedUser(studentUser);
+      expect(next).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(complete).not.toHaveBeenCalled();
+    });
+
+    it('handles a detached login failure without notifying its subscriber', () => {
+      const next = vi.fn();
+      const error = vi.fn();
+      const complete = vi.fn();
+
+      const subscription = service.login(loginPayload).subscribe({
+        next,
+        error,
+        complete,
+      });
+
+      const request = httpTesting.expectOne(`${baseUrl}/login`);
+
+      subscription.unsubscribe();
+
+      expect(request.cancelled).toBe(false);
+
+      request.error(new ProgressEvent('error'));
+
+      expectFailedState('unavailable');
+      expect(next).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(complete).not.toHaveBeenCalled();
+      httpTesting.expectNone(`${baseUrl}/me`);
 
       completeLogin();
 

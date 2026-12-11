@@ -8,7 +8,8 @@ export type AuthErrorCode =
   | 'AUTHENTICATION_REQUIRED'
   | 'SESSION_UNAVAILABLE'
   | 'REFRESH_COOLDOWN_ACTIVE'
-  | 'REFRESH_BLOCKED';
+  | 'REFRESH_BLOCKED'
+  | 'SESSION_SUPERSEDED';
 
 export class AuthError extends Error {
   constructor(public readonly code: AuthErrorCode) {

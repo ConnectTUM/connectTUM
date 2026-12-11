@@ -25,6 +25,7 @@ import {
 } from '../api/api-error';
 import { AuthApiService } from './auth-api.service';
 import { AuthError } from './auth-error';
+import { AuthSessionCoordinator } from './auth-session-coordinator';
 import {
   AuthResponse,
   CurrentUserResponse,
@@ -57,6 +58,7 @@ const MIN_AUTOMATIC_REFRESH_DELAY_MS = 1_000;
 })
 export class AuthService {
   private readonly authApi = inject(AuthApiService);
+  private readonly coordinator = inject(AuthSessionCoordinator);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly authState = signal<AuthState>({
@@ -85,6 +87,19 @@ export class AuthService {
     () => this.currentUser()?.role === 'admin'
   );
 
+  private generation = 0;
+  private sessionUserId: string | null = null;
+
+  get sessionGeneration(): number {
+    return this.generation;
+  }
+
+  assertSessionGeneration(generation: number): void {
+    if (this.destroyed || generation !== this.generation) {
+      throw new AuthError('SESSION_SUPERSEDED');
+    }
+  }
+
   private accessToken: AccessToken | null = null;
   private rejectedAccessToken: string | null = null;
 
@@ -100,10 +115,25 @@ export class AuthService {
   private expirationTimer: ReturnType<typeof setTimeout> | null = null;
 
   private destroyed = false;
+  private reconciliationPending = false;
+  private reconciliationScheduled = false;
 
   constructor() {
+    const events = this.coordinator.events$.subscribe(() => {
+      if (this.destroyed) {
+        return;
+      }
+
+      this.clearSession();
+      this.authState.set({ status: 'unavailable' });
+      this.reconciliationPending = true;
+      this.scheduleReconciliation();
+    });
+
     this.destroyRef.onDestroy(() => {
+      events.unsubscribe();
       this.destroyed = true;
+      this.generation++;
 
       this.clearSessionTimers();
     });
@@ -125,6 +155,8 @@ export class AuthService {
 
   restoreSession(): Observable<void> {
     return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
       if (this.restoration$ !== null) {
         return this.restoration$;
       }
@@ -150,6 +182,9 @@ export class AuthService {
         return throwError(() => restriction);
       }
 
+      this.reconciliationPending = false;
+      const generation = this.generation;
+
       const releaseOperation = this.beginOperation(() => {
         this.restoration$ = null;
       });
@@ -158,24 +193,35 @@ export class AuthService {
         status: 'initializing',
       });
 
-      const requestStartedAt = Date.now();
+      let requestStartedAt = 0;
 
       let stage: AuthenticationStage = 'refresh';
 
-      this.restoration$ = defer(() => this.authApi.refresh()).pipe(
-        switchMap((response) => {
-          stage = 'session-response';
+      this.restoration$ = this.coordinator.runExclusive(() => {
+        this.assertSessionGeneration(generation);
+        requestStartedAt = Date.now();
 
-          return this.establishSession(
-            response,
-            requestStartedAt,
-            () => {
-              stage = 'current-user';
-            }
-          );
-        }),
+        return this.authApi.refresh().pipe(
+          switchMap((response) => {
+            stage = 'session-response';
+
+            return this.establishSession(
+              response,
+              requestStartedAt,
+              generation,
+              () => {
+                stage = 'current-user';
+              }
+            );
+          })
+        );
+      }).pipe(
         map(() => undefined),
         catchError((error: unknown) => {
+          if (this.destroyed || generation !== this.generation) {
+            return of(undefined);
+          }
+
           this.handleRefreshFailure(error, stage);
 
           return of(undefined);
@@ -197,11 +243,16 @@ export class AuthService {
 
   getAccessToken(): Observable<string> {
     return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
+      const generation = this.generation;
+
       if (this.refresh$ !== null) {
         return this.refresh$.pipe(
           catchError((error: unknown) =>
-            this.useValidTokenOrThrow(error)
-          )
+            this.useValidTokenOrThrow(error, generation)
+          ),
+          tap(() => this.assertSessionGeneration(generation))
         );
       }
 
@@ -212,7 +263,8 @@ export class AuthService {
         status === 'unavailable'
       ) {
         return this.restoreSession().pipe(
-          switchMap(() => this.requireValidAccessToken())
+          switchMap(() => this.requireValidAccessToken()),
+          tap(() => this.assertSessionGeneration(generation))
         );
       }
 
@@ -235,8 +287,9 @@ export class AuthService {
 
       return this.refreshAccessToken().pipe(
         catchError((error: unknown) =>
-          this.useValidTokenOrThrow(error)
-        )
+          this.useValidTokenOrThrow(error, generation)
+        ),
+        tap(() => this.assertSessionGeneration(generation))
       );
     });
   }
@@ -245,6 +298,8 @@ export class AuthService {
     rejectedToken: string
   ): Observable<string> {
     return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
       this.invalidateRejectedAccessToken(rejectedToken);
 
       const token = this.accessToken;
@@ -275,7 +330,7 @@ export class AuthService {
   }
 
   invalidateRejectedAccessToken(rejectedToken: string): void {
-    if (this.accessToken?.value !== rejectedToken) {
+    if (this.destroyed || this.accessToken?.value !== rejectedToken) {
       return;
     }
 
@@ -291,6 +346,8 @@ export class AuthService {
 
   refreshAccessToken(): Observable<string> {
     return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
       if (this.refresh$ !== null) {
         return this.refresh$;
       }
@@ -315,28 +372,49 @@ export class AuthService {
         return throwError(() => restriction);
       }
 
+      const generation = this.generation;
+
       const releaseOperation = this.beginOperation(() => {
         this.refresh$ = null;
       });
 
-      const requestStartedAt = Date.now();
+      let requestStartedAt = 0;
 
       let stage: AuthenticationStage = 'refresh';
 
-      this.refresh$ = defer(() => this.authApi.refresh()).pipe(
-        switchMap((response) => {
-          stage = 'session-response';
+      this.refresh$ = this.coordinator.runExclusive(() => {
+        this.assertSessionGeneration(generation);
+        requestStartedAt = Date.now();
 
-          return this.establishSession(
-            response,
-            requestStartedAt,
-            () => {
-              stage = 'current-user';
+        return this.authApi.refresh().pipe(
+          switchMap((response) => {
+            stage = 'session-response';
+
+            return this.establishSession(
+              response,
+              requestStartedAt,
+              generation,
+              () => {
+                stage = 'current-user';
+              }
+            );
+          }),
+          catchError((error: unknown) => {
+            if (
+              !this.destroyed &&
+              generation === this.generation &&
+              this.isDefinitiveAuthenticationFailure(error, stage)
+            ) {
+              this.coordinator.publish('session-ended');
             }
-          );
-        }),
+
+            return throwError(() => error);
+          })
+        );
+      }).pipe(
         switchMap(() => this.requireValidAccessToken()),
         catchError((error: unknown) => {
+          this.assertSessionGeneration(generation);
           this.handleRefreshFailure(error, stage);
 
           return throwError(() => error);
@@ -361,6 +439,8 @@ export class AuthService {
     initialStage: InteractiveAuthenticationStage
   ): Observable<CurrentUserResponse> {
     return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
       if (this.establishmentInProgress) {
         return throwError(
           () => new AuthError('AUTH_OPERATION_IN_PROGRESS')
@@ -373,25 +453,39 @@ export class AuthService {
         );
       }
 
+      this.generation++;
+      this.sessionUserId = null;
+      this.rejectedAccessToken = null;
+      const generation = this.generation;
+
       const releaseOperation = this.beginOperation();
 
-      const requestStartedAt = Date.now();
+      let requestStartedAt = 0;
 
       let stage: AuthenticationStage = initialStage;
 
-      return defer(request).pipe(
-        switchMap((response) => {
-          stage = 'session-response';
+      return this.coordinator.runExclusive(() => {
+        this.assertSessionGeneration(generation);
+        requestStartedAt = Date.now();
 
-          return this.establishSession(
-            response,
-            requestStartedAt,
-            () => {
-              stage = 'current-user';
-            }
-          );
-        }),
+        return request().pipe(
+          switchMap((response) => {
+            stage = 'session-response';
+
+            return this.establishSession(
+              response,
+              requestStartedAt,
+              generation,
+              () => {
+                stage = 'current-user';
+              }
+            );
+          }),
+          tap(() => this.coordinator.publish('session-established'))
+        );
+      }).pipe(
         catchError((error: unknown) => {
+          this.assertSessionGeneration(generation);
           this.handleInteractiveFailure(error, stage);
 
           return throwError(() => error);
@@ -400,7 +494,11 @@ export class AuthService {
           next: releaseOperation,
           error: releaseOperation,
         }),
-        finalize(releaseOperation)
+        finalize(releaseOperation),
+        shareReplay({
+          bufferSize: 1,
+          refCount: false,
+        })
       );
     });
   }
@@ -426,14 +524,51 @@ export class AuthService {
       onRelease?.();
 
       this.scheduleSessionTimers();
+      this.scheduleReconciliation();
     };
+  }
+
+  private scheduleReconciliation(): void {
+    if (
+      this.destroyed ||
+      !this.reconciliationPending ||
+      this.establishmentInProgress ||
+      this.reconciliationScheduled
+    ) {
+      return;
+    }
+
+    this.reconciliationScheduled = true;
+
+    queueMicrotask(() => {
+      this.reconciliationScheduled = false;
+
+      if (
+        this.destroyed ||
+        !this.reconciliationPending ||
+        this.establishmentInProgress
+      ) {
+        return;
+      }
+
+      this.reconciliationPending = false;
+
+      this.restoreSession().subscribe({
+        error: () => {
+          // Restoration owns authentication failure handling.
+        },
+      });
+    });
   }
 
   private establishSession(
     response: unknown,
     requestStartedAt: number,
+    generation: number,
     onCurrentUserRequest: () => void
   ): Observable<CurrentUserResponse> {
+    this.assertSessionGeneration(generation);
+
     if (!isAuthResponse(response)) {
       return throwError(
         () => new AuthError('INVALID_AUTH_RESPONSE')
@@ -455,6 +590,8 @@ export class AuthService {
 
     return this.authApi.getCurrentUser(candidateToken.value).pipe(
       map((user) => {
+        this.assertSessionGeneration(generation);
+
         if (!isCurrentUserResponse(user)) {
           throw new AuthError('INVALID_CURRENT_USER_RESPONSE');
         }
@@ -471,6 +608,15 @@ export class AuthService {
           throw new AuthError('SESSION_UNAVAILABLE');
         }
 
+        if (
+          this.sessionUserId !== null &&
+          this.sessionUserId !== user.id
+        ) {
+          this.generation++;
+          this.rejectedAccessToken = null;
+        }
+
+        this.sessionUserId = user.id;
         this.accessToken = candidateToken;
 
         this.resetRefreshRestrictions();
@@ -550,9 +696,14 @@ export class AuthService {
   }
 
   private useValidTokenOrThrow(
-    error: unknown
+    error: unknown,
+    generation: number
   ): Observable<string> {
     return defer(() => {
+      if (this.destroyed || generation !== this.generation) {
+        return throwError(() => error);
+      }
+
       const token = this.accessToken;
 
       if (
@@ -821,6 +972,9 @@ export class AuthService {
   }
 
   private clearSession(): void {
+    this.generation++;
+    this.sessionUserId = null;
+    this.rejectedAccessToken = null;
     this.accessToken = null;
 
     this.clearSessionTimers();

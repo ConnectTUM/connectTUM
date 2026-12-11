@@ -7,6 +7,7 @@ import { inject } from '@angular/core';
 import {
   catchError,
   switchMap,
+  tap,
   throwError,
 } from 'rxjs';
 
@@ -73,12 +74,20 @@ export const authInterceptor: HttpInterceptorFn = (
 
   const authService = inject(AuthService);
 
+  const generation = authService.sessionGeneration;
+  const assertCurrent = () =>
+    authService.assertSessionGeneration(generation);
+
   return authService.getAccessToken().pipe(
-    switchMap((accessToken) =>
-      next(
+    switchMap((accessToken) => {
+      assertCurrent();
+
+      return next(
         attachAccessToken(request, accessToken)
       ).pipe(
+        tap({ next: assertCurrent }),
         catchError((error: unknown) => {
+          assertCurrent();
           if (!isRejectedAccessToken(error)) {
             return throwError(() => error);
           }
@@ -86,11 +95,15 @@ export const authInterceptor: HttpInterceptorFn = (
           return authService
             .recoverRejectedAccessToken(accessToken)
             .pipe(
-              switchMap((replacementToken) =>
-                next(
+              switchMap((replacementToken) => {
+                assertCurrent();
+
+                return next(
                   attachAccessToken(request, replacementToken)
                 ).pipe(
+                  tap({ next: assertCurrent }),
                   catchError((retryError: unknown) => {
+                    assertCurrent();
                     if (isRejectedAccessToken(retryError)) {
                       authService.invalidateRejectedAccessToken(
                         replacementToken
@@ -99,11 +112,11 @@ export const authInterceptor: HttpInterceptorFn = (
 
                     return throwError(() => retryError);
                   })
-                )
-              )
+                );
+              })
             );
         })
-      )
-    )
+      );
+    })
   );
 };
