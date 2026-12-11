@@ -68,10 +68,14 @@ def added_objects(session):
     return [call.args[0] for call in session.add.call_args_list]
 
 
-def integrity_error():
-    return IntegrityError(
-        "INSERT INTO group_members ...", {}, Exception("duplicate key")
-    )
+class FakeDbError(Exception):
+    def __init__(self, constraint_name):
+        super().__init__(f'violates unique constraint "{constraint_name}"')
+        self.diag = MagicMock(constraint_name=constraint_name)
+
+
+def integrity_error(constraint="uq_group_members_group_user"):
+    return IntegrityError("INSERT INTO group_members ...", {}, FakeDbError(constraint))
 
 
 @pytest.mark.parametrize(
@@ -260,6 +264,17 @@ def test_join_twice_is_409(session, group):
 
     assert exc.value.status_code == 409
     assert "already a member" in exc.value.detail.lower()
+    session.rollback.assert_awaited_once()
+
+
+def test_join_unrelated_integrity_error_propagates(session, group):
+    session.get.return_value = group
+    session.scalar.return_value = 1
+    session.commit.side_effect = integrity_error("some_other_constraint")
+
+    with pytest.raises(IntegrityError):
+        asyncio.run(group_service.join_group(session, uuid4(), group.id))
+
     session.rollback.assert_awaited_once()
 
 

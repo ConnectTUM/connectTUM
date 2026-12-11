@@ -299,9 +299,9 @@ def test_join_full_group(client, session, group):
 
 def test_join_twice(client, session, group):
     session.scalar.return_value = 1
-    session.commit.side_effect = IntegrityError(
-        "INSERT", {}, Exception("duplicate key")
-    )
+    db_error = Exception('violates unique constraint "uq_group_members_group_user"')
+    db_error.diag = MagicMock(constraint_name="uq_group_members_group_user")
+    session.commit.side_effect = IntegrityError("INSERT", {}, db_error)
 
     response = client.post(f"/api/v1/groups/{group.id}/members", headers=HEADERS)
 
