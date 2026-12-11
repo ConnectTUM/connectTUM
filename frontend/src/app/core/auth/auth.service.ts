@@ -14,6 +14,8 @@ import {
   Observable,
   of,
   shareReplay,
+  Subject,
+  take,
   switchMap,
   tap,
   throwError,
@@ -25,6 +27,7 @@ import {
 } from '../api/api-error';
 import { AuthApiService } from './auth-api.service';
 import { AuthError } from './auth-error';
+import { AuthPendingLogout } from './auth-pending-logout';
 import { AuthSessionCoordinator } from './auth-session-coordinator';
 import {
   AuthResponse,
@@ -58,6 +61,7 @@ const MIN_AUTOMATIC_REFRESH_DELAY_MS = 1_000;
 })
 export class AuthService {
   private readonly authApi = inject(AuthApiService);
+  private readonly pendingLogout = inject(AuthPendingLogout);
   private readonly coordinator = inject(AuthSessionCoordinator);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -105,6 +109,9 @@ export class AuthService {
 
   private establishmentInProgress = false;
 
+  private readonly operationReleased = new Subject<void>();
+  private logout$: Observable<void> | null = null;
+
   private restoration$: Observable<void> | null = null;
   private refresh$: Observable<string> | null = null;
 
@@ -125,6 +132,12 @@ export class AuthService {
       }
 
       this.clearSession();
+
+      if (this.hasPendingLogout()) {
+        this.reconciliationPending = false;
+        return;
+      }
+
       this.authState.set({ status: 'unavailable' });
       this.reconciliationPending = true;
       this.scheduleReconciliation();
@@ -153,9 +166,99 @@ export class AuthService {
     );
   }
 
+  hasPendingLogout(): boolean {
+    return this.pendingLogout.isPending();
+  }
+
+  logout(): Observable<void> {
+    return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
+      if (this.logout$ !== null) {
+        return this.logout$;
+      }
+
+      const token = this.accessToken?.value ?? null;
+
+      this.pendingLogout.markPending();
+      this.clearSession();
+      this.reconciliationPending = false;
+      this.coordinator.publish('session-ended');
+
+      return this.startLogoutCleanup(token);
+    });
+  }
+
+  retryPendingLogout(): Observable<void> {
+    return defer(() => {
+      this.assertSessionGeneration(this.generation);
+
+      if (this.logout$ !== null) {
+        return this.logout$;
+      }
+
+      if (!this.hasPendingLogout()) {
+        return of(undefined);
+      }
+
+      const token = this.accessToken?.value ?? null;
+      this.clearSession();
+      this.reconciliationPending = false;
+
+      return this.startLogoutCleanup(token);
+    });
+  }
+
+  private startLogoutCleanup(token: string | null): Observable<void> {
+    const ready$ = this.establishmentInProgress
+      ? this.operationReleased.pipe(take(1))
+      : of(undefined);
+
+    const release = () => {
+      this.logout$ = null;
+      this.scheduleReconciliation();
+    };
+
+    this.logout$ = ready$.pipe(
+      switchMap(() => this.coordinator.runExclusive(
+        () => this.cleanupPendingLogout(token)
+      )),
+      tap({ next: release, error: release }),
+      shareReplay({ bufferSize: 1, refCount: false })
+    );
+
+    return this.logout$;
+  }
+
+  private cleanupPendingLogout(token: string | null): Observable<void> {
+    return defer(() => {
+      if (!this.hasPendingLogout()) {
+        return of(undefined);
+      }
+
+      return this.authApi.logout(token).pipe(
+        tap(() => this.pendingLogout.clear()),
+        map(() => undefined)
+      );
+    });
+  }
+
+  private assertNoPendingLogout(): void {
+    if (this.hasPendingLogout() || this.logout$ !== null) {
+      this.clearSession();
+      throw new AuthError('AUTHENTICATION_REQUIRED');
+    }
+  }
+
   restoreSession(): Observable<void> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
+
+      if (this.hasPendingLogout() || this.logout$ !== null) {
+        return this.retryPendingLogout().pipe(
+          catchError(() => of(undefined))
+        );
+      }
 
       if (this.restoration$ !== null) {
         return this.restoration$;
@@ -199,6 +302,7 @@ export class AuthService {
 
       this.restoration$ = this.coordinator.runExclusive(() => {
         this.assertSessionGeneration(generation);
+        this.assertNoPendingLogout();
         requestStartedAt = Date.now();
 
         return this.authApi.refresh().pipe(
@@ -244,6 +348,7 @@ export class AuthService {
   getAccessToken(): Observable<string> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
+      this.assertNoPendingLogout();
 
       const generation = this.generation;
 
@@ -299,6 +404,7 @@ export class AuthService {
   ): Observable<string> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
+      this.assertNoPendingLogout();
 
       this.invalidateRejectedAccessToken(rejectedToken);
 
@@ -347,6 +453,7 @@ export class AuthService {
   refreshAccessToken(): Observable<string> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
+      this.assertNoPendingLogout();
 
       if (this.refresh$ !== null) {
         return this.refresh$;
@@ -384,6 +491,7 @@ export class AuthService {
 
       this.refresh$ = this.coordinator.runExclusive(() => {
         this.assertSessionGeneration(generation);
+        this.assertNoPendingLogout();
         requestStartedAt = Date.now();
 
         return this.authApi.refresh().pipe(
@@ -412,7 +520,10 @@ export class AuthService {
           })
         );
       }).pipe(
-        switchMap(() => this.requireValidAccessToken()),
+        switchMap(() => {
+          this.assertNoPendingLogout();
+          return this.requireValidAccessToken();
+        }),
         catchError((error: unknown) => {
           this.assertSessionGeneration(generation);
           this.handleRefreshFailure(error, stage);
@@ -441,7 +552,7 @@ export class AuthService {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
 
-      if (this.establishmentInProgress) {
+      if (this.establishmentInProgress || this.logout$ !== null) {
         return throwError(
           () => new AuthError('AUTH_OPERATION_IN_PROGRESS')
         );
@@ -466,9 +577,13 @@ export class AuthService {
 
       return this.coordinator.runExclusive(() => {
         this.assertSessionGeneration(generation);
-        requestStartedAt = Date.now();
-
-        return request().pipe(
+        return this.cleanupPendingLogout(null).pipe(
+          switchMap(() => {
+            this.assertSessionGeneration(generation);
+            this.assertNoPendingLogout();
+            requestStartedAt = Date.now();
+            return request();
+          }),
           switchMap((response) => {
             stage = 'session-response';
 
@@ -484,6 +599,7 @@ export class AuthService {
           tap(() => this.coordinator.publish('session-established'))
         );
       }).pipe(
+        tap(() => this.assertSessionGeneration(generation)),
         catchError((error: unknown) => {
           this.assertSessionGeneration(generation);
           this.handleInteractiveFailure(error, stage);
@@ -524,6 +640,7 @@ export class AuthService {
       onRelease?.();
 
       this.scheduleSessionTimers();
+      this.operationReleased.next();
       this.scheduleReconciliation();
     };
   }
@@ -533,6 +650,7 @@ export class AuthService {
       this.destroyed ||
       !this.reconciliationPending ||
       this.establishmentInProgress ||
+      this.logout$ !== null ||
       this.reconciliationScheduled
     ) {
       return;
@@ -546,7 +664,8 @@ export class AuthService {
       if (
         this.destroyed ||
         !this.reconciliationPending ||
-        this.establishmentInProgress
+        this.establishmentInProgress ||
+        this.logout$ !== null
       ) {
         return;
       }
@@ -568,6 +687,7 @@ export class AuthService {
     onCurrentUserRequest: () => void
   ): Observable<CurrentUserResponse> {
     this.assertSessionGeneration(generation);
+    this.assertNoPendingLogout();
 
     if (!isAuthResponse(response)) {
       return throwError(
@@ -591,6 +711,7 @@ export class AuthService {
     return this.authApi.getCurrentUser(candidateToken.value).pipe(
       map((user) => {
         this.assertSessionGeneration(generation);
+        this.assertNoPendingLogout();
 
         if (!isCurrentUserResponse(user)) {
           throw new AuthError('INVALID_CURRENT_USER_RESPONSE');
@@ -1017,6 +1138,11 @@ export class AuthService {
     this.accessToken = null;
 
     this.clearSessionTimers();
+
+    if (this.hasPendingLogout()) {
+      this.clearSession();
+      return;
+    }
 
     if (this.isDefinitiveAuthenticationFailure(error, stage)) {
       this.clearSession();
