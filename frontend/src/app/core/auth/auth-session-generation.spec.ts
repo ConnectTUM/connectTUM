@@ -23,6 +23,7 @@ import {
   CurrentUserResponse,
   LoginRequest,
 } from './auth.models';
+import { AuthPendingLogout } from './auth-pending-logout';
 import { AuthService } from './auth.service';
 
 describe('Authentication session generation', () => {
@@ -601,6 +602,51 @@ describe('Authentication session generation', () => {
       );
 
       expect(authService.isAuthenticated()).toBe(false);
+    });
+  });
+
+  describe('restriction and pending logout boundaries', () => {
+    it('does not invalidate a newer session for an obsolete restriction', () => {
+      completeLogin();
+      const error = vi.fn();
+      http.get(protectedUrl).subscribe({ error });
+      const request = httpTesting.expectOne(protectedUrl);
+      terminateSession();
+      completeLogin(secondUser, replacementResponse);
+      request.flush({ code: 'ACCOUNT_BANNED', detail: 'Banned' }, {
+        status: 403,
+        statusText: 'Forbidden',
+      });
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'SESSION_SUPERSEDED' })
+      );
+      expect(authService.currentUser()).toEqual(secondUser);
+      httpTesting.expectNone(`${authUrl}/refresh`);
+    });
+
+    it.each([200, 401])('rejects a pending-logout response with status %s', (status) => {
+      completeLogin();
+      const next = vi.fn();
+      const error = vi.fn();
+      http.get(protectedUrl).subscribe({ next, error });
+      const request = httpTesting.expectOne(protectedUrl);
+      const pending = TestBed.inject(AuthPendingLogout);
+      vi.spyOn(pending, 'isPending').mockReturnValue(true);
+      if (status === 200) {
+        request.flush({ id: firstUser.id });
+      } else {
+        request.flush({ code: 'INVALID_ACCESS_TOKEN', detail: 'Expired' }, {
+          status: 401,
+          statusText: 'Unauthorized',
+        });
+      }
+      expect(next).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'AUTHENTICATION_REQUIRED' })
+      );
+      expect(authService.state()).toEqual({ status: 'unauthenticated' });
+      httpTesting.expectNone(`${authUrl}/refresh`);
+      httpTesting.expectNone(protectedUrl);
     });
   });
 });

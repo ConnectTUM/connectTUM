@@ -122,6 +122,7 @@ describe('AuthService lifecycle recovery', () => {
           provide: AuthPendingLogout,
           useValue: {
             isPending: () => pendingLogout,
+            getMarker: () => pendingLogout ? 'true' : null,
             markPending: () => {
               pendingLogout = true;
             },

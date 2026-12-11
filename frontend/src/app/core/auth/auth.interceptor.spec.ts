@@ -1104,4 +1104,66 @@ describe('Authentication interceptor integration', () => {
       httpTesting.expectNone(() => true);
     });
   });
+
+  describe('account restrictions', () => {
+    it.each([
+      'ACCOUNT_BANNED',
+      'ACCOUNT_SUSPENDED',
+      'ACCOUNT_VERIFICATION_REQUIRED',
+    ])('invalidates the session for %s', (code) => {
+      completeLogin();
+      const generation = authService.sessionGeneration;
+      const error = vi.fn();
+      http.get(protectedUrl).subscribe({ error });
+      const body = { code, detail: 'Account restricted' };
+      httpTesting.expectOne(protectedUrl).flush(body, {
+        status: 403,
+        statusText: 'Forbidden',
+      });
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ status: 403, error: body })
+      );
+      expect(authService.state()).toEqual({ status: 'unauthenticated' });
+      expect(authService.currentUser()).toBeNull();
+      expect(authService.sessionGeneration).toBe(generation + 1);
+      httpTesting.expectNone(`${authUrl}/refresh`);
+      httpTesting.expectNone(protectedUrl);
+    });
+
+    it('invalidates the session after a restriction on retry', () => {
+      completeLogin();
+      const error = vi.fn();
+      http.get(protectedUrl).subscribe({ error });
+      rejectAccessToken(httpTesting.expectOne(protectedUrl));
+      completeRefresh();
+      const body = { code: 'ACCOUNT_SUSPENDED', detail: 'Suspended' };
+      httpTesting.expectOne(protectedUrl).flush(body, {
+        status: 403,
+        statusText: 'Forbidden',
+      });
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ status: 403, error: body })
+      );
+      expect(authService.state()).toEqual({ status: 'unauthenticated' });
+      httpTesting.expectNone(`${authUrl}/refresh`);
+      httpTesting.expectNone(protectedUrl);
+    });
+
+    it.each(['UNTRUSTED_ORIGIN', 'UNKNOWN_ERROR'])(
+      'preserves the session for %s', (code) => {
+        completeLogin();
+        const error = vi.fn();
+        http.get(protectedUrl).subscribe({ error });
+        httpTesting.expectOne(protectedUrl).flush({ code, detail: 'Forbidden' }, {
+          status: 403,
+          statusText: 'Forbidden',
+        });
+        expect(error).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ status: 403 })
+        );
+        expect(authService.isAuthenticated()).toBe(true);
+        httpTesting.expectNone(`${authUrl}/refresh`);
+      }
+    );
+  });
 });

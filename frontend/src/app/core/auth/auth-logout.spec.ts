@@ -114,7 +114,7 @@ describe('AuthService logout', () => {
 
   function expectPendingLogout(): void {
     expect(service.hasPendingLogout()).toBe(true);
-    expect(storage.get(storageKey)).toBe('true');
+    expect(storage.get(storageKey)).toMatch(/^(true|logout:[0-9a-f]{32})$/);
   }
 
   function expectNoPendingLogout(): void {
@@ -777,4 +777,45 @@ describe('AuthService logout', () => {
       httpTesting.expectNone(`${baseUrl}/refresh`);
     });
   });
+
+  describe('marker consistency during cleanup', () => {
+    it('retains a newer marker written during backend logout', () => {
+      completeLogin();
+      const error = vi.fn();
+      service.logout().subscribe({ error });
+
+      const newerMarker = 'logout:0123456789abcdef0123456789abcdef';
+      storage.set(storageKey, newerMarker);
+      completeLogout();
+
+      expectUnauthenticated();
+      expect(storage.get(storageKey)).toBe(newerMarker);
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'SESSION_UNAVAILABLE' })
+      );
+
+      service.retryPendingLogout().subscribe();
+      completeLogout();
+      expectNoPendingLogout();
+    });
+
+    it('does not send login when persistent marker removal fails', () => {
+      storage.set(storageKey, 'true');
+      const error = vi.fn();
+      const storagePrototype = Object.getPrototypeOf(
+        window.localStorage
+      ) as Storage;
+      vi.mocked(storagePrototype.removeItem).mockImplementationOnce(() => {
+        throw new Error('Storage removal failed');
+      });
+
+      service.login(loginPayload).subscribe({ error });
+      completeLogout();
+
+      expectPendingLogout();
+      expect(error).toHaveBeenCalledTimes(1);
+      httpTesting.expectNone(`${baseUrl}/login`);
+    });
+  });
+
 });

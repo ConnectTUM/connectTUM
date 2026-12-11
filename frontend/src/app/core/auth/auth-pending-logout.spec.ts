@@ -88,7 +88,7 @@ describe('AuthPendingLogout', () => {
       expect(storage.setItem)
         .toHaveBeenCalledExactlyOnceWith(
           storageKey,
-          'true'
+          expect.stringMatching(/^logout:[0-9a-f]{32}$/)
         );
 
       expect(service.isPending()).toBe(true);
@@ -99,7 +99,7 @@ describe('AuthPendingLogout', () => {
         createServiceWithStorage();
 
       service.markPending();
-      service.clear();
+      service.clear(service.getMarker()!);
 
       expect(storage.removeItem)
         .toHaveBeenCalledExactlyOnceWith(storageKey);
@@ -178,7 +178,7 @@ describe('AuthPendingLogout', () => {
 
       expect(service.isPending()).toBe(true);
 
-      service.clear();
+      service.clear(service.getMarker()!);
 
       expect(service.isPending()).toBe(false);
     });
@@ -192,7 +192,7 @@ describe('AuthPendingLogout', () => {
 
       expect(service.isPending()).toBe(true);
 
-      service.clear();
+      service.clear(service.getMarker()!);
 
       expect(service.isPending()).toBe(false);
     });
@@ -215,7 +215,7 @@ describe('AuthPendingLogout', () => {
       expect(service.isPending()).toBe(true);
 
       expect(() => {
-        service.clear();
+        service.clear(service.getMarker()!);
       }).not.toThrow();
 
       expect(service.isPending()).toBe(false);
@@ -237,7 +237,7 @@ describe('AuthPendingLogout', () => {
 
       expect(storage.getItem(storageKey)).toBeNull();
 
-      service.clear();
+      service.clear(service.getMarker()!);
 
       expect(service.isPending()).toBe(false);
     });
@@ -281,7 +281,7 @@ describe('AuthPendingLogout', () => {
       });
 
       expect(() => {
-        service.clear();
+        service.clear(service.getMarker()!);
       }).not.toThrow();
 
       expect(service.isPending()).toBe(true);
@@ -302,11 +302,49 @@ describe('AuthPendingLogout', () => {
 
       service.markPending();
 
-      expect(storage.getItem(storageKey)).toBe('true');
+      expect(storage.getItem(storageKey)).toMatch(/^logout:[0-9a-f]{32}$/);
 
       storage.removeItem(storageKey);
 
       expect(service.isPending()).toBe(false);
     });
   });
+
+  describe('marker consistency', () => {
+    it('generates a different identifier for each logout', () => {
+      const { service } = createServiceWithStorage();
+      service.markPending();
+      const first = service.getMarker();
+      service.markPending();
+      expect(service.getMarker()).not.toBe(first);
+    });
+
+    it('preserves a newer persistent marker during older cleanup', () => {
+      const { service } = createServiceWithStorage();
+      service.markPending();
+      const first = service.getMarker()!;
+      service.markPending();
+      const second = service.getMarker();
+      service.clear(first);
+      expect(service.getMarker()).toBe(second);
+    });
+
+    it('retains a known persistent marker during read failure', () => {
+      const { service, storage } = createServiceWithStorage();
+      service.markPending();
+      const marker = service.getMarker();
+      storage.getItem.mockImplementation(() => {
+        throw new Error('Storage read failed');
+      });
+      expect(service.getMarker()).toBe(marker);
+    });
+
+    it('clears a legacy marker after cleanup', () => {
+      const { service, storage } = createServiceWithStorage();
+      storage.setItem(storageKey, 'true');
+      service.clear('true');
+      expect(service.isPending()).toBe(false);
+    });
+  });
+
 });

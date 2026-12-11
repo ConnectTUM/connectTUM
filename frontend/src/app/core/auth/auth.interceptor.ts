@@ -50,6 +50,20 @@ function isRejectedAccessToken(error: unknown): boolean {
   );
 }
 
+function isAccountRestriction(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 403) {
+    return false;
+  }
+
+  const code = getApiErrorCode(error);
+
+  return (
+    code === 'ACCOUNT_VERIFICATION_REQUIRED' ||
+    code === 'ACCOUNT_BANNED' ||
+    code === 'ACCOUNT_SUSPENDED'
+  );
+}
+
 function attachAccessToken(
   request: HttpRequest<unknown>,
   accessToken: string
@@ -76,7 +90,7 @@ export const authInterceptor: HttpInterceptorFn = (
 
   const generation = authService.sessionGeneration;
   const assertCurrent = () =>
-    authService.assertSessionGeneration(generation);
+    authService.assertProtectedSession(generation);
 
   return authService.getAccessToken().pipe(
     switchMap((accessToken) => {
@@ -87,7 +101,16 @@ export const authInterceptor: HttpInterceptorFn = (
       ).pipe(
         tap({ next: assertCurrent }),
         catchError((error: unknown) => {
+          if (!(error instanceof HttpErrorResponse)) {
+            return throwError(() => error);
+          }
+
           assertCurrent();
+          if (isAccountRestriction(error)) {
+            authService.invalidateRestrictedSession(generation);
+            return throwError(() => error);
+          }
+
           if (!isRejectedAccessToken(error)) {
             return throwError(() => error);
           }
@@ -103,8 +126,14 @@ export const authInterceptor: HttpInterceptorFn = (
                 ).pipe(
                   tap({ next: assertCurrent }),
                   catchError((retryError: unknown) => {
+                    if (!(retryError instanceof HttpErrorResponse)) {
+                      return throwError(() => retryError);
+                    }
+
                     assertCurrent();
-                    if (isRejectedAccessToken(retryError)) {
+                    if (isAccountRestriction(retryError)) {
+                      authService.invalidateRestrictedSession(generation);
+                    } else if (isRejectedAccessToken(retryError)) {
                       authService.invalidateRejectedAccessToken(
                         replacementToken
                       );

@@ -104,6 +104,17 @@ export class AuthService {
     }
   }
 
+  assertProtectedSession(generation: number): void {
+    this.assertSessionGeneration(generation);
+    this.assertNoPendingLogout();
+  }
+
+  invalidateRestrictedSession(generation: number): void {
+    this.assertProtectedSession(generation);
+    this.reconciliationPending = false;
+    this.clearSession();
+  }
+
   private accessToken: AccessToken | null = null;
   private rejectedAccessToken: string | null = null;
 
@@ -232,12 +243,20 @@ export class AuthService {
 
   private cleanupPendingLogout(token: string | null): Observable<void> {
     return defer(() => {
-      if (!this.hasPendingLogout()) {
+      const marker = this.pendingLogout.getMarker();
+
+      if (marker === null) {
         return of(undefined);
       }
 
       return this.authApi.logout(token).pipe(
-        tap(() => this.pendingLogout.clear()),
+        tap(() => {
+          this.pendingLogout.clear(marker);
+
+          if (this.hasPendingLogout()) {
+            throw new AuthError('SESSION_UNAVAILABLE');
+          }
+        }),
         map(() => undefined)
       );
     });
