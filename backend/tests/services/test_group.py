@@ -1,0 +1,313 @@
+import asyncio
+from datetime import datetime, time, timezone
+from unittest.mock import MagicMock
+from uuid import uuid4
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.enums.group import AcademicGoal, GroupType
+from app.models.group import Group
+from app.models.group_member import GroupMember
+from app.schemas.group import StudyGroupCreate
+from app.services import group as group_service
+from app.services.group import normalize_course, slot_covers
+
+
+# mocks a session
+@pytest.fixture
+def session():
+    session = MagicMock(spec=AsyncSession)
+
+    async def fake_refresh(obj):
+        now = datetime.now(timezone.utc)
+        if isinstance(obj, GroupMember):
+            obj.id = obj.id or uuid4()
+            obj.joined_at = now
+        else:
+            obj.created_at = now
+            obj.updated_at = now
+
+    session.refresh.side_effect = fake_refresh
+    return session
+
+
+@pytest.fixture
+def group():
+    return Group(
+        id=uuid4(),
+        type=GroupType.STUDY,
+        max_members=3,
+        course_name="Linear Algebra",
+        course_key="linear algebra",
+        academic_goal="good_grades",
+        weekday=2,
+        start_time=time(16),
+        end_time=time(19),
+    )
+
+
+def make_payload(**overrides) -> StudyGroupCreate:
+    data = {
+        "type": "study",
+        "course_name": "Linear Algebra",
+        "academic_goal": "good_grades",
+        "weekday": 2,
+        "start_time": "16:00",
+        "end_time": "19:00",
+        "max_members": 5,
+    }
+    data.update(overrides)
+    return StudyGroupCreate(**data)
+
+
+# recors every object passed to session.add()
+def added_objects(session):
+    return [call.args[0] for call in session.add.call_args_list]
+
+
+class FakeDbError(Exception):
+    def __init__(self, constraint_name):
+        super().__init__(f'violates unique constraint "{constraint_name}"')
+        self.diag = MagicMock(constraint_name=constraint_name)
+
+
+def integrity_error(constraint="uq_group_members_group_user"):
+    return IntegrityError("INSERT INTO group_members ...", {}, FakeDbError(constraint))
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("Linear Algebra", "linearalgebra"),
+        ("  Linear   Algebra  ", "linearalgebra"),
+        ("LINEAR ALGEBRA", "linearalgebra"),
+        ("Linear\tAlgebra\n", "linearalgebra"),
+        ("IN0001", "in0001"),
+    ],
+)
+def test_normalize_course(raw, expected):
+    assert normalize_course(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "group_slot,expected",
+    [
+        ((16, 19), True),  # starts earlier, ends exactly
+        ((16, 20), True),  # covers with room on both sides
+        ((17, 19), True),  # identical window
+        ((17, 20), True),  # starts exactly, ends later
+        ((18, 20), False),  # starts too late
+        ((16, 18), False),  # ends too early
+        ((18, 19), False),  # inside the window, too short
+        ((12, 14), False),  # completely before
+        ((20, 22), False),  # completely after
+    ],
+)
+def test_slot_covers_student_17_to_19(group_slot, expected):
+    start, end = group_slot
+    assert slot_covers(time(start), time(end), time(17), time(19)) is expected
+
+
+def test_slot_covers_handles_minutes():
+    assert slot_covers(time(16, 45), time(19, 15), time(17), time(19)) is True
+    assert slot_covers(time(17, 15), time(19, 15), time(17), time(19)) is False
+
+
+def test_create_saves_group_and_creator_membership(session):
+    user_id = uuid4()
+
+    result = asyncio.run(
+        group_service.create_study_group(
+            session,
+            user_id,
+            make_payload(course_code="MA0901", description="Exam prep"),
+        )
+    )
+
+    group, member = added_objects(session)
+    assert isinstance(group, Group)
+    assert isinstance(member, GroupMember)
+
+    assert group.type == GroupType.STUDY
+    assert group.course_name == "Linear Algebra"
+    assert group.course_code == "MA0901"
+    assert group.course_key == "linearalgebra"
+    assert group.academic_goal == "good_grades"
+    assert group.weekday == 2
+    assert group.start_time == time(16)
+    assert group.end_time == time(19)
+    assert group.max_members == 5
+    assert group.description == "Exam prep"
+    assert group.created_by == user_id
+
+    assert member.user_id == user_id
+    assert member.group_id == group.id
+
+    session.commit.assert_awaited_once()
+    assert result.id == group.id
+    assert result.member_count == 1
+    assert result.created_by == user_id
+
+
+# recors name of called events and makes sure the order is correct, that is a groupmember is added after a group is created + flushed
+def test_create_flushes_group_before_adding_member(session):
+    events = []
+    session.add.side_effect = lambda obj: events.append(type(obj).__name__)
+
+    async def flush():
+        events.append("flush")
+
+    session.flush.side_effect = flush
+
+    asyncio.run(group_service.create_study_group(session, uuid4(), make_payload()))
+
+    assert events == ["Group", "flush", "GroupMember"]
+
+
+def test_create_normalizes_course_key(session):
+    asyncio.run(
+        group_service.create_study_group(
+            session, uuid4(), make_payload(course_name="  LINEAR   algebra ")
+        )
+    )
+    group = added_objects(session)[0]
+    assert group.course_key == "linearalgebra"
+
+
+def test_create_optional_fields_are_none(session):
+    asyncio.run(group_service.create_study_group(session, uuid4(), make_payload()))
+    group = added_objects(session)[0]
+    assert group.course_code is None
+    assert group.description is None
+
+
+@pytest.mark.parametrize("goal", list(AcademicGoal))
+def test_create_stores_every_goal_as_plain_value(session, goal):
+    asyncio.run(
+        group_service.create_study_group(
+            session, uuid4(), make_payload(academic_goal=goal.value)
+        )
+    )
+    assert added_objects(session)[0].academic_goal == goal.value
+
+
+def test_create_does_not_swallow_database_errors(session):
+    session.commit.side_effect = OperationalError("COMMIT", {}, Exception("db down"))
+
+    with pytest.raises(OperationalError):
+        asyncio.run(group_service.create_study_group(session, uuid4(), make_payload()))
+
+
+def test_join_with_free_seats(session, group):
+    user_id = uuid4()
+    session.get.return_value = group
+    session.scalar.return_value = 1  # 1 of 3
+
+    member = asyncio.run(group_service.join_group(session, user_id, group.id))
+
+    assert member.user_id == user_id
+    assert member.group_id == group.id
+    session.get.assert_awaited_once_with(Group, group.id, with_for_update=True)
+    session.commit.assert_awaited_once()
+    session.refresh.assert_awaited_once_with(member)
+
+
+def test_join_takes_last_free_seat(session, group):
+    session.get.return_value = group
+    session.scalar.return_value = 2  # 2 of 3 -> one seat left
+
+    member = asyncio.run(group_service.join_group(session, uuid4(), group.id))
+
+    assert isinstance(member, GroupMember)
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    "current_members", [3, 4]
+)  # exactly full, and over-full (bad data)
+def test_join_full_group_is_rejected(session, group, current_members):
+    session.get.return_value = group
+    session.scalar.return_value = current_members
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(group_service.join_group(session, uuid4(), group.id))
+
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "Group is full"
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+    session.rollback.assert_awaited_once()  # releases the row lock
+
+
+def test_join_missing_group_is_404(session):
+    session.get.return_value = None
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(group_service.join_group(session, uuid4(), uuid4()))
+
+    assert exc.value.status_code == 404
+    session.scalar.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+def test_join_twice_is_409(session, group):
+    session.get.return_value = group
+    session.scalar.return_value = 1
+    session.commit.side_effect = integrity_error()
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(group_service.join_group(session, uuid4(), group.id))
+
+    assert exc.value.status_code == 409
+    assert "already a member" in exc.value.detail.lower()
+    session.rollback.assert_awaited_once()
+
+
+def test_join_unrelated_integrity_error_propagates(session, group):
+    session.get.return_value = group
+    session.scalar.return_value = 1
+    session.commit.side_effect = integrity_error("some_other_constraint")
+
+    with pytest.raises(IntegrityError):
+        asyncio.run(group_service.join_group(session, uuid4(), group.id))
+
+    session.rollback.assert_awaited_once()
+
+
+def test_join_other_database_errors_are_not_turned_into_409(session, group):
+    session.get.return_value = group
+    session.scalar.return_value = 1
+    session.commit.side_effect = OperationalError("COMMIT", {}, Exception("db down"))
+
+    with pytest.raises(OperationalError):
+        asyncio.run(group_service.join_group(session, uuid4(), group.id))
+
+
+def test_join_treats_missing_count_as_zero(session, group):
+    session.get.return_value = group
+    session.scalar.return_value = None  # COUNT should never be NULL, but be safe
+
+    member = asyncio.run(group_service.join_group(session, uuid4(), group.id))
+    assert isinstance(member, GroupMember)
+
+
+def test_leave_group(session):
+    session.execute.return_value = MagicMock(rowcount=1)
+
+    asyncio.run(group_service.leave_group(session, uuid4(), uuid4()))
+
+    session.commit.assert_awaited_once()
+
+
+def test_leave_group_when_not_a_member_is_404(session):
+    session.execute.return_value = MagicMock(rowcount=0)
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(group_service.leave_group(session, uuid4(), uuid4()))
+
+    assert exc.value.status_code == 404
+    session.commit.assert_not_awaited()
