@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import auth as core_auth
 from app.db.session import get_db
 from app.enums.group import AcademicGoal, GroupType
-from app.enums.user import UserStatus
+from app.enums.user import UserRole, UserStatus
 from app.main import app
 from app.models.group import Group
 from app.models.group_member import GroupMember
+from app.models.profile import Profile
 from app.models.user import User
 from app.schemas.supabase_auth import SupabaseUser
 
@@ -43,13 +44,31 @@ SEARCH = {
 
 @pytest.fixture
 def user():
-    return User(id=uuid4(), email="student@tum.de", status=UserStatus.ACTIVE)
+    return User(
+        id=uuid4(),
+        email="student@tum.de",
+        role=UserRole.STUDENT,
+        status=UserStatus.ACTIVE,
+    )
 
 
 @pytest.fixture
-def db(user):
+def profile(user):
+    return Profile(
+        id=user.id,
+        first_name="Test",
+        last_name="Student",
+        degree_program="Information Systems",
+        degree_level="Bachelor",
+        semester=5,
+        native_language="Turkish",
+    )
+
+
+@pytest.fixture
+def db(user, profile):
     """Fake 'table' that session.get() reads from: {(Model, id): object}."""
-    return {(User, user.id): user}
+    return {(User, user.id): user, (Profile, user.id): profile}
 
 
 @pytest.fixture
@@ -414,3 +433,66 @@ def test_search_rejects_missing_param(client, missing):
 def test_search_requires_auth(client):
     response = client.get("/api/v1/groups/search", params=SEARCH)
     assert response.status_code in (401, 403)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs"),
+    [
+        ("GET", "/api/v1/groups", {}),
+        ("POST", "/api/v1/groups", {"json": VALID}),
+        ("GET", "/api/v1/groups/search", {"params": SEARCH}),
+        ("GET", "/api/v1/groups/{group_id}", {}),
+        ("GET", "/api/v1/groups/{group_id}/members", {}),
+        ("POST", "/api/v1/groups/{group_id}/members", {}),
+        ("DELETE", "/api/v1/groups/{group_id}/members/me", {}),
+    ],
+)
+@pytest.mark.parametrize("missing_profile", [True, False])
+def test_group_endpoints_require_complete_profile(
+    client, session, db, user, profile, group, method, path, kwargs, missing_profile
+):
+    if missing_profile:
+        db.pop((Profile, user.id))
+    else:
+        profile.semester = None
+
+    response = client.request(
+        method, path.format(group_id=group.id), headers=HEADERS, **kwargs
+    )
+
+    assert response.status_code == 403, response.text
+    assert response.json() == {
+        "code": "PROFILE_COMPLETION_REQUIRED",
+        "detail": "Complete your profile before continuing",
+    }
+    session.add.assert_not_called()
+    session.flush.assert_not_awaited()
+    session.commit.assert_not_awaited()
+    session.execute.assert_not_awaited()
+    session.scalar.assert_not_awaited()
+    session.scalars.assert_not_awaited()
+
+
+def test_admin_can_access_groups_without_complete_profile(client, session, db, user):
+    user.role = UserRole.ADMIN
+    db.pop((Profile, user.id))
+    session.execute = AsyncMock(return_value=MagicMock(all=lambda: []))
+
+    response = client.get("/api/v1/groups/search", params=SEARCH, headers=HEADERS)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+    session.get.assert_awaited_once_with(User, user.id)
+
+
+def test_group_onboarding_does_not_replace_authentication(client, session, db, user):
+    db.pop((Profile, user.id))
+
+    response = client.post("/api/v1/groups", json=VALID)
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "MISSING_ACCESS_TOKEN"
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    session.get.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
