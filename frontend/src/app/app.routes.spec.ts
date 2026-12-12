@@ -14,7 +14,7 @@ import {
   ADMIN_NAVIGATION_ITEMS,
   PRIMARY_NAVIGATION_ITEMS
 } from './layout/navigation/navigation.config';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { SidebarService } from './layout/services/sidebar.service';
 import { PageTitleService } from './layout/services/page-title.service';
 import { TranslocoService } from '@jsverse/transloco';
@@ -48,7 +48,12 @@ describe('Application routing', () => {
       providers: [
         provideRouter(routes),
         { provide: AuthApiService, useValue: { register: vi.fn(), resendCode: vi.fn() } },
-        { provide: AuthService, useValue: { state: authState, login: vi.fn(), verifyEmail: vi.fn() } },
+        { provide: AuthService, useValue: { state: authState,
+            isAdmin: computed(() => {
+              const state = authState();
+              return state.status === 'authenticated' && state.user.role === 'admin';
+            }),
+            login: vi.fn(), verifyEmail: vi.fn() } },
         {
           provide: SidebarService,
           useValue: {
@@ -653,7 +658,7 @@ describe('Application routing', () => {
 
     const labels = Array.from(
       harness.routeNativeElement!.querySelectorAll(
-        '.sidebar-link-label'
+        'nav[aria-label="Hauptnavigation"] .sidebar-link-label'
       )
     ).map(label => label.textContent?.trim());
 

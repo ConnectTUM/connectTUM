@@ -27,16 +27,19 @@ import { AppUpdateService } from './core/pwa/app-update.service';
 import { getTranslocoTestingModule } from './shared/testing/transloco-testing';
 
 @Component({
+  selector: 'app-first-test-page',
   template: '<h1>First test page</h1>'
 })
 class FirstTestPage {}
 
 @Component({
+  selector: 'app-second-test-page',
   template: '<h1>Second test page</h1>'
 })
 class SecondTestPage {}
 
 @Component({
+  selector: 'app-owned-test-page',
   template: '<p class="private-owner">{{ ownerId }}</p>'
 })
 class OwnedTestPage implements OnDestroy {

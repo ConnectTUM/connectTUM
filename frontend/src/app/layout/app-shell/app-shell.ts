@@ -1,4 +1,5 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
 import { RouterOutlet } from '@angular/router';
 import { SidebarService } from '../services/sidebar.service';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -21,7 +22,9 @@ import { BottomNavigation } from '../components/bottom-navigation/bottom-navigat
 export class AppShell {
   protected readonly sidebarService = inject(SidebarService);
 
-  readonly isAdmin = input(false);
+  private readonly auth = inject(AuthService);
+
+  readonly isAdmin = this.auth.isAdmin;
 
   protected skipToMainContent(
     event: MouseEvent,
