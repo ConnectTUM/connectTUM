@@ -19,6 +19,9 @@ class ErrorCode(StrEnum):
     ACCOUNT_BANNED = "ACCOUNT_BANNED"
     ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED"
 
+    PROFILE_COMPLETION_REQUIRED = "PROFILE_COMPLETION_REQUIRED"
+    REQUIRED_PROFILE_FIELDS_CANNOT_BE_CLEARED = "REQUIRED_PROFILE_FIELDS_CANNOT_BE_CLEARED"
+
     UNTRUSTED_ORIGIN = "UNTRUSTED_ORIGIN"
 
     AUTH_RATE_LIMITED = "AUTH_RATE_LIMITED"
@@ -78,6 +81,14 @@ ERROR_DEFINITIONS: dict[ErrorCode, ErrorDefinition] = {
     ErrorCode.ACCOUNT_SUSPENDED: ErrorDefinition(
         status.HTTP_403_FORBIDDEN,
         "Account is suspended",
+    ),
+    ErrorCode.PROFILE_COMPLETION_REQUIRED: ErrorDefinition(
+        status.HTTP_403_FORBIDDEN,
+        "Complete your profile before continuing",
+    ),
+    ErrorCode.REQUIRED_PROFILE_FIELDS_CANNOT_BE_CLEARED: ErrorDefinition(
+        status.HTTP_409_CONFLICT,
+        "Required profile fields cannot be cleared",
     ),
     ErrorCode.UNTRUSTED_ORIGIN: ErrorDefinition(
         status.HTTP_403_FORBIDDEN,

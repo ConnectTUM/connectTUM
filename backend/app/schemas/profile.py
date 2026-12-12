@@ -1,7 +1,9 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+
+from app.core.profile import is_profile_complete
 
 
 class LearningLanguage(BaseModel):
@@ -17,11 +19,11 @@ class ProfileUpdate(BaseModel):
 
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
-    degree_program: str | None = Field(default=None, max_length=150)
-    degree_level: str | None = Field(default=None, max_length=30)
+    degree_program: str | None = Field(default=None, min_length=1, max_length=150)
+    degree_level: str | None = Field(default=None, min_length=1, max_length=30)
     semester: int | None = Field(default=None, ge=1, le=20)
     bio: str | None = None
-    native_language: str | None = Field(default=None, max_length=50)
+    native_language: str | None = Field(default=None, min_length=1, max_length=50)
     learning_languages: list[LearningLanguage] | None = None
     academic_goals: str | None = Field(default=None, max_length=2000)
 
@@ -49,3 +51,8 @@ class ProfileResponse(BaseModel):
     academic_goals: str | None
     created_at: datetime
     updated_at: datetime
+
+    @computed_field
+    @property
+    def is_complete(self) -> bool:
+        return is_profile_complete(self)

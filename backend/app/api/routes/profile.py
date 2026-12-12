@@ -32,4 +32,5 @@ async def update_my_profile(
         session,
         current_user.id,
         payload,
+        role=current_user.role,
     )

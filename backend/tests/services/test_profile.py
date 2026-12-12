@@ -7,6 +7,8 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import APIError, ErrorCode
+from app.enums.user import UserRole
 from app.models.profile import Profile
 from app.schemas.profile import ProfileResponse, ProfileUpdate
 from app.services import profile as profile_service
@@ -78,7 +80,11 @@ def test_update_profile(session, profile):
         bio="Updated biography",
     )
 
-    result = asyncio.run(profile_service.update_profile(session, profile.id, payload))
+    result = asyncio.run(
+
+        profile_service.update_profile(session, profile.id, payload, role=UserRole.STUDENT)
+
+    )
 
     assert isinstance(result, ProfileResponse)
     assert result.first_name == "Updated"
@@ -96,7 +102,11 @@ def test_partial_update_preserves_other_fields(session, profile):
 
     payload = ProfileUpdate(bio="New biography")
 
-    result = asyncio.run(profile_service.update_profile(session, profile.id, payload))
+    result = asyncio.run(
+
+        profile_service.update_profile(session, profile.id, payload, role=UserRole.STUDENT)
+
+    )
 
     expected_data = original_data | {"bio": "New biography"}
 
@@ -109,7 +119,7 @@ def test_empty_profile_update(session, profile):
     original_data = ProfileResponse.model_validate(profile).model_dump()
 
     result = asyncio.run(
-        profile_service.update_profile(session, profile.id, ProfileUpdate())
+        profile_service.update_profile(session, profile.id, ProfileUpdate(), role=UserRole.STUDENT)
     )
 
     assert result.model_dump() == original_data
@@ -118,11 +128,7 @@ def test_empty_profile_update(session, profile):
 @pytest.mark.parametrize(
     "field",
     [
-        "degree_program",
-        "degree_level",
-        "semester",
         "bio",
-        "native_language",
         "learning_languages",
         "academic_goals",
     ],
@@ -132,7 +138,11 @@ def test_clear_optional_field(session, profile, field):
 
     payload = ProfileUpdate(**{field: None})
 
-    result = asyncio.run(profile_service.update_profile(session, profile.id, payload))
+    result = asyncio.run(
+
+        profile_service.update_profile(session, profile.id, payload, role=UserRole.STUDENT)
+
+    )
 
     assert getattr(result, field) is None
     assert getattr(profile, field) is None
@@ -158,7 +168,11 @@ def test_update_learning_languages(session, profile):
 
     payload = ProfileUpdate(learning_languages=languages)
 
-    result = asyncio.run(profile_service.update_profile(session, profile.id, payload))
+    result = asyncio.run(
+
+        profile_service.update_profile(session, profile.id, payload, role=UserRole.STUDENT)
+
+    )
 
     assert profile.learning_languages == languages
     assert result.model_dump()["learning_languages"] == languages
@@ -171,7 +185,11 @@ def test_clear_learning_languages(session, profile):
 
     payload = ProfileUpdate(learning_languages=[])
 
-    result = asyncio.run(profile_service.update_profile(session, profile.id, payload))
+    result = asyncio.run(
+
+        profile_service.update_profile(session, profile.id, payload, role=UserRole.STUDENT)
+
+    )
 
     assert profile.learning_languages == []
     assert result.learning_languages == []
@@ -188,6 +206,7 @@ def test_update_nonexistent_profile(session):
                 session,
                 uuid4(),
                 ProfileUpdate(bio="Updated biography"),
+                role=UserRole.STUDENT,
             )
         )
 
@@ -209,8 +228,42 @@ def test_update_preserves_profile_identity(session, profile):
             session,
             profile.id,
             ProfileUpdate(first_name="Updated"),
+            role=UserRole.STUDENT,
         )
     )
 
     assert result.id == original_id
     assert result.created_at == original_created_at
+
+
+@pytest.mark.parametrize("field", ["degree_program", "degree_level", "semester", "native_language"])
+@pytest.mark.parametrize(
+    "role, complete",
+    [(UserRole.STUDENT, True), (UserRole.STUDENT, False), (UserRole.ADMIN, True)],
+)
+def test_clear_required_field(session, profile, field, role, complete):
+    if not complete:
+        profile.degree_program = None
+    session.get.return_value = profile
+    original = getattr(profile, field)
+    payload = ProfileUpdate(**{field: None})
+
+    if role == UserRole.STUDENT and complete:
+        with pytest.raises(APIError) as exc:
+            asyncio.run(profile_service.update_profile(session, profile.id, payload, role=role))
+        assert exc.value.status_code == 409
+        assert exc.value.code == ErrorCode.REQUIRED_PROFILE_FIELDS_CANNOT_BE_CLEARED
+        assert exc.value.detail == "Required profile fields cannot be cleared"
+        assert getattr(profile, field) == original
+        session.commit.assert_not_awaited()
+    else:
+        result = asyncio.run(
+            profile_service.update_profile(session, profile.id, payload, role=role)
+        )
+        assert getattr(result, field) is None
+        assert not result.is_complete
+        session.commit.assert_awaited_once()
+
+    session.get.assert_awaited_once_with(
+        Profile, profile.id, populate_existing=True, with_for_update=True,
+    )
