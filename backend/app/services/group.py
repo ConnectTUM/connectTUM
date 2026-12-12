@@ -10,7 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.enums.group import GroupType
 from app.models.group import Group
 from app.models.group_member import GroupMember
-from app.schemas.group import StudyGroupCreate, GroupResponse, StudyGroupSearch
+from app.schemas.group import (
+    GroupBrowse,
+    StudyGroupCreate,
+    GroupResponse,
+    StudyGroupSearch,
+)
 
 MAX_SEARCH_RESULTS = 20
 MEMBER_UNIQUE_CONSTRAINT = "uq_group_members_group_user"
@@ -80,6 +85,46 @@ async def create_study_group(
     await session.commit()  # writes to DB, irreversible
     await session.refresh(group)
     return _to_response(group, member_count=1)
+
+
+async def browse_groups(
+    session: AsyncSession, user_id: UUID, params: GroupBrowse
+) -> list[GroupResponse]:
+    member_count = _member_count_subquery()
+    already_member = exists().where(
+        GroupMember.group_id == Group.id, GroupMember.user_id == user_id
+    )
+    stmt = select(Group, member_count.label("member_count")).where(
+        Group.type == params.type,
+        member_count < Group.max_members,
+        ~already_member,
+    )
+    if params.course is not None:
+        key = normalize_course(params.course)
+        stmt = stmt.where(
+            or_(
+                Group.course_key.contains(key, autoescape=True),
+                func.lower(Group.course_code).contains(
+                    params.course.lower(), autoescape=True
+                ),
+            )
+        )
+    if params.academic_goal is not None:
+        stmt = stmt.where(Group.academic_goal == params.academic_goal.value)
+    if params.weekday is not None:
+        stmt = stmt.where(Group.weekday == int(params.weekday))
+    if params.available_from is not None and params.available_until is not None:
+        stmt = stmt.where(
+            Group.start_time <= params.available_from,
+            Group.end_time >= params.available_until,
+        )
+    stmt = (
+        stmt.order_by(Group.created_at.desc(), Group.id.asc())
+        .limit(params.limit)
+        .offset(params.offset)
+    )
+    rows = (await session.execute(stmt)).all()
+    return [_to_response(group, count) for group, count in rows]
 
 
 async def search_study_groups(

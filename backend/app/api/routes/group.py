@@ -9,6 +9,7 @@ from app.core.onboarding import require_complete_profile
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.group import (
+    GroupBrowse,
     GroupCreate,
     GroupResponse,
     LanguageGroupCreate,
@@ -30,8 +31,12 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
     "",
     response_model=list[GroupResponse],
 )
-async def get_groups(current_user: CurrentUser):
-    raise HTTPException(status_code=501)
+async def get_groups(
+    params: Annotated[GroupBrowse, Query()],
+    current_user: CurrentUser,
+    session: DbSession,
+) -> list[GroupResponse]:
+    return await group_service.browse_groups(session, current_user.id, params)
 
 
 @router.post(

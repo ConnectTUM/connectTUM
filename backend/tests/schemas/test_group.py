@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.schemas.group import StudyGroupSearch
+from app.schemas.group import GroupBrowse, StudyGroupSearch
 from app.enums.group import GroupType
 from app.schemas.group import (
     GroupCreate,
@@ -218,3 +218,36 @@ def test_search_rejects_bad_weekday(weekday):
             available_until="19:00",
         )
     assert exc.value.errors()[0]["loc"] == ("weekday",)
+
+
+def test_browse_defaults():
+    params = GroupBrowse()
+    assert params.type == GroupType.STUDY
+    assert params.limit == 20
+    assert params.offset == 0
+    assert params.course is None
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"type": "language"},
+        {"course": "   "},
+        {"course": "x" * 151},
+        {"academic_goal": "unknown"},
+        {"weekday": 8},
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+        {"offset": 2147483648},
+        {"available_from": "17:00"},
+        {"available_until": "19:00"},
+        {"available_from": "19:00", "available_until": "17:00"},
+        {"available_from": "17:00", "available_until": "17:00"},
+        {"available_from": "17:00Z", "available_until": "19:00Z"},
+        {"unknown": "value"},
+    ],
+)
+def test_browse_rejects_invalid_params(params):
+    with pytest.raises(ValidationError):
+        GroupBrowse(**params)

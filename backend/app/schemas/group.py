@@ -74,6 +74,30 @@ class StudyGroupSearch(BaseModel):
         return self
 
 
+class GroupBrowse(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    type: Literal[GroupType.STUDY] = GroupType.STUDY
+    course: str | None = Field(default=None, min_length=1, max_length=150)
+    academic_goal: AcademicGoal | None = None
+    weekday: Weekday | None = None
+    available_from: time | None = None
+    available_until: time | None = None
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0, le=2147483647)
+
+    @model_validator(mode="after")
+    def validate_availability(self) -> Self:
+        start, end = self.available_from, self.available_until
+        if (start is None) != (end is None):
+            raise ValueError("both availability boundaries are required")
+        if start is not None and end is not None:
+            if start.tzinfo is not None or end.tzinfo is not None:
+                raise ValueError("availability must use local times without offsets")
+            _check_time_order(start, end)
+        return self
+
+
 # Response schema for groups
 class GroupResponse(GroupBase):
     model_config = ConfigDict(from_attributes=True)

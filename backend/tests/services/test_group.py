@@ -5,13 +5,14 @@ from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.enums.group import AcademicGoal, GroupType
 from app.models.group import Group
 from app.models.group_member import GroupMember
-from app.schemas.group import StudyGroupCreate
+from app.schemas.group import GroupBrowse, StudyGroupCreate
 from app.services import group as group_service
 from app.services.group import normalize_course, slot_covers
 
@@ -311,3 +312,51 @@ def test_leave_group_when_not_a_member_is_404(session):
 
     assert exc.value.status_code == 404
     session.commit.assert_not_awaited()
+
+
+def test_browse_builds_filtered_query(session, group):
+    user_id = uuid4()
+    group.created_at = group.updated_at = datetime.now(timezone.utc)
+    session.execute.return_value = MagicMock(all=lambda: [(group, 2)])
+    params = GroupBrowse(
+        course=" Algebra%_ ",
+        academic_goal="good_grades",
+        weekday=2,
+        available_from="17:00",
+        available_until="19:00",
+        limit=10,
+        offset=20,
+    )
+    results = asyncio.run(group_service.browse_groups(session, user_id, params))
+    assert results[0].id == group.id
+    assert results[0].member_count == 2
+    stmt = session.execute.call_args.args[0]
+    compiled = stmt.compile(dialect=postgresql.dialect())
+    sql = str(compiled)
+    assert "NOT (EXISTS" in sql
+    assert "group_members.user_id =" in sql
+    assert "< groups.max_members" in sql
+    assert "groups.course_key LIKE" in sql
+    assert "lower(groups.course_code) LIKE" in sql
+    assert "groups.academic_goal =" in sql
+    assert "groups.weekday =" in sql
+    assert "groups.start_time <=" in sql
+    assert "groups.end_time >=" in sql
+    assert "ORDER BY groups.created_at DESC, groups.id ASC" in sql
+    assert "algebra/%/_" in compiled.params.values()
+    assert user_id in compiled.params.values()
+    assert 10 in compiled.params.values()
+    assert 20 in compiled.params.values()
+    session.commit.assert_not_awaited()
+
+
+def test_browse_without_filters(session):
+    session.execute.return_value = MagicMock(all=lambda: [])
+    assert (
+        asyncio.run(group_service.browse_groups(session, uuid4(), GroupBrowse())) == []
+    )
+    sql = str(session.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "groups.type =" in sql
+    assert "groups.course_key LIKE" not in sql
+    assert "groups.weekday =" not in sql
+    assert "groups.start_time <=" not in sql

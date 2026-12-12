@@ -496,3 +496,47 @@ def test_group_onboarding_does_not_replace_authentication(client, session, db, u
     session.get.assert_not_awaited()
     session.add.assert_not_called()
     session.commit.assert_not_awaited()
+
+
+def test_browse_returns_groups(client, session, group):
+    session.execute.return_value = MagicMock(all=lambda: [(group, 2)])
+    response = client.get("/api/v1/groups", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    [result] = response.json()
+    assert result["id"] == str(group.id)
+    assert result["member_count"] == 2
+
+
+def test_browse_accepts_filters(client, session):
+    session.execute.return_value = MagicMock(all=lambda: [])
+    response = client.get(
+        "/api/v1/groups",
+        params={**SEARCH, "type": "study", "limit": 10, "offset": 20},
+        headers=HEADERS,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
+@pytest.mark.parametrize(
+    "params", [{"limit": 101}, {"available_from": "17:00"}, {"unknown": "x"}]
+)
+def test_browse_rejects_invalid_query(client, session, params):
+    response = client.get("/api/v1/groups", params=params, headers=HEADERS)
+    assert response.status_code == 422, response.text
+    session.execute.assert_not_awaited()
+
+
+def test_browse_requires_auth(client, session):
+    response = client.get("/api/v1/groups")
+    assert response.status_code == 401
+    session.execute.assert_not_awaited()
+
+
+def test_admin_can_browse_without_profile(client, session, db, user):
+    user.role = UserRole.ADMIN
+    db.pop((Profile, user.id))
+    session.execute.return_value = MagicMock(all=lambda: [])
+    response = client.get("/api/v1/groups", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    assert response.json() == []
