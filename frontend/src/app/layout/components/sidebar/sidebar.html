@@ -1,0 +1,101 @@
+<div
+  *transloco="let t"
+  class="sidebar"
+  [class.sidebar-collapsed]="isCollapsed()"
+>
+  <div class="sidebar-header">
+    @if (!isCollapsed()) {
+      <span class="sidebar-brand">
+        {{ t('common.appName') }}
+      </span>
+    }
+
+    <button
+      type="button"
+      class="sidebar-toggle"
+      [attr.aria-label]="t(toggleLabelKey())"
+      [attr.aria-expanded]="!isCollapsed()"
+      aria-controls="sidebar-navigation-content"
+      [pTooltip]="t(toggleLabelKey())"
+      tooltipPosition="right"
+      (click)="toggleSidebar()"
+    >
+      <i
+        class="pi"
+        [class.pi-angle-double-left]="!isCollapsed()"
+        [class.pi-angle-double-right]="isCollapsed()"
+        aria-hidden="true"
+      ></i>
+    </button>
+  </div>
+
+  <div
+    id="sidebar-navigation-content"
+    class="sidebar-navigation-content"
+  >
+    <nav
+      class="sidebar-navigation"
+      [attr.aria-label]="t('navigation.mainNavigation')"
+    >
+      @for (item of primaryNavigationItems; track item.id) {
+        <a
+          class="sidebar-link"
+          [routerLink]="item.route"
+          routerLinkActive="sidebar-link-active"
+          ariaCurrentWhenActive="page"
+          [attr.aria-label]="t(item.labelKey)"
+          [pTooltip]="t(item.labelKey)"
+          [tooltipDisabled]="!isCollapsed()"
+          tooltipPosition="right"
+        >
+          <i
+            [class]="item.icon"
+            aria-hidden="true"
+          ></i>
+
+          @if (!isCollapsed()) {
+            <span class="sidebar-link-label">
+              {{ t(item.labelKey) }}
+            </span>
+          }
+        </a>
+      }
+    </nav>
+
+    @if (isAdmin()) {
+      <div
+        class="sidebar-divider"
+        aria-hidden="true"
+      ></div>
+
+      <nav
+        class="sidebar-navigation"
+        [attr.aria-label]="t('navigation.adminNavigation')"
+      >
+        @for (item of adminNavigationItems; track item.id) {
+          <a
+            class="sidebar-link"
+            [routerLink]="item.route"
+            routerLinkActive="sidebar-link-active"
+            ariaCurrentWhenActive="page"
+            [attr.aria-label]="t(item.labelKey)"
+            [pTooltip]="t(item.labelKey)"
+            [tooltipDisabled]="!isCollapsed()"
+            tooltipPosition="right"
+          >
+            <i
+              [class]="item.icon"
+              aria-hidden="true"
+            ></i>
+
+            @if (!isCollapsed()) {
+              <span class="sidebar-link-label">
+                {{ t(item.labelKey) }}
+              </span>
+            }
+          </a>
+        }
+      </nav>
+    }
+  </div>
+</div>

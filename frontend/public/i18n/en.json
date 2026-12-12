@@ -1,0 +1,98 @@
+{
+  "common": {
+    "appName": "ConnectTUM",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "loading": "Loading...",
+    "logout": "Log out"
+  },
+  "navigation": {
+    "studyGroups": "Study Groups",
+    "languagePractice": "Language Practice",
+    "myGroups": "My Groups",
+    "profile": "Profile",
+    "settings": "Settings",
+    "reports": "Reports",
+    "feedback": "Feedback",
+    "mainNavigation": "Main navigation",
+    "adminNavigation": "Administration",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar"
+  },
+  "language": {
+    "title": "Language",
+    "english": "English",
+    "german": "Deutsch"
+  },
+  "home": {
+    "description": "Connect with fellow TUM students."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist or has been moved.",
+    "backToHome": "Back to home"
+  },
+  "offline": {
+    "message": "You're offline. Some features are temporarily unavailable."
+  },
+  "appUpdate": {
+    "available": "A new version of ConnectTUM is available.",
+    "unrecoverable": "ConnectTUM needs to be reloaded to continue working correctly.",
+    "updateNow": "Update now",
+    "reloadApplication": "Reload application"
+  },
+  "groups": {
+    "create": "Create group",
+    "join": "Join group",
+    "leave": "Leave group"
+  },
+  "mobile": {
+    "studyGroups": "Study",
+    "languagePractice": "Language",
+    "myGroups": "Groups",
+    "settings": "Settings"
+  },
+  "pages": {
+    "studyGroups": {
+      "description": "Discover study groups and learn together with fellow TUM students."
+    },
+    "languagePractice": {
+      "description": "Find language practice groups and improve your language skills together."
+    },
+    "myGroups": {
+      "description": "View and manage the groups you belong to."
+    },
+    "profile": {
+      "description": "View and manage your personal profile."
+    },
+    "reports": {
+      "description": "Review reported content and take appropriate moderation actions."
+    },
+    "feedback": {
+      "description": "Review feedback submitted by ConnectTUM users."
+    }
+  },
+  "accessibility": {
+    "skipToMainContent": "Skip to main content"
+  },
+  "header": {
+    "viewProfile": "View your profile",
+    "administrationMenu": "Administration menu"
+  },
+  "settings": {
+    "description": "Customize your ConnectTUM experience.",
+    "appearance": {
+      "title": "Appearance",
+      "description": "Choose how ConnectTUM looks on your device.",
+      "theme": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "language": {
+      "description": "Choose your preferred application language.",
+      "applicationLanguage": "Application language"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<nav
+  *transloco="let t"
+  class="bottom-navigation"
+  [attr.aria-label]="t('navigation.mainNavigation')"
+>
+  @for (item of navigationItems; track item.id) {
+    <a
+      class="bottom-navigation-link"
+      [routerLink]="item.route"
+      routerLinkActive="bottom-navigation-link-active"
+      ariaCurrentWhenActive="page"
+      [attr.aria-description]="item.mobileLabelKey ? t(item.labelKey) : null"
+    >
+      <i
+        [class]="item.icon"
+        aria-hidden="true"
+      ></i>
+
+      <span class="bottom-navigation-label">
+        {{ t(item.mobileLabelKey ?? item.labelKey) }}
+      </span>
+    </a>
+  }
+</nav>

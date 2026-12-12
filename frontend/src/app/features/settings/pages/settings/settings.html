@@ -1,0 +1,56 @@
+<section *transloco="let t" class="settings-page">
+  <div class="settings-page-heading">
+    <h1>{{ t('navigation.settings') }}</h1>
+    <p>{{ t('settings.description') }}</p>
+  </div>
+
+  <section class="settings-card" aria-labelledby="appearance-heading">
+    <div class="settings-card-heading">
+      <h2 id="appearance-heading">
+        {{ t('settings.appearance.title') }}
+      </h2>
+      <p>{{ t('settings.appearance.description') }}</p>
+    </div>
+
+    <div class="settings-row">
+      <span id="theme-label" class="settings-label">
+        {{ t('settings.appearance.theme') }}
+      </span>
+
+      <p-selectbutton
+        [options]="themeOptions()"
+        [ngModel]="themePreference()"
+        (ngModelChange)="setTheme($event)"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        ariaLabelledBy="theme-label"
+      />
+    </div>
+  </section>
+
+  <section class="settings-card" aria-labelledby="language-heading">
+    <div class="settings-card-heading">
+      <h2 id="language-heading">
+        {{ t('language.title') }}
+      </h2>
+      <p>{{ t('settings.language.description') }}</p>
+    </div>
+
+    <div class="settings-row">
+      <span id="language-label" class="settings-label">
+        {{ t('settings.language.applicationLanguage') }}
+      </span>
+
+      <p-selectbutton
+        [options]="languageOptions()"
+        [ngModel]="language()"
+        (ngModelChange)="setLanguage($event)"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        ariaLabelledBy="language-label"
+      />
+    </div>
+  </section>
+</section>

@@ -1,41 +1,871 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from './app.routes';
-import { Home } from './features/home/pages/home/home';
+import { AppShell } from './layout/app-shell/app-shell';
 import { NotFound } from './shared/pages/not-found/not-found';
+import { getTranslocoTestingModule } from './shared/testing/transloco-testing';
+import {
+  ADMIN_NAVIGATION_ITEMS,
+  PRIMARY_NAVIGATION_ITEMS
+} from './layout/navigation/navigation.config';
+import { signal } from '@angular/core';
+import { SidebarService } from './layout/services/sidebar.service';
+import { PageTitleService } from './layout/services/page-title.service';
+import { TranslocoService } from '@jsverse/transloco';
+import { ThemeService } from './core/theme/theme.service';
+import { LanguageService } from './core/i18n/language.service';
 
 describe('Application routing', () => {
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideRouter(routes)]
-    });
+  beforeEach(async () => {
+    localStorage.setItem('connecttum.theme', 'system');
+    localStorage.setItem('connecttum.language', 'en');
+
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      }))
+    );
+
+    await TestBed.configureTestingModule({
+      imports: [getTranslocoTestingModule()],
+      providers: [
+        provideRouter(routes),
+        {
+          provide: SidebarService,
+          useValue: {
+            isCollapsed: signal(false).asReadonly(),
+            toggle: () => undefined
+          }
+        }
+      ]
+    }).compileComponents();
+
+    TestBed.inject(ThemeService);
+    TestBed.inject(LanguageService);
   });
 
-  it('should render the home page at the root URL', async () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+
+    localStorage.removeItem('connecttum.theme');
+    localStorage.removeItem('connecttum.language');
+
+    document.documentElement.classList.remove('app-dark');
+    document.documentElement.removeAttribute('lang');
+
+    vi.unstubAllGlobals();
+  });
+
+  it('should redirect the root route to study groups', async () => {
     const harness = await RouterTestingHarness.create();
 
-    await harness.navigateByUrl('/', Home);
+    await harness.navigateByUrl('/', AppShell);
 
-    expect(harness.routeNativeElement?.textContent)
-      .toContain('ConnectTUM');
+    expect(TestBed.inject(Router).url)
+      .toBe('/discover/study');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('app-study-groups')
+    ).not.toBeNull();
   });
 
-  it('should render the not-found page for an unknown URL', async () => {
+  const destinations = [
+    {
+      route: '/discover/study',
+      selector: 'app-study-groups'
+    },
+    {
+      route: '/discover/language',
+      selector: 'app-language-practice'
+    },
+    {
+      route: '/groups',
+      selector: 'app-my-groups'
+    },
+    {
+      route: '/profile',
+      selector: 'app-profile'
+    },
+    {
+      route: '/settings',
+      selector: 'app-settings'
+    },
+    {
+      route: '/admin/reports',
+      selector: 'app-reports'
+    },
+    {
+      route: '/admin/feedback',
+      selector: 'app-feedback'
+    }
+  ];
+
+  for (const destination of destinations) {
+    it(`should render ${destination.route} inside the shell`, async () => {
+      const harness = await RouterTestingHarness.create();
+
+      await harness.navigateByUrl(destination.route, AppShell);
+
+      expect(
+        harness.routeNativeElement
+          ?.querySelector(destination.selector)
+      ).not.toBeNull();
+    });
+  }
+
+  it('should preserve the shell when navigating between feature pages', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    const initialShell = await harness.navigateByUrl(
+      '/discover/study',
+      AppShell
+    );
+
+    const nextShell = await harness.navigateByUrl(
+      '/groups',
+      AppShell
+    );
+
+    expect(nextShell).toBe(initialShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('app-my-groups')
+    ).not.toBeNull();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('app-study-groups')
+    ).toBeNull();
+  });
+
+  it('should provide routes for every configured navigation item', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    const navigationItems = [
+      ...PRIMARY_NAVIGATION_ITEMS,
+      ...ADMIN_NAVIGATION_ITEMS
+    ];
+
+    for (const item of navigationItems) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(TestBed.inject(Router).url)
+        .toBe(item.route);
+    }
+  });
+
+  it('should display the not-found page for an unknown route', async () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/invalid', NotFound);
 
-    expect(harness.routeNativeElement?.textContent)
-      .toContain('Page not found');
+    expect(
+      harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()
+    ).toBe('Page not found');
   });
 
-  it('should handle unknown nested URLs', async () => {
+  it('should display the not-found page for an unknown nested route', async () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/unknown/nested/path', NotFound);
 
-    expect(harness.routeNativeElement?.textContent)
-      .toContain('Page not found');
+    expect(
+      harness.routeNativeElement?.querySelector('h1')?.textContent?.trim()
+    ).toBe('Page not found');
+  });
+
+  it('should resolve the default page title after the root redirect', async () => {
+    const harness = await RouterTestingHarness.create();
+    const pageTitleService = TestBed.inject(PageTitleService);
+
+    await harness.navigateByUrl('/', AppShell);
+
+    expect(pageTitleService.titleKey()).toBe('navigation.studyGroups');
+  });
+
+  it('should resolve the correct page title for every navigation destination', async () => {
+    const harness = await RouterTestingHarness.create();
+    const pageTitleService = TestBed.inject(PageTitleService);
+
+    const navigationItems = [
+      ...PRIMARY_NAVIGATION_ITEMS,
+      ...ADMIN_NAVIGATION_ITEMS
+    ];
+
+    for (const item of navigationItems) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(pageTitleService.titleKey()).toBe(item.labelKey);
+    }
+  });
+
+  it('should display the default header title after the root redirect', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Study Groups');
+  });
+
+  it('should display the correct header title for every navigation destination', async () => {
+    const harness = await RouterTestingHarness.create();
+    const transloco = TestBed.inject(TranslocoService);
+
+    const navigationItems = [
+      ...PRIMARY_NAVIGATION_ITEMS,
+      ...ADMIN_NAVIGATION_ITEMS
+    ];
+
+    for (const item of navigationItems) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(
+        harness.routeNativeElement
+          ?.querySelector('.header-title')
+          ?.textContent?.trim()
+      ).toBe(transloco.translate(item.labelKey));
+    }
+  });
+
+  it('should preserve the header component when navigating between feature pages', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const initialHeader =
+      harness.routeNativeElement?.querySelector('app-header');
+
+    expect(initialHeader).not.toBeNull();
+
+    await harness.navigateByUrl('/groups', AppShell);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-header')
+    ).toBe(initialHeader);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('My Groups');
+  });
+
+  it('should navigate to the profile page through the header profile link', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const profileLink =
+      harness.routeNativeElement
+        ?.querySelector<HTMLAnchorElement>('.header-profile');
+
+    expect(profileLink).not.toBeNull();
+
+    profileLink!.click();
+
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(router.url).toBe('/profile');
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-profile')
+    ).not.toBeNull();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Profile');
+  });
+
+  it('should preserve the active language in the header across navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    const transloco = TestBed.inject(TranslocoService);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    transloco.setActiveLang('de');
+
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Lerngruppen');
+
+    await harness.navigateByUrl('/groups', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Meine Gruppen');
+  });
+
+  it('should highlight the default bottom navigation destination after the root redirect', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/discover/study');
+  });
+
+  it('should synchronize the sidebar and bottom navigation for every primary destination', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    for (const item of PRIMARY_NAVIGATION_ITEMS) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(
+        harness.routeNativeElement
+          ?.querySelector('.sidebar-link-active')
+          ?.getAttribute('href')
+      ).toBe(item.route);
+
+      expect(
+        harness.routeNativeElement
+          ?.querySelector('.bottom-navigation-link-active')
+          ?.getAttribute('href')
+      ).toBe(item.route);
+    }
+  });
+
+  it('should synchronize the header and sidebar when navigating through the bottom navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const groupsLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.bottom-navigation-link[href="/groups"]'
+      );
+
+    expect(groupsLink).not.toBeNull();
+
+    groupsLink!.click();
+
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(router.url).toBe('/groups');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('My Groups');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.sidebar-link-active')
+        ?.getAttribute('href')
+    ).toBe('/groups');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/groups');
+  });
+
+  it('should update the bottom navigation when navigating through the header profile link', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const profileLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.header-profile'
+      );
+
+    expect(profileLink).not.toBeNull();
+
+    profileLink!.click();
+
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/profile');
+  });
+
+  it('should preserve the bottom navigation component across feature navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const initialBottomNavigation =
+      harness.routeNativeElement?.querySelector(
+        'app-bottom-navigation'
+      );
+
+    expect(initialBottomNavigation).not.toBeNull();
+
+    await harness.navigateByUrl('/settings', AppShell);
+
+    expect(
+      harness.routeNativeElement?.querySelector(
+        'app-bottom-navigation'
+      )
+    ).toBe(initialBottomNavigation);
+  });
+
+  it('should not highlight a bottom navigation destination on administrative pages', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    for (const item of ADMIN_NAVIGATION_ITEMS) {
+      await harness.navigateByUrl(item.route, AppShell);
+
+      expect(
+        harness.routeNativeElement?.querySelector(
+          '.bottom-navigation-link-active'
+        )
+      ).toBeNull();
+    }
+  });
+
+  async function refreshSettings(
+    harness: RouterTestingHarness
+  ): Promise<void> {
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+
+    harness.detectChanges();
+  }
+
+  async function selectSettingsOption(
+    harness: RouterTestingHarness,
+    groupLabelId: string,
+    optionLabel: string
+  ): Promise<void> {
+    const group = harness.routeNativeElement
+      ?.querySelector<HTMLElement>(
+        `p-selectbutton[aria-labelledby="${groupLabelId}"]`
+      );
+
+    expect(group).not.toBeNull();
+    expect(group).toBeDefined();
+
+    const option = Array.from(
+      group!.querySelectorAll<HTMLElement>('[role="button"]')
+    ).find(
+      button => button.textContent?.trim() === optionLabel
+    );
+
+    expect(option).toBeDefined();
+
+    option!.click();
+
+    await refreshSettings(harness);
+  }
+
+  function getSelectedSettingsOptions(
+    harness: RouterTestingHarness,
+    groupLabelId: string
+  ): string[] {
+    const group = harness.routeNativeElement
+      ?.querySelector<HTMLElement>(
+        `p-selectbutton[aria-labelledby="${groupLabelId}"]`
+      );
+
+    expect(group).not.toBeNull();
+    expect(group).toBeDefined();
+
+    return Array.from(
+      group!.querySelectorAll<HTMLElement>(
+        '[role="button"][aria-pressed="true"]'
+      )
+    ).map(option => option.textContent?.trim() ?? '');
+  }
+
+  it('should navigate to Settings through the sidebar', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const settingsLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.sidebar-link[href="/settings"]'
+      );
+
+    expect(settingsLink).not.toBeNull();
+    expect(settingsLink).toBeDefined();
+
+    settingsLink!.click();
+
+    await harness.fixture.whenStable();
+    await refreshSettings(harness);
+
+    expect(router.url).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-settings')
+    ).not.toBeNull();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Settings');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.sidebar-link-active')
+        ?.getAttribute('href')
+    ).toBe('/settings');
+  });
+
+  it('should navigate to Settings through the bottom navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    const settingsLink =
+      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+        '.bottom-navigation-link[href="/settings"]'
+      );
+
+    expect(settingsLink).not.toBeNull();
+    expect(settingsLink).toBeDefined();
+
+    settingsLink!.click();
+
+    await harness.fixture.whenStable();
+    await refreshSettings(harness);
+
+    expect(router.url).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-settings')
+    ).not.toBeNull();
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.bottom-navigation-link-active')
+        ?.getAttribute('href')
+    ).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.sidebar-link-active')
+        ?.getAttribute('href')
+    ).toBe('/settings');
+  });
+
+  it('should update the header title when changing language through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Einstellungen');
+
+    expect(TestBed.inject(LanguageService).language()).toBe('de');
+
+    expect(document.documentElement.lang).toBe('de');
+
+    expect(localStorage.getItem('connecttum.language')).toBe('de');
+  });
+
+  it('should update sidebar navigation labels when changing language through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    const labels = Array.from(
+      harness.routeNativeElement!.querySelectorAll(
+        '.sidebar-link-label'
+      )
+    ).map(label => label.textContent?.trim());
+
+    expect(labels).toEqual([
+      'Lerngruppen',
+      'Sprachpraxis',
+      'Meine Gruppen',
+      'Profil',
+      'Einstellungen'
+    ]);
+  });
+
+  it('should update bottom navigation labels when changing language through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    const labels = Array.from(
+      harness.routeNativeElement!.querySelectorAll(
+        '.bottom-navigation-label'
+      )
+    ).map(label => label.textContent?.trim());
+
+    expect(labels).toEqual([
+      'Lernen',
+      'Sprache',
+      'Gruppen',
+      'Profil',
+      'Optionen'
+    ]);
+  });
+
+  it('should preserve the language selected in Settings across feature navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    await harness.navigateByUrl('/discover/study', AppShell);
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('.header-title')
+        ?.textContent?.trim()
+    ).toBe('Lerngruppen');
+
+    expect(
+      harness.routeNativeElement
+        ?.querySelector('app-study-groups h1')
+        ?.textContent?.trim()
+    ).toBe('Lerngruppen');
+
+    expect(TestBed.inject(LanguageService).language()).toBe('de');
+
+    expect(localStorage.getItem('connecttum.language')).toBe('de');
+  });
+
+  it('should restore the selected language when returning to Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    await harness.navigateByUrl('/groups', AppShell);
+    await harness.navigateByUrl('/settings', AppShell);
+
+    await refreshSettings(harness);
+
+    expect(
+      getSelectedSettingsOptions(harness, 'language-label')
+    ).toEqual(['Deutsch']);
+  });
+
+  it('should apply and persist theme changes made through Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+    const themeService = TestBed.inject(ThemeService);
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    expect(themeService.preference()).toBe('dark');
+    expect(themeService.resolvedTheme()).toBe('dark');
+
+    expect(
+      document.documentElement.classList.contains('app-dark')
+    ).toBe(true);
+
+    expect(localStorage.getItem('connecttum.theme')).toBe('dark');
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Light'
+    );
+
+    expect(themeService.preference()).toBe('light');
+    expect(themeService.resolvedTheme()).toBe('light');
+
+    expect(
+      document.documentElement.classList.contains('app-dark')
+    ).toBe(false);
+
+    expect(localStorage.getItem('connecttum.theme')).toBe('light');
+  });
+
+  it('should preserve the theme selected in Settings across feature navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    await harness.navigateByUrl('/groups', AppShell);
+
+    expect(TestBed.inject(ThemeService).preference()).toBe('dark');
+
+    expect(
+      document.documentElement.classList.contains('app-dark')
+    ).toBe(true);
+
+    expect(localStorage.getItem('connecttum.theme')).toBe('dark');
+  });
+
+  it('should restore the selected theme when returning to Settings', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    await harness.navigateByUrl('/profile', AppShell);
+    await harness.navigateByUrl('/settings', AppShell);
+
+    await refreshSettings(harness);
+
+    expect(
+      getSelectedSettingsOptions(harness, 'theme-label')
+    ).toEqual(['Dark']);
+  });
+
+  it('should preserve the application shell when changing preferences', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+
+    await harness.navigateByUrl('/settings', AppShell);
+    await refreshSettings(harness);
+
+    const initialShell =
+      harness.routeNativeElement?.querySelector('.app-shell');
+
+    const initialHeader =
+      harness.routeNativeElement?.querySelector('app-header');
+
+    const initialSidebar =
+      harness.routeNativeElement?.querySelector('app-sidebar');
+
+    const initialBottomNavigation =
+      harness.routeNativeElement?.querySelector(
+        'app-bottom-navigation'
+      );
+
+    const initialSettings =
+      harness.routeNativeElement?.querySelector('app-settings');
+
+    expect(initialShell).toBeTruthy();
+    expect(initialHeader).toBeTruthy();
+    expect(initialSidebar).toBeTruthy();
+    expect(initialBottomNavigation).toBeTruthy();
+    expect(initialSettings).toBeTruthy();
+
+    await selectSettingsOption(
+      harness,
+      'theme-label',
+      'Dark'
+    );
+
+    await selectSettingsOption(
+      harness,
+      'language-label',
+      'Deutsch'
+    );
+
+    expect(router.url).toBe('/settings');
+
+    expect(
+      harness.routeNativeElement?.querySelector('.app-shell')
+    ).toBe(initialShell);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-header')
+    ).toBe(initialHeader);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-sidebar')
+    ).toBe(initialSidebar);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-bottom-navigation')
+    ).toBe(initialBottomNavigation);
+
+    expect(
+      harness.routeNativeElement?.querySelector('app-settings')
+    ).toBe(initialSettings);
+
+    expect(TestBed.inject(ThemeService).preference()).toBe('dark');
+    expect(TestBed.inject(LanguageService).language()).toBe('de');
   });
 });

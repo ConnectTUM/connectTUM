@@ -3,6 +3,8 @@ import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OfflineBanner } from './offline-banner';
 import { NetworkService } from '../../../core/network/network.service';
+import { TranslocoService } from '@jsverse/transloco';
+import { getTranslocoTestingModule } from '../../testing/transloco-testing';
 
 describe('OfflineBanner', () => {
   let component: OfflineBanner;
@@ -14,7 +16,10 @@ describe('OfflineBanner', () => {
     isOffline.set(false);
 
     await TestBed.configureTestingModule({
-      imports: [OfflineBanner],
+      imports: [
+        OfflineBanner,
+        getTranslocoTestingModule(),
+      ],
       providers: [
         {
           provide: NetworkService,
@@ -27,7 +32,9 @@ describe('OfflineBanner', () => {
 
     fixture = TestBed.createComponent(OfflineBanner);
     component = fixture.componentInstance;
+
     fixture.detectChanges();
+    await fixture.whenStable();
   });
 
   it('should be created', () => {
@@ -40,19 +47,13 @@ describe('OfflineBanner', () => {
     ).toBeNull();
   });
 
-  it('should display the banner when offline', () => {
-    isOffline.set(true);
-    fixture.detectChanges();
-
-    const banner = fixture.nativeElement.querySelector('.offline-banner');
-
-    expect(banner).not.toBeNull();
-    expect(banner.textContent).toContain("You're offline.");
-  });
-
   it('should hide the banner when connectivity is restored', () => {
     isOffline.set(true);
     fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.offline-banner')
+    ).not.toBeNull();
 
     isOffline.set(false);
     fixture.detectChanges();
@@ -69,4 +70,40 @@ describe('OfflineBanner', () => {
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.getAttribute('aria-atomic')).toBe('true');
   });
+
+  it('should translate the offline message when the language changes', async () => {
+    const transloco = TestBed.inject(TranslocoService);
+
+    isOffline.set(true);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    transloco.setActiveLang('de');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const banner = fixture.nativeElement.querySelector('.offline-banner');
+
+    expect(banner.textContent.trim()).toBe(
+      'Du bist offline. Einige Funktionen sind vorübergehend nicht verfügbar.'
+    );
+  });
+
+  it('should display the English banner when offline', async () => {
+    isOffline.set(true);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const banner = fixture.nativeElement.querySelector('.offline-banner');
+
+    expect(banner).not.toBeNull();
+    expect(banner.textContent.trim()).toBe(
+      "You're offline. Some features are temporarily unavailable."
+    );
+  });
+
+
 });

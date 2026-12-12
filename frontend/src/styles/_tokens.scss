@@ -106,6 +106,12 @@
 
   --app-color-info-surface: var(--app-blue-50);
   --app-color-info-text: var(--app-blue-800);
+
+  // Application shell dimensions
+  --app-sidebar-width: 16rem;
+  --app-sidebar-collapsed-width: 4.5rem;
+  --app-header-height: 4rem;
+  --app-bottom-navigation-height: 4rem;
 }
 
 // Semantic colors: dark mode
