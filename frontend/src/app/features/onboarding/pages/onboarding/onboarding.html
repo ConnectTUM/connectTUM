@@ -1,0 +1,54 @@
+<section *transloco="let t" aria-labelledby="onboarding-heading">
+  <h1 id="onboarding-heading">{{ t('onboarding.title') }}</h1>
+  <p class="description">{{ t('onboarding.description') }}</p>
+  @if (state().status === 'ready') {
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <fieldset [disabled]="busy()">
+        <div class="field">
+          <label for="degree-program">{{ t('onboarding.program') }}</label>
+          <input pInputText id="degree-program" formControlName="degree_program" maxlength="150" required />
+        </div>
+        <div class="field">
+          <label for="degree-level">{{ t('onboarding.level') }}</label>
+          <select id="degree-level" formControlName="degree_level" required>
+            <option value="">{{ t('onboarding.choose') }}</option>
+            @for (level of levels; track level) {
+              <option [value]="level">{{ t('onboarding.levels.' + level) }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="semester">{{ t('onboarding.semester') }}</label>
+          <select id="semester" formControlName="semester" required>
+            <option [ngValue]="0">{{ t('onboarding.choose') }}</option>
+            @for (semester of semesters; track semester) {
+              <option [ngValue]="semester">{{ semester }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="native-language">{{ t('onboarding.language') }}</label>
+          <input pInputText id="native-language" formControlName="native_language" list="native-languages" maxlength="50" required />
+          <datalist id="native-languages">
+            @for (language of languages; track language) {
+              <option [value]="language"></option>
+            }
+          </datalist>
+        </div>
+      </fieldset>
+      @if (form.touched && form.invalid) {
+        <p class="error" role="alert">{{ t('onboarding.invalid') }}</p>
+      }
+      <button pButton type="submit" [disabled]="busy()" [attr.aria-busy]="busy()">{{ t(busy() ? 'common.loading' : 'onboarding.submit') }}</button>
+    </form>
+  } @else if (state().status === 'loading' || state().status === 'idle') {
+    <p role="status">{{ t('common.loading') }}</p>
+  } @else {
+    <p role="status">{{ t(state().status === 'missing' ? 'onboarding.missing' : 'onboarding.unavailable') }}</p>
+    <button pButton type="button" [disabled]="busy()" (click)="retry()">{{ t('onboarding.retry') }}</button>
+  }
+  @if (errorKey(); as key) {
+    <p class="error" role="alert">{{ t(key) }}</p>
+  }
+  <button pButton type="button" severity="secondary" class="logout" (click)="logout()">{{ t('onboarding.logout') }}</button>
+</section>

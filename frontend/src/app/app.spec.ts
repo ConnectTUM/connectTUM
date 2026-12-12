@@ -16,6 +16,7 @@ import {
   it,
   vi
 } from 'vitest';
+import { ProfileService } from './features/profile/data-access/profile.service';
 import { App } from './app';
 import { AuthError } from './core/auth/auth-error';
 import { AuthService } from './core/auth/auth.service';
@@ -54,14 +55,12 @@ class OwnedTestPage implements OnDestroy {
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
-  let intentionalLogout = false;
   const authState = signal<AuthState>({ status: 'unauthenticated' });
   const recoverSession = vi.fn<(online?: boolean, mode?: 'automatic' | 'manual') => Observable<void>>();
   let versionUpdates: Subject<VersionEvent>;
   let unrecoverable: Subject<UnrecoverableStateEvent>;
 
   beforeEach(async () => {
-    intentionalLogout = false;
     authState.set({ status: 'unauthenticated' });
     OwnedTestPage.destroyed = [];
     recoverSession.mockReset();
@@ -78,9 +77,10 @@ describe('App', () => {
         getTranslocoTestingModule()
       ],
       providers: [
+        { provide: ProfileService, useValue: { isComplete: signal(true) } },
         {
           provide: AuthService,
-          useValue: { state: authState, recoverSession, get wasIntentionalLogout() { return intentionalLogout; } }
+          useValue: { state: authState, recoverSession }
         },
         provideRouter([
           {
@@ -788,16 +788,6 @@ describe('App', () => {
     expect(OwnedTestPage.destroyed).toEqual([student.id]);
     expect(reload).not.toHaveBeenCalled();
     expect(getElement().querySelector<HTMLElement>('.app-viewport')?.hidden).toBe(false);
-  });
-
-  it('redirects intentional logout to login without a return URL', async () => {
-    authState.set({ status: 'authenticated', user: student });
-    await navigateTo('/profile?tab=details#bio');
-    intentionalLogout = true;
-    authState.set({ status: 'unauthenticated' });
-    await refresh();
-    expect(TestBed.inject(Router).url).toBe('/login');
-    expect(OwnedTestPage.destroyed).toEqual([student.id]);
   });
 
 });

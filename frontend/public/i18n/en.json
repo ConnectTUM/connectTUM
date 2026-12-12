@@ -167,5 +167,30 @@
       "retryCooldown": "The service is temporarily limiting requests. Please wait before trying again.",
       "retryBlocked": "Session recovery is blocked. Go to login or contact support if the problem persists."
     }
+  },
+  "onboarding": {
+    "title": "Complete your profile",
+    "description": "Tell us a little about your studies to get started. All fields are required.",
+    "program": "Degree program",
+    "level": "Degree level",
+    "semester": "Semester",
+    "language": "Native language",
+    "choose": "Select an option",
+    "submit": "Continue",
+    "invalid": "Please complete all fields correctly.",
+    "incomplete": "Your profile is still incomplete.",
+    "error": "Unable to save or load your profile. Please try again.",
+    "cooldown": "Please wait before trying again.",
+    "offline": "You are offline. Reconnect and try again.",
+    "missing": "Your profile could not be found.",
+    "unavailable": "Your profile is temporarily unavailable.",
+    "retry": "Retry",
+    "logout": "Log out",
+    "levels": {
+      "Bachelor": "Bachelor",
+      "Master": "Master",
+      "Doctorate": "Doctorate",
+      "Other": "Other"
+    }
   }
 }

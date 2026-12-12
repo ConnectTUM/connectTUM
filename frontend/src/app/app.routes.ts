@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/guards/auth.guard';
 import { guestGuard } from './core/auth/guards/guest.guard';
+import { onboardingGuard, profileRequiredGuard } from './features/onboarding/guards/onboarding.guard';
 import { adminGuard } from './core/auth/guards/admin.guard';
 
 @Component({
@@ -22,6 +23,12 @@ export const routes: Routes = [
       import('./features/auth/components/auth-layout/auth-layout')
         .then(m => m.AuthLayout),
     children: [
+      {
+        path: 'onboarding',
+        canActivate: [authGuard, onboardingGuard],
+        data: { access: 'authenticated', onboarding: true },
+        loadComponent: () => import('./features/onboarding/pages/onboarding/onboarding').then(m => m.Onboarding)
+      },
       {
         path: 'login',
         canActivate: [guestGuard],
@@ -52,9 +59,10 @@ export const routes: Routes = [
     children: [
       {
         path: 'discover/study',
-        canActivate: [authGuard],
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
           access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.studyGroups'
         },
         loadComponent: () =>
@@ -63,9 +71,10 @@ export const routes: Routes = [
       },
       {
         path: 'discover/language',
-        canActivate: [authGuard],
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
           access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.languagePractice'
         },
         loadComponent: () =>
@@ -74,9 +83,10 @@ export const routes: Routes = [
       },
       {
         path: 'groups',
-        canActivate: [authGuard],
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
           access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.myGroups'
         },
         loadComponent: () =>
@@ -85,9 +95,10 @@ export const routes: Routes = [
       },
       {
         path: 'profile',
-        canActivate: [authGuard],
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
           access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.profile'
         },
         loadComponent: () =>
@@ -96,9 +107,10 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
-        canActivate: [authGuard],
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
           access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.settings'
         },
         loadComponent: () =>

@@ -20,6 +20,7 @@ import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
 import { LanguageService } from './core/i18n/language.service';
 import { AuthLifecycleService } from './core/auth/auth-lifecycle.service';
 import { AuthService } from './core/auth/auth.service';
+import { ProfileService } from './features/profile/data-access/profile.service';
 import { authInterceptor } from './core/auth/auth.interceptor';
 
 declare const PRIMEUI_LICENSE_KEY: string;
@@ -46,6 +47,7 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(() => {
       inject(AuthLifecycleService);
+      inject(ProfileService).start();
       inject(AuthService).restoreSession().subscribe({
         error: () => {
           // Recovery remains available through lifecycle events.

@@ -1,0 +1,23 @@
+@use '../../../auth/auth-form';
+
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--app-space-4);
+}
+
+select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--app-space-2);
+  border: 1px solid var(--p-inputtext-border-color);
+  border-radius: var(--p-inputtext-border-radius);
+  background: var(--p-inputtext-background);
+  color: var(--p-inputtext-color);
+  font: inherit;
+}
+
+.logout { margin-top: var(--app-space-4); }

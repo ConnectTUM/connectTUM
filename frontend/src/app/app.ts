@@ -3,6 +3,8 @@ import { Component, computed, DestroyRef, effect, inject, signal, untracked } fr
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationCancellationCode, NavigationStart, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { finalize } from 'rxjs';
+import { isProfilePending } from './features/onboarding/guards/onboarding.guard';
+import { ProfileService } from './features/profile/data-access/profile.service';
 import { AuthError } from './core/auth/auth-error';
 import { AuthService } from './core/auth/auth.service';
 import { resolveReturnUrl } from './core/auth/return-url';
@@ -21,6 +23,9 @@ export class App {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly profiles = inject(ProfileService);
+  private readonly activeOnboarding = signal(false);
+  private readonly profileRequired = signal(false);
   private readonly router = inject(Router);
   protected readonly network = inject(NetworkService);
 
@@ -36,7 +41,8 @@ export class App {
     return access !== null && (
       state.status !== 'authenticated' ||
       state.user.id !== this.protectedOwnerId() ||
-      (access === 'admin' && state.user.role !== 'admin')
+      (access === 'admin' && state.user.role !== 'admin') ||
+      (this.profileRequired() && state.user.role === 'student' && !this.profiles.isComplete())
     );
   });
 
@@ -48,6 +54,10 @@ export class App {
     const status = this.auth.state().status;
 
     if (status === 'initializing') return status;
+    const state = this.auth.state();
+    if (state.status === 'authenticated' && state.user.role === 'student' &&
+      !this.profiles.isComplete() && isProfilePending(this.profiles.state()) &&
+      (this.router.currentNavigation() || this.profileRequired())) return 'initializing';
     if (status === 'unavailable' && (this.pendingDestination() !== null || this.activeAccess() !== null)) return status;
     return null;
   });
@@ -71,6 +81,8 @@ export class App {
         } else if (this.activeAccess() === null && state.status === 'authenticated') {
           this.protectedOwnerId.set(state.user.id);
         }
+        this.activeOnboarding.set(route.data['onboarding'] === true);
+        this.profileRequired.set(route.data['profileRequired'] === true);
         this.activeGuest.set(route.data['guestOnly'] === true);
         this.activeAccess.set(access);
         this.activeDestination.set(event.urlAfterRedirects);
@@ -81,7 +93,7 @@ export class App {
         event.code === NavigationCancellationCode.GuardRejected &&
         this.auth.state().status === 'unavailable'
       ) {
-        this.pendingDestination.set(resolveReturnUrl(event.url));
+        this.pendingDestination.set(this.safeDestination(event.url));
       }
     });
 
@@ -144,10 +156,19 @@ export class App {
       if (state.status === 'unauthenticated') {
         untracked(() => {
           void this.router.navigate(['/login'], {
-            queryParams: { returnUrl: resolveReturnUrl(destination) },
+            queryParams: { returnUrl: this.safeDestination(destination) },
             replaceUrl: true
           });
         });
+      } else if (state.status === 'authenticated' && this.activeOnboarding() &&
+        (state.user.role === 'admin' || this.profiles.isComplete())) {
+        untracked(() => { void this.router.navigateByUrl(this.safeDestination(destination), { replaceUrl: true }); });
+      } else if (state.status === 'authenticated' && this.profileRequired() &&
+        state.user.role === 'student' && !this.profiles.isComplete() &&
+        !isProfilePending(this.profiles.state())) {
+        untracked(() => { void this.router.navigate(['/onboarding'], {
+          queryParams: { returnUrl: this.safeDestination(destination) }, replaceUrl: true
+        }); });
       } else if (access === 'admin' && state.status === 'authenticated' && state.user.role !== 'admin') {
         untracked(() => {
           void this.router.navigateByUrl('/discover/study', { replaceUrl: true });
@@ -156,9 +177,17 @@ export class App {
     });
   }
 
+  private safeDestination(destination: string): string {
+    const tree = this.router.parseUrl(destination);
+    if (destination.split(/[?#]/)[0] === '/onboarding') {
+      return resolveReturnUrl(tree.queryParamMap.get('returnUrl'));
+    }
+    return resolveReturnUrl(destination);
+  }
+
   private async replaceProtectedTree(destination: string): Promise<void> {
     this.replacingProtectedTree.set(true);
-    const target = resolveReturnUrl(destination);
+    const target = this.safeDestination(destination);
     try {
       // Leave the protected route tree entirely before entering it again.
       const left = await this.router.navigateByUrl('/__session-transition', {
@@ -201,7 +230,7 @@ export class App {
   }
 
   private reloadProtectedDestination(destination: string): void {
-    const target = resolveReturnUrl(destination);
+    const target = this.safeDestination(destination);
     try {
       this.document.defaultView?.location.replace(target);
     } catch (error: unknown) {
@@ -229,7 +258,7 @@ export class App {
   }
 
   protected goToLogin(): void {
-    const returnUrl = resolveReturnUrl(this.pendingDestination() ?? this.activeDestination());
+    const returnUrl = this.safeDestination(this.pendingDestination() ?? this.activeDestination());
     this.pendingDestination.set(null);
     void this.router.navigate(['/login'], {
       queryParams: { returnUrl },

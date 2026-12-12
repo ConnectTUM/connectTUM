@@ -1,3 +1,5 @@
+import { ProfileService } from './features/profile/data-access/profile.service';
+import { ProfileState } from './features/profile/data-access/profile-state';
 import { AuthState } from './core/auth/auth-state';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -24,7 +26,18 @@ import { LanguageService } from './core/i18n/language.service';
 describe('Application routing', () => {
   const user = { id: 'student', email: 'student@tum.de', role: 'admin' as const, status: 'active' as const, suspended_until: null };
   const authState = signal<AuthState>({ status: 'authenticated', user });
+  const complete = signal(true);
+  const readyProfile = {
+      id: 'student', first_name: 'Test', last_name: 'Student',
+      degree_program: 'Informatics', degree_level: 'Bachelor', semester: 3,
+      native_language: 'German', bio: null, academic_goals: null, learning_languages: null,
+      created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+      is_complete: true
+    };
+  const profileState = signal<ProfileState>({ status: 'ready', profile: readyProfile });
   beforeEach(async () => {
+    complete.set(true);
+    profileState.set({ status: 'ready', profile: readyProfile });
     authState.set({ status: 'authenticated', user });
     localStorage.setItem('connecttum.theme', 'system');
     localStorage.setItem('connecttum.language', 'en');
@@ -49,11 +62,27 @@ describe('Application routing', () => {
         provideRouter(routes),
         { provide: AuthApiService, useValue: { register: vi.fn(), resendCode: vi.fn() } },
         { provide: AuthService, useValue: { state: authState,
+            currentUser: computed(() => {
+              const state = authState();
+              return state.status === 'authenticated' ? state.user : null;
+            }),
+            sessionGeneration: 1,
+            requestLogout: vi.fn(),
             isAdmin: computed(() => {
               const state = authState();
               return state.status === 'authenticated' && state.user.role === 'admin';
             }),
             login: vi.fn(), verifyEmail: vi.fn() } },
+        {
+          provide: ProfileService,
+          useValue: {
+            isComplete: complete.asReadonly(),
+            state: profileState.asReadonly(),
+            profile: signal(null).asReadonly(),
+            retryProfile: vi.fn(),
+            updateProfile: vi.fn()
+          }
+        },
         {
           provide: SidebarService,
           useValue: {
@@ -934,6 +963,42 @@ describe('Application routing', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(destination, AppShell);
     expect(TestBed.inject(Router).url).toBe('/discover/study');
+  });
+
+  it.each(['/discover/study', '/discover/language', '/groups', '/profile', '/settings'])('redirects incomplete students from %s to onboarding', async destination => {
+    authState.set({ status: 'authenticated', user: { ...user, role: 'student' } });
+    complete.set(false);
+    profileState.set({ status: 'ready', profile: { ...readyProfile, is_complete: false, semester: null } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AuthLayout);
+    const router = TestBed.inject(Router);
+    expect(router.url.split('?')[0]).toBe('/onboarding');
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(destination);
+    expect(harness.routeNativeElement?.querySelector('app-onboarding')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-sidebar')).toBeNull();
+  });
+
+  it('allows a complete student to access the shell', async () => {
+    authState.set({ status: 'authenticated', user: { ...user, role: 'student' } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/groups', AppShell);
+    expect(TestBed.inject(Router).url).toBe('/groups');
+  });
+
+  it.each(['student', 'admin'] as const)('redirects an eligible %s away from onboarding', async role => {
+    authState.set({ status: 'authenticated', user: { ...user, role } });
+    complete.set(role === 'student');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/onboarding?returnUrl=%2Fgroups', AppShell);
+    expect(TestBed.inject(Router).url).toBe('/groups');
+  });
+
+  it('allows an incomplete administrator to access administrative pages', async () => {
+    complete.set(false);
+    profileState.set({ status: 'ready', profile: { ...readyProfile, is_complete: false, semester: null } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/reports', AppShell);
+    expect(TestBed.inject(Router).url).toBe('/admin/reports');
   });
 
   it('preserves the destination in authentication links', async () => {

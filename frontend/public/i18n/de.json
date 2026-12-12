@@ -167,5 +167,30 @@
       "retryCooldown": "Der Dienst begrenzt vorübergehend die Anfragen. Bitte warte, bevor du es erneut versuchst.",
       "retryBlocked": "Die Sitzungswiederherstellung ist blockiert. Gehe zur Anmeldung oder kontaktiere den Support, falls das Problem weiterhin besteht."
     }
+  },
+  "onboarding": {
+    "title": "Vervollständige dein Profil",
+    "description": "Erzähl uns etwas über dein Studium. Alle Felder sind Pflichtfelder.",
+    "program": "Studiengang",
+    "level": "Abschlussart",
+    "semester": "Semester",
+    "language": "Muttersprache",
+    "choose": "Bitte auswählen",
+    "submit": "Weiter",
+    "invalid": "Bitte fülle alle Felder korrekt aus.",
+    "incomplete": "Dein Profil ist noch unvollständig.",
+    "error": "Dein Profil konnte nicht gespeichert oder geladen werden. Versuche es erneut.",
+    "cooldown": "Bitte warte, bevor du es erneut versuchst.",
+    "offline": "Du bist offline. Stelle die Verbindung wieder her.",
+    "missing": "Dein Profil wurde nicht gefunden.",
+    "unavailable": "Dein Profil ist vorübergehend nicht verfügbar.",
+    "retry": "Erneut versuchen",
+    "logout": "Abmelden",
+    "levels": {
+      "Bachelor": "Bachelor",
+      "Master": "Master",
+      "Doctorate": "Promotion",
+      "Other": "Sonstiges"
+    }
   }
 }
