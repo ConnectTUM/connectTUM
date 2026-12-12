@@ -1,5 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MenuItem } from 'primeng/api';
@@ -11,7 +10,6 @@ import { PageTitleService } from '../../services/page-title.service';
 @Component({
   selector: 'app-header',
   imports: [
-    RouterLink,
     TranslocoDirective,
     MenuModule,
     TooltipModule
@@ -24,8 +22,38 @@ export class Header {
   private readonly transloco = inject(TranslocoService);
 
   readonly isAdmin = input(false);
+  readonly logoutRequested = output<void>();
 
   protected readonly titleKey = this.pageTitleService.titleKey;
+
+  private readonly accountMenuLabels = toSignal(
+    this.transloco.selectTranslate(['navigation.profile', 'common.logout']),
+    {
+      initialValue: [] as string[]
+    }
+  );
+
+  protected readonly accountMenuItems = computed<MenuItem[]>(() => {
+    const labels = this.accountMenuLabels();
+
+    if (labels.length !== 2) {
+      return [];
+    }
+
+    return [
+      {
+        label: labels[0],
+        icon: 'pi pi-user',
+        routerLink: '/profile'
+      },
+      { separator: true },
+      {
+        label: labels[1],
+        icon: 'pi pi-sign-out',
+        command: () => this.logoutRequested.emit()
+      }
+    ];
+  });
 
   private readonly administrationMenuLabels = toSignal(
     this.transloco.selectTranslate([

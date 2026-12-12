@@ -54,12 +54,14 @@ class OwnedTestPage implements OnDestroy {
 
 describe('App', () => {
   let fixture: ComponentFixture<App>;
+  let intentionalLogout = false;
   const authState = signal<AuthState>({ status: 'unauthenticated' });
   const recoverSession = vi.fn<(online?: boolean, mode?: 'automatic' | 'manual') => Observable<void>>();
   let versionUpdates: Subject<VersionEvent>;
   let unrecoverable: Subject<UnrecoverableStateEvent>;
 
   beforeEach(async () => {
+    intentionalLogout = false;
     authState.set({ status: 'unauthenticated' });
     OwnedTestPage.destroyed = [];
     recoverSession.mockReset();
@@ -78,7 +80,7 @@ describe('App', () => {
       providers: [
         {
           provide: AuthService,
-          useValue: { state: authState, recoverSession }
+          useValue: { state: authState, recoverSession, get wasIntentionalLogout() { return intentionalLogout; } }
         },
         provideRouter([
           {
@@ -786,6 +788,16 @@ describe('App', () => {
     expect(OwnedTestPage.destroyed).toEqual([student.id]);
     expect(reload).not.toHaveBeenCalled();
     expect(getElement().querySelector<HTMLElement>('.app-viewport')?.hidden).toBe(false);
+  });
+
+  it('redirects intentional logout to login without a return URL', async () => {
+    authState.set({ status: 'authenticated', user: student });
+    await navigateTo('/profile?tab=details#bio');
+    intentionalLogout = true;
+    authState.set({ status: 'unauthenticated' });
+    await refresh();
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(OwnedTestPage.destroyed).toEqual([student.id]);
   });
 
 });

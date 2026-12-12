@@ -16,7 +16,7 @@
   </aside>
 
   <header class="shell-header">
-    <app-header [isAdmin]="isAdmin()" />
+    <app-header [isAdmin]="isAdmin()" (logoutRequested)="logout()" />
   </header>
 
   <main

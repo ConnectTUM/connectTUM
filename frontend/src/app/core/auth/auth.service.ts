@@ -91,6 +91,22 @@ export class AuthService {
     () => this.currentUser()?.role === 'admin'
   );
 
+  private intentionalLogout = false;
+
+  get wasIntentionalLogout(): boolean {
+    return this.intentionalLogout;
+  }
+
+  requestLogout(): void {
+    if (!this.isAuthenticated()) return;
+
+    this.logout().subscribe({
+      error: () => {
+        // Failed logout cleanup remains pending for subsequent recovery.
+      }
+    });
+  }
+
   private generation = 0;
   private sessionUserId: string | null = null;
 
@@ -193,6 +209,7 @@ export class AuthService {
       const token = this.accessToken?.value ?? null;
 
       this.pendingLogout.markPending();
+      this.intentionalLogout = true;
       this.clearSession();
       this.reconciliationPending = false;
       this.coordinator.publish('session-ended');
@@ -822,6 +839,7 @@ export class AuthService {
 
         this.resetRefreshRestrictions();
 
+        this.intentionalLogout = false;
         this.authState.set({
           status: 'authenticated',
           user,

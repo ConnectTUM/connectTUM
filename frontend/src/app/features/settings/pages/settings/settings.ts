@@ -1,10 +1,12 @@
 import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../../../core/auth/auth.service';
 import {
   TranslocoDirective,
   TranslocoService
 } from '@jsverse/transloco';
+import { ButtonModule } from 'primeng/button';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { map } from 'rxjs';
 import {
@@ -26,12 +28,19 @@ interface PreferenceOption<T> {
   imports: [
     FormsModule,
     TranslocoDirective,
-    SelectButtonModule
+    SelectButtonModule,
+    ButtonModule
   ],
   templateUrl: './settings.html',
   styleUrl: './settings.scss'
 })
 export class Settings {
+  private readonly auth = inject(AuthService);
+
+  protected logout(): void {
+    this.auth.requestLogout();
+  }
+
   private readonly themeService = inject(ThemeService);
   private readonly languageService = inject(LanguageService);
   private readonly transloco = inject(TranslocoService);

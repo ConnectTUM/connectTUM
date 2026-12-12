@@ -77,6 +77,7 @@
     "skipToMainContent": "Skip to main content"
   },
   "header": {
+    "accountMenu": "Account menu",
     "viewProfile": "View your profile",
     "administrationMenu": "Administration menu"
   },
@@ -93,6 +94,10 @@
     "language": {
       "description": "Choose your preferred application language.",
       "applicationLanguage": "Application language"
+    },
+    "account": {
+      "title": "Account",
+      "description": "Log out of your ConnectTUM account."
     }
   },
   "auth": {

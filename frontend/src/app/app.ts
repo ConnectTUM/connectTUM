@@ -100,6 +100,7 @@ export class App {
       if (this.activeAccess() !== null && state.status === 'authenticated' &&
         state.user.id !== this.protectedOwnerId()) return;
       if (status !== 'authenticated' && status !== 'unauthenticated') return;
+      if (status === 'unauthenticated' && this.auth.wasIntentionalLogout && this.activeAccess() !== null) return;
 
       untracked(() => {
         this.pendingDestination.set(null);
@@ -127,6 +128,14 @@ export class App {
       if (state.status === 'authenticated' && state.user.id !== this.protectedOwnerId()) {
         const target = this.pendingDestination() ?? destination;
         untracked(() => { void this.replaceProtectedTree(target); });
+        return;
+      }
+
+      if (state.status === 'unauthenticated' && this.auth.wasIntentionalLogout) {
+        untracked(() => {
+          this.pendingDestination.set(null);
+          void this.router.navigateByUrl('/login', { replaceUrl: true });
+        });
         return;
       }
 
@@ -160,7 +169,7 @@ export class App {
         const state = this.auth.state();
         if (state.status === 'unauthenticated') {
           await this.router.navigate(['/login'], {
-            queryParams: { returnUrl: target },
+            queryParams: this.auth.wasIntentionalLogout ? {} : { returnUrl: target },
             replaceUrl: true
           });
         } else {

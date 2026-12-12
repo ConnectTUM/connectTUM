@@ -299,7 +299,7 @@ describe('Application routing', () => {
     ).toBe('My Groups');
   });
 
-  it('should navigate to the profile page through the header profile link', async () => {
+  it('should navigate to the profile page through the header account menu', async () => {
     const harness = await RouterTestingHarness.create();
     const router = TestBed.inject(Router);
 
@@ -307,11 +307,17 @@ describe('Application routing', () => {
 
     const profileLink =
       harness.routeNativeElement
-        ?.querySelector<HTMLAnchorElement>('.header-profile');
+        ?.querySelector<HTMLButtonElement>('.header-profile');
 
     expect(profileLink).not.toBeNull();
 
     profileLink!.click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const link = document.body.querySelector<HTMLAnchorElement>('a[href="/profile"]');
+    expect(link).not.toBeNull();
+    link!.click();
 
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -427,19 +433,25 @@ describe('Application routing', () => {
     ).toBe('/groups');
   });
 
-  it('should update the bottom navigation when navigating through the header profile link', async () => {
+  it('should update the bottom navigation when navigating through the header account menu', async () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/discover/study', AppShell);
 
     const profileLink =
-      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+      harness.routeNativeElement?.querySelector<HTMLButtonElement>(
         '.header-profile'
       );
 
     expect(profileLink).not.toBeNull();
 
     profileLink!.click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const link = document.body.querySelector<HTMLAnchorElement>('a[href="/profile"]');
+    expect(link).not.toBeNull();
+    link!.click();
 
     await harness.fixture.whenStable();
     harness.detectChanges();

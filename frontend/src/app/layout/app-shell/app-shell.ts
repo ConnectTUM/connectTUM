@@ -26,6 +26,10 @@ export class AppShell {
 
   readonly isAdmin = this.auth.isAdmin;
 
+  protected logout(): void {
+    this.auth.requestLogout();
+  }
+
   protected skipToMainContent(
     event: MouseEvent,
     mainContent: HTMLElement

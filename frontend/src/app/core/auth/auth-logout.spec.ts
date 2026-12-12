@@ -818,4 +818,26 @@ describe('AuthService logout', () => {
     });
   });
 
+  it('tracks intentional logout immediately and resets intent on login', () => {
+    completeLogin();
+    expect(service.wasIntentionalLogout).toBe(false);
+    service.requestLogout();
+    expect(service.wasIntentionalLogout).toBe(true);
+    expect(service.isAuthenticated()).toBe(false);
+    service.requestLogout();
+    completeLogout();
+    httpTesting.expectNone(`${baseUrl}/logout`);
+    completeLogin();
+    expect(service.wasIntentionalLogout).toBe(false);
+  });
+
+  it('retains local logout intent when backend cleanup fails', () => {
+    completeLogin();
+    service.requestLogout();
+    failLogout();
+    expect(service.wasIntentionalLogout).toBe(true);
+    expect(service.state().status).toBe('unauthenticated');
+    expect(storage.has(storageKey)).toBe(true);
+  });
+
 });

@@ -56,9 +56,9 @@ describe('Header', () => {
       ?.textContent?.trim();
   }
 
-  function getProfileLink(): HTMLAnchorElement {
+  function getAccountTrigger(): HTMLButtonElement {
     return getElement()
-      .querySelector<HTMLAnchorElement>('.header-profile')!;
+      .querySelector<HTMLButtonElement>('.header-profile')!;
   }
 
   it('should create', () => {
@@ -104,41 +104,46 @@ describe('Header', () => {
     expect(getElement().querySelector('h1')).toBeNull();
   });
 
-  it('should render a profile link', () => {
-    expect(getProfileLink()).not.toBeNull();
+  it('should render a account menu', () => {
+    expect(getAccountTrigger()).not.toBeNull();
   });
 
-  it('should link to the profile page', () => {
+  it('should render a native account menu button', () => {
     expect(
-      getProfileLink().getAttribute('href')
-    ).toBe('/profile');
+      getAccountTrigger().getAttribute('type')
+    ).toBe('button');
   });
 
-  it('should provide an accessible profile link label', () => {
+  it('should provide an accessible account menu label', () => {
     expect(
-      getProfileLink().getAttribute('aria-label')
-    ).toBe('View your profile');
+      getAccountTrigger().getAttribute('aria-label')
+    ).toBe('Account menu');
   });
 
-  it('should display a user icon inside the profile link', () => {
+  it('should display a user icon inside the account menu', () => {
     expect(
-      getProfileLink().querySelector('.pi.pi-user')
+      getAccountTrigger().querySelector('.pi.pi-user')
     ).not.toBeNull();
   });
 
   it('should hide the decorative profile icon from assistive technologies', () => {
     expect(
-      getProfileLink()
+      getAccountTrigger()
         .querySelector('i')
         ?.getAttribute('aria-hidden')
     ).toBe('true');
   });
 
-  it('should navigate to the profile page when the profile link is clicked', async () => {
+  it('should navigate to the profile page when the account menu is clicked', async () => {
     const router = TestBed.inject(Router);
 
-    getProfileLink().click();
-
+    getAccountTrigger().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const link = document.body.querySelector<HTMLAnchorElement>('a[href="/profile"]');
+    expect(link).not.toBeNull();
+    link!.click();
     await fixture.whenStable();
 
     expect(router.url).toBe('/profile');
@@ -156,7 +161,7 @@ describe('Header', () => {
     expect(getTitle()).toBe('Lerngruppen');
   });
 
-  it('should translate the profile link label when the language changes', async () => {
+  it('should translate the account menu label when the language changes', async () => {
     const transloco = TestBed.inject(TranslocoService);
 
     transloco.setActiveLang('de');
@@ -166,8 +171,8 @@ describe('Header', () => {
     fixture.detectChanges();
 
     expect(
-      getProfileLink().getAttribute('aria-label')
-    ).toBe('Dein Profil ansehen');
+      getAccountTrigger().getAttribute('aria-label')
+    ).toBe('Kontomenü');
   });
 
   it('should display subsequent page titles in the active language', async () => {
@@ -204,8 +209,8 @@ describe('Header', () => {
     expect(getTitle()).toBe('Study Groups');
 
     expect(
-      getProfileLink().getAttribute('aria-label')
-    ).toBe('View your profile');
+      getAccountTrigger().getAttribute('aria-label')
+    ).toBe('Account menu');
   });
 
   it('should not render the administration menu for regular users', () => {
@@ -258,12 +263,12 @@ describe('Header', () => {
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('should preserve the profile link for administrators', () => {
+  it('should preserve the account menu for administrators', () => {
     fixture.componentRef.setInput('isAdmin', true);
     fixture.detectChanges();
 
-    expect(getProfileLink()).not.toBeNull();
-    expect(getProfileLink().getAttribute('href')).toBe('/profile');
+    expect(getAccountTrigger()).not.toBeNull();
+    expect(getAccountTrigger().getAttribute('type')).toBe('button');
   });
 
   it('should preserve the current page title for administrators', () => {
@@ -315,7 +320,7 @@ describe('Header', () => {
     fixture.detectChanges();
 
     const menu: Menu = fixture.debugElement
-      .query(By.directive(Menu))
+      .query(By.css('.header-administration p-menu'))
       .componentInstance;
 
     expect(menu.model()).toHaveLength(1);
@@ -329,7 +334,7 @@ describe('Header', () => {
     fixture.detectChanges();
 
     const menu: Menu = fixture.debugElement
-      .query(By.directive(Menu))
+      .query(By.css('.header-administration p-menu'))
       .componentInstance;
 
     const items = menu.model()?.[0].items;
@@ -352,7 +357,7 @@ describe('Header', () => {
     fixture.detectChanges();
 
     const menu: Menu = fixture.debugElement
-      .query(By.directive(Menu))
+      .query(By.css('.header-administration p-menu'))
       .componentInstance;
 
     expect(
@@ -376,7 +381,7 @@ describe('Header', () => {
     fixture.detectChanges();
 
     const menu: Menu = fixture.debugElement
-      .query(By.directive(Menu))
+      .query(By.css('.header-administration p-menu'))
       .componentInstance;
 
     expect(menu.model()?.[0].label).toBe('Administration');
@@ -387,6 +392,22 @@ describe('Header', () => {
       'Meldungen',
       'Feedback'
     ]);
+  });
+
+  it('should provide translated account menu items and emit logout', async () => {
+    const menu: Menu = fixture.debugElement.query(By.directive(Menu)).componentInstance;
+    expect(menu.model()?.map(item => item.label)).toEqual(['Profile', undefined, 'Log out']);
+    expect(menu.model()?.[0].routerLink).toBe('/profile');
+    expect(menu.model()?.[1].separator).toBe(true);
+    let requests = 0;
+    component.logoutRequested.subscribe(() => requests++);
+    menu.model()?.[2].command?.({});
+    expect(requests).toBe(1);
+    TestBed.inject(TranslocoService).setActiveLang('de');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(menu.model()?.map(item => item.label)).toEqual(['Profil', undefined, 'Abmelden']);
   });
 
 });
