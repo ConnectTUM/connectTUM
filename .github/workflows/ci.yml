@@ -101,6 +101,12 @@ jobs:
       - name: Check backend health
         run: curl --fail --retry-all-errors --retry 10 --retry-delay 2 http://127.0.0.1:8000/api/health
 
+      - name: Check frontend availability
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 --max-time 10 http://127.0.0.1:4200/
+
+      - name: Check frontend proxy connectivity
+        run: curl --fail --retry 30 --retry-all-errors --retry-delay 3 --max-time 10 http://127.0.0.1:4200/api/health
+
       - name: Show container logs
         if: failure()
         run: docker compose logs --no-color

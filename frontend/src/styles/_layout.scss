@@ -1,0 +1,46 @@
+@use 'mixins' as m;
+
+:root {
+  --app-content-max-width: 90rem;
+  --app-page-padding: var(--app-space-4);
+
+  @include m.respond-to(md) {
+    --app-page-padding: var(--app-space-6);
+  }
+
+  @include m.respond-to(xl) {
+    --app-page-padding: var(--app-space-8);
+  }
+}
+
+.app-container {
+  width: 100%;
+  max-width: var(--app-content-max-width);
+  margin-inline: auto;
+  padding-inline: var(--app-page-padding);
+}
+
+.app-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-space-4);
+}
+
+.app-cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-3);
+}
+
+.app-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

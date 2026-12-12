@@ -7,6 +7,7 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
+      - /app/.angular
     depends_on:
       - backend
     command: npm run start:docker

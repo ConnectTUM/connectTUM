@@ -1,0 +1,9 @@
+// xs not included because our default styles are mobile first
+$breakpoints: (
+  sm: 640px, //large smartphones
+  md: 768px, //tablets
+  lg: 1024px, // laptops
+  xl: 1280px, //desktops
+  2xl: 1536px, //large desktops
+  3xl: 1920px //extra large desktops
+);

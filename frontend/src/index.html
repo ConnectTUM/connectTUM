@@ -1,13 +1,47 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Frontend</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-</head>
-<body>
-  <app-root></app-root>
-</body>
+  <head>
+    <meta charset="utf-8">
+    <title>ConnectTUM</title>
+    <base href="/">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Connect with fellow TUM students, discover groups, and build meaningful connections.">
+    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <script>
+      (() => {
+        let preference = 'system';
+
+        try {
+          preference = localStorage.getItem('connecttum.theme') ?? 'system';
+        } catch {
+          preference = 'system';
+        }
+
+        const isDark =
+          preference === 'dark' ||
+          (preference !== 'light' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+        document.documentElement.classList.toggle('app-dark', isDark);
+      })();
+    </script>
+    <style>
+      html {
+        background-color: #f8fafc;
+        color-scheme: light;
+      }
+
+      html.app-dark {
+        background-color: #0f172a;
+        color-scheme: dark;
+      }
+    </style>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0056b3">
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+  </head>
+  <body>
+    <app-root></app-root>
+    <noscript>Please enable JavaScript to use ConnectTUM.</noscript>
+  </body>
 </html>
