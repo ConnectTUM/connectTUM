@@ -48,8 +48,15 @@ async def update_profile(
     changes = payload.model_dump(exclude_unset=True)
 
     if role != UserRole.ADMIN and is_profile_complete(profile):
-        required_fields = ("degree_program", "degree_level", "semester", "native_language")
-        if any(field in changes and changes[field] is None for field in required_fields):
+        required_fields = (
+            "degree_program",
+            "degree_level",
+            "semester",
+            "native_language",
+        )
+        if any(
+            field in changes and changes[field] is None for field in required_fields
+        ):
             raise APIError(ErrorCode.REQUIRED_PROFILE_FIELDS_CANNOT_BE_CLEARED)
 
     for field, value in changes.items():

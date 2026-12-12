@@ -43,9 +43,7 @@ def test_blank_required_field(profile, field, value):
     assert ProfileResponse.model_validate(profile).is_complete is False
 
 
-@pytest.mark.parametrize(
-    "field", ["degree_program", "degree_level", "native_language"]
-)
+@pytest.mark.parametrize("field", ["degree_program", "degree_level", "native_language"])
 def test_missing_required_field(profile, field):
     setattr(profile, field, None)
     assert not is_profile_complete(profile)

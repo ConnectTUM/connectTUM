@@ -548,7 +548,9 @@ def test_get_incomplete_profile(client, headers, profile):
     assert response.json()["is_complete"] is False
 
 
-def test_completed_student_cannot_clear_required_field(client, headers, session, profile):
+def test_completed_student_cannot_clear_required_field(
+    client, headers, session, profile
+):
     response = client.patch(
         "/api/v1/profiles/me",
         headers=headers,
@@ -567,14 +569,18 @@ def test_completed_student_cannot_clear_required_field(client, headers, session,
 
 def test_admin_can_clear_required_field(client, headers, user):
     user.role = UserRole.ADMIN
-    response = client.patch("/api/v1/profiles/me", headers=headers, json={"semester": None})
+    response = client.patch(
+        "/api/v1/profiles/me", headers=headers, json={"semester": None}
+    )
     assert response.status_code == 200
     assert response.json()["is_complete"] is False
 
 
 def test_incomplete_student_can_complete_profile(client, headers, profile):
     profile.semester = None
-    response = client.patch("/api/v1/profiles/me", headers=headers, json={"semester": 5})
+    response = client.patch(
+        "/api/v1/profiles/me", headers=headers, json={"semester": 5}
+    )
     assert response.status_code == 200
     assert response.json()["is_complete"] is True
 
@@ -592,7 +598,9 @@ def test_incomplete_student_can_complete_profile(client, headers, profile):
 )
 def test_complete_student_can_edit_required_field(client, headers, field, value):
     response = client.patch(
-        "/api/v1/profiles/me", headers=headers, json={field: value},
+        "/api/v1/profiles/me",
+        headers=headers,
+        json={field: value},
     )
     assert response.status_code == 200
     assert response.json()[field] == value
@@ -622,7 +630,9 @@ def test_onboarding_lifecycle(client, headers, profile, session):
         assert completed.json()[field] == value
 
     rejected = client.patch(
-        "/api/v1/profiles/me", headers=headers, json={"semester": None},
+        "/api/v1/profiles/me",
+        headers=headers,
+        json={"semester": None},
     )
     assert rejected.status_code == 409
     assert rejected.json()["code"] == "REQUIRED_PROFILE_FIELDS_CANNOT_BE_CLEARED"
@@ -635,7 +645,9 @@ def test_onboarding_lifecycle(client, headers, profile, session):
 
 def test_client_cannot_set_profile_completeness(client, headers, session):
     response = client.patch(
-        "/api/v1/profiles/me", headers=headers, json={"is_complete": True},
+        "/api/v1/profiles/me",
+        headers=headers,
+        json={"is_complete": True},
     )
     assert response.status_code == 422
     session.commit.assert_not_awaited()
