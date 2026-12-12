@@ -1,8 +1,9 @@
+import { resolveReturnUrl } from '../../../../core/auth/return-url';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { tumEmailValidators } from '../../validators/tum-email';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -19,6 +20,11 @@ import { getApiErrorCode, isNetworkError, isTimeoutError } from '../../../../cor
 export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  protected get returnUrl(): string | null {
+    const value = this.route.snapshot.queryParamMap.get('returnUrl');
+    return value === null ? null : resolveReturnUrl(value);
+  }
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -44,7 +50,7 @@ export class Login {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.submitting.set(false))
     ).subscribe({
-      next: () => { void this.router.navigateByUrl('/discover/study'); },
+      next: () => { void this.router.navigateByUrl(resolveReturnUrl(this.returnUrl)); },
       error: (error: unknown) => {
         const code = getApiErrorCode(error);
         this.errorKey.set(code ? `auth.errors.${code}` :

@@ -21,3 +21,12 @@ app-update-banner {
 
   overflow: auto;
 }
+
+.app-viewport[hidden] {
+  display: none;
+}
+
+app-session-status {
+  min-height: 0;
+  overflow: auto;
+}

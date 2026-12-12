@@ -151,6 +151,16 @@
       "resent": "If eligible, a new code will be sent.",
       "existingAccount": "If an account already exists with this email address, you will not receive a verification code. Please log in instead."
     },
-    "backToLogin": "Back to login"
+    "backToLogin": "Back to login",
+    "session": {
+      "restoring": "Restoring your session…",
+      "title": "Session temporarily unavailable",
+      "description": "We could not restore your session. Check your connection or try again later.",
+      "retry": "Try again",
+      "retrying": "Trying again…",
+      "login": "Go to login",
+      "retryCooldown": "The service is temporarily limiting requests. Please wait before trying again.",
+      "retryBlocked": "Session recovery is blocked. Go to login or contact support if the problem persists."
+    }
   }
 }

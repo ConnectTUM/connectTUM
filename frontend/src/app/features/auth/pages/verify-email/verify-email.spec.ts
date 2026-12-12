@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -11,7 +11,9 @@ import { getTranslocoTestingModule } from '../../../../shared/testing/transloco-
 describe('VerifyEmail', () => {
   const request = vi.fn();
   const resend = vi.fn();
+  let returnUrl: string | null;
   beforeEach(async () => {
+    returnUrl = null;
     request.mockReset();
     resend.mockReset();
     await TestBed.configureTestingModule({
@@ -22,6 +24,7 @@ describe('VerifyEmail', () => {
 
   async function setup() {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(() => returnUrl);
     const fixture = TestBed.createComponent(VerifyEmail);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -109,5 +112,17 @@ describe('VerifyEmail', () => {
     fill('email', 'student@example.com');
     element.querySelector<HTMLButtonElement>('.auth-links button')!.click();
     expect(resend).not.toHaveBeenCalled();
+  });
+
+  it.each([['/groups?tab=joined#details', '/groups?tab=joined#details'], ['https://example.com', '/discover/study']])('handles return URL %s', async (value, expected) => {
+    returnUrl = value;
+    const response = new Subject<unknown>();
+    request.mockReturnValue(response);
+    const { valid, submit, navigate } = await setup();
+    valid();
+    submit();
+    response.next({});
+    response.complete();
+    expect(navigate).toHaveBeenCalledWith(expected);
   });
 });

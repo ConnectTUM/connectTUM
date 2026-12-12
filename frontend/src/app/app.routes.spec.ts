@@ -1,3 +1,4 @@
+import { AuthState } from './core/auth/auth-state';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -21,7 +22,10 @@ import { ThemeService } from './core/theme/theme.service';
 import { LanguageService } from './core/i18n/language.service';
 
 describe('Application routing', () => {
+  const user = { id: 'student', email: 'student@tum.de', role: 'admin' as const, status: 'active' as const, suspended_until: null };
+  const authState = signal<AuthState>({ status: 'authenticated', user });
   beforeEach(async () => {
+    authState.set({ status: 'authenticated', user });
     localStorage.setItem('connecttum.theme', 'system');
     localStorage.setItem('connecttum.language', 'en');
 
@@ -44,7 +48,7 @@ describe('Application routing', () => {
       providers: [
         provideRouter(routes),
         { provide: AuthApiService, useValue: { register: vi.fn(), resendCode: vi.fn() } },
-        { provide: AuthService, useValue: { login: vi.fn(), verifyEmail: vi.fn() } },
+        { provide: AuthService, useValue: { state: authState, login: vi.fn(), verifyEmail: vi.fn() } },
         {
           provide: SidebarService,
           useValue: {
@@ -72,6 +76,7 @@ describe('Application routing', () => {
   });
 
   it('should render login outside the application shell', async () => {
+    authState.set({ status: 'unauthenticated' });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/login', AuthLayout);
     expect(harness.routeNativeElement?.querySelector('app-login')).not.toBeNull();
@@ -82,6 +87,7 @@ describe('Application routing', () => {
     ['/register', 'app-register'],
     ['/verify-email', 'app-verify-email']
   ])('should render %s outside the application shell', async (url, selector) => {
+    authState.set({ status: 'unauthenticated' });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url, AuthLayout);
     expect(harness.routeNativeElement?.querySelector(selector)).not.toBeNull();
@@ -889,5 +895,41 @@ describe('Application routing', () => {
 
     expect(TestBed.inject(ThemeService).preference()).toBe('dark');
     expect(TestBed.inject(LanguageService).language()).toBe('de');
+  });
+
+  it.each(['/discover/study', '/discover/language', '/groups', '/profile', '/settings', '/admin/reports', '/admin/feedback'])('redirects guests from %s to login', async destination => {
+    authState.set({ status: 'unauthenticated' });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AuthLayout);
+    const router = TestBed.inject(Router);
+    expect(router.url.split('?')[0]).toBe('/login');
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(destination);
+  });
+
+  it.each(['/login', '/register', '/verify-email'])('redirects authenticated users from %s', async destination => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AppShell);
+    expect(TestBed.inject(Router).url).toBe('/discover/study');
+  });
+
+  it.each(['/admin/reports', '/admin/feedback'])('rejects student access to %s', async destination => {
+    authState.set({ status: 'authenticated', user: { ...user, role: 'student' } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AppShell);
+    expect(TestBed.inject(Router).url).toBe('/discover/study');
+  });
+
+  it('preserves the destination in authentication links', async () => {
+    authState.set({ status: 'unauthenticated' });
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const destination = '/groups?tab=joined#details';
+    await harness.navigateByUrl(destination, AuthLayout);
+    for (const page of ['/register', '/verify-email']) {
+      const link = harness.routeNativeElement?.querySelector<HTMLAnchorElement>(`a[href^="${page}?"]`);
+      expect(link).not.toBeNull();
+      const href = link!.getAttribute('href')!;
+      expect(router.parseUrl(href).queryParams['returnUrl']).toBe(destination);
+    }
   });
 });

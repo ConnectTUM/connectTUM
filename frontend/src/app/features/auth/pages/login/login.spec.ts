@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,9 @@ import { getTranslocoTestingModule } from '../../../../shared/testing/transloco-
 
 describe('Login', () => {
   const login = vi.fn();
+  let returnUrl: string | null;
   beforeEach(async () => {
+    returnUrl = null;
     login.mockReset();
     await TestBed.configureTestingModule({
       imports: [Login, getTranslocoTestingModule()],
@@ -19,6 +21,7 @@ describe('Login', () => {
   });
 
   async function setup() {
+    vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(() => returnUrl);
     const fixture = TestBed.createComponent(Login);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -74,5 +77,19 @@ describe('Login', () => {
     fill('login-password', 'password');
     submit();
     expect(element.querySelector('form a[href="/verify-email"]')).not.toBeNull();
+  });
+
+  it.each([['/groups?tab=joined#details', '/groups?tab=joined#details'], ['https://example.com', '/discover/study']])('handles return URL %s', async (value, expected) => {
+    returnUrl = value;
+    const response = new Subject<CurrentUserResponse>();
+    login.mockReturnValue(response);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const { fill, submit } = await setup();
+    fill('login-email', 'student@tum.de');
+    fill('login-password', 'password');
+    submit();
+    response.next({ id: 'student', email: 'student@tum.de', role: 'student', status: 'active', suspended_until: null });
+    response.complete();
+    expect(navigate).toHaveBeenCalledWith(expected);
   });
 });

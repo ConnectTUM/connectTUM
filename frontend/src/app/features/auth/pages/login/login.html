@@ -24,13 +24,13 @@
     @if (errorKey(); as key) {
       <p class="error" role="alert">{{ t(key) }}</p>
       @if (key === 'auth.errors.ACCOUNT_VERIFICATION_REQUIRED') {
-        <a routerLink="/verify-email" [state]="{ email: form.controls.email.value.trim().toLowerCase() }">{{ t('auth.verify.title') }}</a>
+        <a routerLink="/verify-email" [queryParams]="{ returnUrl: returnUrl }" [state]="{ email: form.controls.email.value.trim().toLowerCase() }">{{ t('auth.verify.title') }}</a>
       }
     }
     <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.login.submit') }}</button>
   </form>
   <nav class="auth-links">
-    <a routerLink="/register">{{ t('auth.register.title') }}</a>
-    <a class="verification-link" routerLink="/verify-email" [state]="{ email: form.controls.email.value.trim().toLowerCase() }">{{ t('auth.login.verificationLink') }}</a>
+    <a routerLink="/register" [queryParams]="{ returnUrl: returnUrl }">{{ t('auth.register.title') }}</a>
+    <a class="verification-link" routerLink="/verify-email" [queryParams]="{ returnUrl: returnUrl }" [state]="{ email: form.controls.email.value.trim().toLowerCase() }">{{ t('auth.login.verificationLink') }}</a>
   </nav>
 </section>

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { Subject, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -10,7 +10,9 @@ import { getTranslocoTestingModule } from '../../../../shared/testing/transloco-
 describe('Register', () => {
   const request = vi.fn();
 
+  let returnUrl: string | null;
   beforeEach(async () => {
+    returnUrl = null;
     request.mockReset();
 
     await TestBed.configureTestingModule({
@@ -21,6 +23,7 @@ describe('Register', () => {
 
   async function setup() {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(() => returnUrl);
     const fixture = TestBed.createComponent(Register);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -66,7 +69,7 @@ describe('Register', () => {
     expect(navigate).not.toHaveBeenCalled();
     response.next({});
     response.complete();
-    expect(navigate).toHaveBeenCalledWith('/verify-email', { state: { email: 'student@tum.de' } });
+    expect(navigate).toHaveBeenCalledWith(TestBed.inject(Router).parseUrl('/verify-email'), { state: { email: 'student@tum.de' } });
   });
 
   it('displays a translated backend error and permits retry', async () => {
@@ -78,5 +81,17 @@ describe('Register', () => {
     expect(navigate).not.toHaveBeenCalled();
     submit();
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([['/groups', '/verify-email?returnUrl=%2Fgroups'], ['https://example.com', '/verify-email?returnUrl=%2Fdiscover%2Fstudy']])('handles return URL %s', async (value, expected) => {
+    returnUrl = value;
+    const response = new Subject<unknown>();
+    request.mockReturnValue(response);
+    const { valid, submit, navigate } = await setup();
+    valid();
+    submit();
+    response.next({});
+    response.complete();
+    expect(TestBed.inject(Router).serializeUrl(navigate.mock.calls[0][0] as import('@angular/router').UrlTree)).toBe(expected);
   });
 });

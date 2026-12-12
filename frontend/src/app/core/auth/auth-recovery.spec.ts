@@ -338,6 +338,129 @@ describe('AuthService lifecycle recovery', () => {
     });
   });
 
+  describe('manual recovery', () => {
+    it('bypasses the local cooldown and resets restrictions after success', () => {
+      service.restoreSession().subscribe();
+      failRefreshTemporarily();
+      service.recoverSession(true).subscribe();
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+      service.recoverSession(true, 'manual').subscribe();
+      completeRefresh();
+      service.refreshAccessToken().subscribe();
+      completeRefresh();
+    });
+
+    it.each([
+      { header: '15', delay: 15_000 },
+      { header: '60', delay: 60_000 },
+      { header: 'invalid', delay: 30_000 },
+      { header: null, delay: 30_000 },
+    ])('honors rate limiting with Retry-After $header', ({ header, delay }) => {
+      service.restoreSession().subscribe();
+      httpTesting.expectOne(`${baseUrl}/refresh`).flush(
+        { code: 'AUTH_RATE_LIMITED', detail: 'Rate limited' },
+        {
+          status: 429,
+          statusText: 'Too Many Requests',
+          headers: header === null ? {} : { 'Retry-After': header },
+        }
+      );
+      currentTime += delay - 1;
+      const error = vi.fn();
+      service.recoverSession(true, 'manual').subscribe({ error });
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'REFRESH_COOLDOWN_ACTIVE' })
+      );
+      service.recoverSession(true).subscribe();
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+      currentTime += 1;
+      if (delay < 30_000) {
+        service.recoverSession(true).subscribe();
+        httpTesting.expectNone(`${baseUrl}/refresh`);
+      }
+      service.recoverSession(true, 'manual').subscribe();
+      completeRefresh();
+    });
+
+    it('honors Retry-After on service unavailability', () => {
+      service.restoreSession().subscribe();
+      httpTesting.expectOne(`${baseUrl}/refresh`).flush({}, {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Retry-After': '45' },
+      });
+      const error = vi.fn();
+      service.recoverSession(true, 'manual').subscribe({ error });
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'REFRESH_COOLDOWN_ACTIVE' })
+      );
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+      currentTime += 45_000;
+      service.recoverSession(true, 'manual').subscribe();
+      completeRefresh();
+    });
+
+    it('does not bypass an untrusted-origin restriction', () => {
+      service.restoreSession().subscribe();
+      httpTesting.expectOne(`${baseUrl}/refresh`).flush(
+        { code: 'UNTRUSTED_ORIGIN', detail: 'Untrusted origin' },
+        { status: 403, statusText: 'Forbidden' }
+      );
+      currentTime += 120_000;
+      const error = vi.fn();
+      service.recoverSession(true, 'manual').subscribe({ error });
+      expect(error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ code: 'REFRESH_BLOCKED' })
+      );
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+    });
+
+    it('does not initiate manual recovery offline', () => {
+      service.restoreSession().subscribe();
+      failRefreshTemporarily();
+      service.recoverSession(false, 'manual').subscribe();
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+      expect(service.state()).toEqual({ status: 'unavailable' });
+    });
+
+    it('does not initiate competing manual or automatic recovery', () => {
+      service.restoreSession().subscribe();
+      failRefreshTemporarily();
+      service.recoverSession(true, 'manual').subscribe();
+      const request = httpTesting.expectOne(`${baseUrl}/refresh`);
+      service.recoverSession(true, 'manual').subscribe();
+      service.recoverSession(true).subscribe();
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+      request.flush(renewedResponse);
+      httpTesting.expectOne(`${baseUrl}/me`).flush(studentUser);
+      expect(service.isAuthenticated()).toBe(true);
+    });
+
+    it('prioritizes pending logout during manual recovery', () => {
+      service.restoreSession().subscribe();
+      failRefreshTemporarily();
+      pendingLogout = true;
+      service.recoverSession(true, 'manual').subscribe();
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+      httpTesting.expectOne(`${baseUrl}/logout`).flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+      expect(service.hasPendingLogout()).toBe(false);
+      expect(service.state()).toEqual({ status: 'unauthenticated' });
+    });
+
+    it('does not bypass cooldown for an authenticated session', () => {
+      completeLogin();
+      currentTime += 3_540_000;
+      service.recoverSession(true).subscribe({ error: vi.fn() });
+      failRefreshTemporarily();
+      service.recoverSession(true, 'manual').subscribe();
+      httpTesting.expectNone(`${baseUrl}/refresh`);
+      expect(service.isAuthenticated()).toBe(true);
+    });
+  });
+
   describe('pending logout recovery', () => {
     it('prioritizes pending logout over session restoration', () => {
       pendingLogout = true;

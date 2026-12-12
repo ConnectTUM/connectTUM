@@ -151,6 +151,16 @@
       "resent": "Wenn möglich, wird ein neuer Code gesendet.",
       "existingAccount": "Wenn bereits ein Konto mit dieser E-Mail-Adresse existiert, erhältst du keinen Bestätigungscode. Melde dich in diesem Fall an."
     },
-    "backToLogin": "Zur Anmeldung"
+    "backToLogin": "Zur Anmeldung",
+    "session": {
+      "restoring": "Deine Sitzung wird wiederhergestellt…",
+      "title": "Sitzung vorübergehend nicht verfügbar",
+      "description": "Deine Sitzung konnte nicht wiederhergestellt werden. Prüfe deine Verbindung oder versuche es später erneut.",
+      "retry": "Erneut versuchen",
+      "retrying": "Wird erneut versucht…",
+      "login": "Zur Anmeldung",
+      "retryCooldown": "Der Dienst begrenzt vorübergehend die Anfragen. Bitte warte, bevor du es erneut versuchst.",
+      "retryBlocked": "Die Sitzungswiederherstellung ist blockiert. Gehe zur Anmeldung oder kontaktiere den Support, falls das Problem weiterhin besteht."
+    }
   }
 }

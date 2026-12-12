@@ -20,5 +20,5 @@
   </div>
   @if (resent()) { <p class="notice" role="status">{{ t('auth.verify.resent') }}</p> }
   <p class="notice">{{ t('auth.verify.existingAccount') }}</p>
-  <nav class="auth-links"><a routerLink="/login">{{ t('auth.backToLogin') }}</a></nav>
+  <nav class="auth-links"><a routerLink="/login" [queryParams]="{ returnUrl: returnUrl }">{{ t('auth.backToLogin') }}</a></nav>
 </section>

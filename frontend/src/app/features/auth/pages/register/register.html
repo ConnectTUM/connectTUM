@@ -30,5 +30,5 @@
     @if (errorKey(); as key) { <p class="error" role="alert">{{ t(key) }}</p> }
     <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.register.submit') }}</button>
   </form>
-  <nav class="auth-links"><a routerLink="/login">{{ t('auth.backToLogin') }}</a></nav>
+  <nav class="auth-links"><a routerLink="/login" [queryParams]="{ returnUrl: returnUrl }">{{ t('auth.backToLogin') }}</a></nav>
 </section>

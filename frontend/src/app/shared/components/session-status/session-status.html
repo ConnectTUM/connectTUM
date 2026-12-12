@@ -1,0 +1,33 @@
+<ng-container *transloco="let t">
+  <section class="session-status">
+    <div role="status" aria-live="polite" aria-atomic="true">
+      @if (status() === 'initializing') {
+        <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+        <p>{{ t('auth.session.restoring') }}</p>
+      } @else {
+        <h1>{{ t('auth.session.title') }}</h1>
+        <p>{{ t('auth.session.description') }}</p>
+        @if (retrying()) {
+          <p>{{ t('auth.session.retrying') }}</p>
+        } @else if (retryFeedback() === 'cooldown') {
+          <p>{{ t('auth.session.retryCooldown') }}</p>
+        } @else if (retryFeedback() === 'blocked') {
+          <p>{{ t('auth.session.retryBlocked') }}</p>
+        }
+      }
+    </div>
+    @if (status() === 'unavailable') {
+      <div class="actions">
+        <button pButton type="button"
+          [disabled]="offline() || retrying()"
+          (click)="retry.emit()">
+          {{ t('auth.session.retry') }}
+        </button>
+        <button pButton type="button" severity="secondary"
+          [disabled]="retrying()" (click)="login.emit()">
+          {{ t('auth.session.login') }}
+        </button>
+      </div>
+    }
+  </section>
+</ng-container>

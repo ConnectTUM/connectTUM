@@ -1,4 +1,14 @@
+import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/guards/auth.guard';
+import { guestGuard } from './core/auth/guards/guest.guard';
+import { adminGuard } from './core/auth/guards/admin.guard';
+
+@Component({
+  standalone: true,
+  template: ''
+})
+class SessionTransition {}
 
 export const routes: Routes = [
   {
@@ -14,16 +24,22 @@ export const routes: Routes = [
     children: [
       {
         path: 'login',
+        canActivate: [guestGuard],
+        data: { guestOnly: true },
         loadComponent: () =>
           import('./features/auth/pages/login/login')
             .then(m => m.Login)
       },
       {
         path: 'register',
+        canActivate: [guestGuard],
+        data: { guestOnly: true },
         loadComponent: () => import('./features/auth/pages/register/register').then(m => m.Register)
       },
       {
         path: 'verify-email',
+        canActivate: [guestGuard],
+        data: { guestOnly: true },
         loadComponent: () => import('./features/auth/pages/verify-email/verify-email').then(m => m.VerifyEmail)
       }
     ]
@@ -36,7 +52,9 @@ export const routes: Routes = [
     children: [
       {
         path: 'discover/study',
+        canActivate: [authGuard],
         data: {
+          access: 'authenticated',
           titleKey: 'navigation.studyGroups'
         },
         loadComponent: () =>
@@ -45,7 +63,9 @@ export const routes: Routes = [
       },
       {
         path: 'discover/language',
+        canActivate: [authGuard],
         data: {
+          access: 'authenticated',
           titleKey: 'navigation.languagePractice'
         },
         loadComponent: () =>
@@ -54,7 +74,9 @@ export const routes: Routes = [
       },
       {
         path: 'groups',
+        canActivate: [authGuard],
         data: {
+          access: 'authenticated',
           titleKey: 'navigation.myGroups'
         },
         loadComponent: () =>
@@ -63,7 +85,9 @@ export const routes: Routes = [
       },
       {
         path: 'profile',
+        canActivate: [authGuard],
         data: {
+          access: 'authenticated',
           titleKey: 'navigation.profile'
         },
         loadComponent: () =>
@@ -72,7 +96,9 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
+        canActivate: [authGuard],
         data: {
+          access: 'authenticated',
           titleKey: 'navigation.settings'
         },
         loadComponent: () =>
@@ -81,7 +107,9 @@ export const routes: Routes = [
       },
       {
         path: 'admin/reports',
+        canActivate: [adminGuard],
         data: {
+          access: 'admin',
           titleKey: 'navigation.reports'
         },
         loadComponent: () =>
@@ -90,7 +118,9 @@ export const routes: Routes = [
       },
       {
         path: 'admin/feedback',
+        canActivate: [adminGuard],
         data: {
+          access: 'admin',
           titleKey: 'navigation.feedback'
         },
         loadComponent: () =>
@@ -98,6 +128,11 @@ export const routes: Routes = [
             .then(m => m.Feedback)
       }
     ]
+  },
+  {
+    path: '__session-transition',
+    pathMatch: 'full',
+    component: SessionTransition
   },
   {
     path: '**',

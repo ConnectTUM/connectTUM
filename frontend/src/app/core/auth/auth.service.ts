@@ -127,6 +127,7 @@ export class AuthService {
   private refresh$: Observable<string> | null = null;
 
   private refreshRetryAt = 0;
+  private manualRefreshRetryAt = 0;
   private refreshBlocked = false;
 
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -269,7 +270,10 @@ export class AuthService {
     }
   }
 
-  recoverSession(online = true): Observable<void> {
+  recoverSession(
+    online = true,
+    mode: 'automatic' | 'manual' = 'automatic'
+  ): Observable<void> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
 
@@ -287,18 +291,23 @@ export class AuthService {
 
       this.markExpiredSessionUnavailable();
 
-      if (
-        !online ||
-        this.establishmentInProgress ||
-        this.getRefreshRestriction() !== null
-      ) {
+      const status = this.state().status;
+      const manual = mode === 'manual' && status === 'unavailable';
+
+      if (!online || this.establishmentInProgress) {
         return of(undefined);
       }
 
-      const status = this.state().status;
+      const restriction = this.getRefreshRestriction(manual);
+
+      if (restriction !== null) {
+        return manual
+          ? throwError(() => restriction)
+          : of(undefined);
+      }
 
       if (status === 'initializing' || status === 'unavailable') {
-        return this.restoreSession();
+        return this.restoreSessionInternal(manual);
       }
 
       if (status === 'authenticated') {
@@ -318,6 +327,10 @@ export class AuthService {
   }
 
   restoreSession(): Observable<void> {
+    return this.restoreSessionInternal(false);
+  }
+
+  private restoreSessionInternal(manual: boolean): Observable<void> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
 
@@ -346,7 +359,7 @@ export class AuthService {
         );
       }
 
-      const restriction = this.getRefreshRestriction();
+      const restriction = this.getRefreshRestriction(manual && status === 'unavailable');
 
       if (restriction !== null) {
         return throwError(() => restriction);
@@ -1099,12 +1112,12 @@ export class AuthService {
     this.clearExpirationTimer();
   }
 
-  private getRefreshRestriction(): AuthError | null {
+  private getRefreshRestriction(manual = false): AuthError | null {
     if (this.refreshBlocked) {
       return new AuthError('REFRESH_BLOCKED');
     }
 
-    if (Date.now() < this.refreshRetryAt) {
+    if (Date.now() < (manual ? this.manualRefreshRetryAt : this.refreshRetryAt)) {
       return new AuthError('REFRESH_COOLDOWN_ACTIVE');
     }
 
@@ -1113,6 +1126,7 @@ export class AuthService {
 
   private resetRefreshRestrictions(): void {
     this.refreshRetryAt = 0;
+    this.manualRefreshRetryAt = 0;
     this.refreshBlocked = false;
   }
 
@@ -1156,6 +1170,18 @@ export class AuthService {
     this.refreshRetryAt = Math.max(
       this.refreshRetryAt,
       now + delay
+    );
+
+    // A rate-limit response without a usable Retry-After still
+    // needs a minimum cooldown for manual recovery.
+    const manualDelay = error instanceof HttpErrorResponse &&
+    error.status === 429 && retryAfterSeconds === null
+      ? delay
+      : serverDelay;
+
+    this.manualRefreshRetryAt = Math.max(
+      this.manualRefreshRetryAt,
+      now + manualDelay
     );
   }
 
