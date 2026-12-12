@@ -1,18 +1,23 @@
 :host {
   display: block;
   flex: 1;
+  min-height: 0;
 }
 
 .auth-layout {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
+  min-height: min-content;
+  box-sizing: border-box;
   padding: var(--app-page-padding);
 }
 
 .auth-header {
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
+  margin-bottom: auto;
 }
 
 .language-options {
@@ -43,16 +48,17 @@
   width: 100%;
   max-width: 28rem;
   margin-inline: auto;
-  margin-block: auto;
+  margin-bottom: auto;
   padding-block: var(--app-space-8);
+  flex-shrink: 0;
 
-  @media (min-height: 700px) {
-    padding-block-end: calc(var(--app-space-8) + 8rem);
-  }
+}
 
-  @media (min-height: 700px) and (min-width: 768px) {
-    padding-block-end: calc(var(--app-space-8) + 7rem);
-  }
+// Distribute only spare space; tall forms keep their natural height.
+.auth-layout::after {
+  content: "";
+  flex: 0 1 7rem;
+  min-height: 0;
 }
 
 .auth-brand {

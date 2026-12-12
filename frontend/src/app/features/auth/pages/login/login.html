@@ -5,16 +5,16 @@
     <div class="field">
       <label for="login-email">{{ t('auth.email') }}</label>
       <input pInputText id="login-email" type="email" autocomplete="username" formControlName="email"
-        [readOnly]="submitting()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
-        aria-describedby="login-email-error" />
+             [readOnly]="submitting()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+             aria-describedby="login-email-error" />
       <small id="login-email-error" class="error" aria-live="polite">@if (form.controls.email.touched && form.controls.email.invalid) { {{ t('auth.invalidEmail') }} }</small>
     </div>
     <div class="field">
       <label for="login-password">{{ t('auth.password') }}</label>
       <div class="password-field">
         <input pInputText id="login-password" [type]="showPassword() ? 'text' : 'password'" autocomplete="current-password"
-          formControlName="password" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
-          aria-describedby="login-password-error" />
+               formControlName="password" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+               aria-describedby="login-password-error" />
         <button type="button" class="password-toggle" [attr.aria-label]="t(showPassword() ? 'auth.hidePassword' : 'auth.showPassword')" (click)="showPassword.set(!showPassword())">
           <i class="pi" [class.pi-eye]="!showPassword()" [class.pi-eye-slash]="showPassword()" aria-hidden="true"></i>
         </button>
@@ -23,7 +23,14 @@
     </div>
     @if (errorKey(); as key) {
       <p class="error" role="alert">{{ t(key) }}</p>
+      @if (key === 'auth.errors.ACCOUNT_VERIFICATION_REQUIRED') {
+        <a routerLink="/verify-email" [state]="{ email: form.controls.email.value.trim().toLowerCase() }">{{ t('auth.verify.title') }}</a>
+      }
     }
     <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.login.submit') }}</button>
   </form>
+  <nav class="auth-links">
+    <a routerLink="/register">{{ t('auth.register.title') }}</a>
+    <a class="verification-link" routerLink="/verify-email" [state]="{ email: form.controls.email.value.trim().toLowerCase() }">{{ t('auth.login.verificationLink') }}</a>
+  </nav>
 </section>

@@ -1,7 +1,8 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { tumEmailValidators } from '../../validators/tum-email';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -11,7 +12,7 @@ import { getApiErrorCode, isNetworkError, isTimeoutError } from '../../../../cor
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, TranslocoDirective, ButtonModule, InputTextModule],
+  imports: [ReactiveFormsModule, TranslocoDirective, ButtonModule, InputTextModule, RouterLink],
   templateUrl: './login.html',
   styleUrl: './login.scss'
 })
@@ -25,7 +26,7 @@ export class Login {
   protected readonly showPassword = signal(false);
   protected readonly errorKey = signal<string | null>(null);
   protected readonly form = this.fb.group({
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(255), Validators.pattern(/^[^@]+@(?:my)?tum\.de$/i)]],
+    email: ['', tumEmailValidators],
     password: ['', Validators.required]
   });
 

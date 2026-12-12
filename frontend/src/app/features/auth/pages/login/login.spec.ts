@@ -67,4 +67,12 @@ describe('Login', () => {
     submit();
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Incorrect email or password.');
   });
+  it('shows a contextual verification link for an unverified account', async () => {
+    login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403, error: { code: 'ACCOUNT_VERIFICATION_REQUIRED', detail: 'Verify email' } })));
+    const { element, fill, submit } = await setup();
+    fill('login-email', 'student@tum.de');
+    fill('login-password', 'password');
+    submit();
+    expect(element.querySelector('form a[href="/verify-email"]')).not.toBeNull();
+  });
 });

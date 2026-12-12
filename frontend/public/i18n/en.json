@@ -105,12 +105,13 @@
     "login": {
       "title": "Welcome back",
       "description": "Log in to your account.",
-      "submit": "Log in"
+      "submit": "Log in",
+      "verificationLink": "Haven't verified your email yet?"
     },
     "errors": {
       "REGISTRATION_FAILED": "Something went wrong. Please try again.",
       "VERIFICATION_RESEND_FAILED": "Something went wrong. Please try again.",
-      "INVALID_VERIFICATION_CODE": "Something went wrong. Please try again.",
+      "INVALID_VERIFICATION_CODE": "Invalid or expired verification code.",
       "INVALID_CREDENTIALS": "Incorrect email or password.",
       "MISSING_ACCESS_TOKEN": "Something went wrong. Please try again.",
       "INVALID_ACCESS_TOKEN": "Something went wrong. Please try again.",
@@ -127,6 +128,29 @@
       "DATABASE_UNAVAILABLE": "Something went wrong. Please try again.",
       "unexpected": "Something went wrong. Please try again.",
       "connection": "Check your connection and try again."
-    }
+    },
+    "register": {
+      "title": "Create an account",
+      "description": "Register with your TUM email address.",
+      "submit": "Register",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "invalidName": "Enter a name of up to 100 characters.",
+      "passwordRules": "Use at least 8 characters, including a letter and a digit.",
+      "confirmation": "Confirm password",
+      "confirmationRequired": "Please confirm your password.",
+      "mismatch": "Passwords must match."
+    },
+    "verify": {
+      "title": "Verify your email",
+      "description": "Enter the six-digit verification code sent to your TUM email address, if received.",
+      "submit": "Verify email",
+      "code": "6-digit verification code",
+      "invalidCode": "Enter six digits.",
+      "resend": "Resend code",
+      "resent": "If eligible, a new code will be sent.",
+      "existingAccount": "If an account already exists with this email address, you will not receive a verification code. Please log in instead."
+    },
+    "backToLogin": "Back to login"
   }
 }

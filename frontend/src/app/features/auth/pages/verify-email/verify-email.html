@@ -1,0 +1,24 @@
+<section *transloco="let t" aria-labelledby="verify-heading">
+  <h1 id="verify-heading">{{ t('auth.verify.title') }}</h1>
+  <p class="description">{{ t('auth.verify.description') }}</p>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label for="verify-email">{{ t('auth.email') }}</label>
+      <input pInputText id="verify-email" type="email" autocomplete="username" formControlName="email" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" aria-describedby="verify-email-error" />
+      <small id="verify-email-error" class="error" aria-live="polite">@if (form.controls.email.touched && form.controls.email.invalid) { {{ t('auth.invalidEmail') }} }</small>
+    </div>
+    <div class="field">
+      <label for="verify-code">{{ t('auth.verify.code') }}</label>
+      <input pInputText id="verify-code" type="text" autocomplete="one-time-code" formControlName="code" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.code.touched && form.controls.code.invalid" aria-describedby="verify-code-error" inputmode="numeric" maxlength="6" />
+      <small id="verify-code-error" class="error" aria-live="polite">@if (form.controls.code.touched && form.controls.code.invalid) { {{ t('auth.verify.invalidCode') }} }</small>
+    </div>
+    @if (errorKey(); as key) { <p class="error" role="alert">{{ t(key) }}</p> }
+    <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.verify.submit') }}</button>
+  </form>
+  <div class="auth-links">
+    <button pButton [text]="true" type="button" [disabled]="submitting() || cooldown() > 0" (click)="resend()">{{ t('auth.verify.resend') }} @if (cooldown() > 0) { ({{ cooldown() }}s) }</button>
+  </div>
+  @if (resent()) { <p class="notice" role="status">{{ t('auth.verify.resent') }}</p> }
+  <p class="notice">{{ t('auth.verify.existingAccount') }}</p>
+  <nav class="auth-links"><a routerLink="/login">{{ t('auth.backToLogin') }}</a></nav>
+</section>

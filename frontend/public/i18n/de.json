@@ -105,12 +105,13 @@
     "login": {
       "title": "Willkommen zurück",
       "description": "Melde dich bei deinem Konto an.",
-      "submit": "Anmelden"
+      "submit": "Anmelden",
+      "verificationLink": "E-Mail-Adresse noch nicht bestätigt?"
     },
     "errors": {
       "REGISTRATION_FAILED": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
       "VERIFICATION_RESEND_FAILED": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
-      "INVALID_VERIFICATION_CODE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_VERIFICATION_CODE": "Ungültiger oder abgelaufener Bestätigungscode.",
       "INVALID_CREDENTIALS": "E-Mail-Adresse oder Passwort ist falsch.",
       "MISSING_ACCESS_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
       "INVALID_ACCESS_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
@@ -127,6 +128,29 @@
       "DATABASE_UNAVAILABLE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
       "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
       "connection": "Prüfe deine Verbindung und versuche es erneut."
-    }
+    },
+    "register": {
+      "title": "Konto erstellen",
+      "description": "Registriere dich mit deiner TUM-E-Mail-Adresse.",
+      "submit": "Registrieren",
+      "firstName": "Vorname",
+      "lastName": "Nachname",
+      "invalidName": "Gib einen Namen mit höchstens 100 Zeichen ein.",
+      "passwordRules": "Verwende mindestens 8 Zeichen, darunter einen Buchstaben und eine Ziffer.",
+      "confirmation": "Passwort bestätigen",
+      "confirmationRequired": "Bitte bestätige dein Passwort.",
+      "mismatch": "Die Passwörter müssen übereinstimmen."
+    },
+    "verify": {
+      "title": "E-Mail bestätigen",
+      "description": "Gib den sechsstelligen Bestätigungscode ein, den du gegebenenfalls per E-Mail an deine TUM-Adresse erhalten hast.",
+      "submit": "E-Mail bestätigen",
+      "code": "6-stelliger Bestätigungscode",
+      "invalidCode": "Gib sechs Ziffern ein.",
+      "resend": "Code erneut senden",
+      "resent": "Wenn möglich, wird ein neuer Code gesendet.",
+      "existingAccount": "Wenn bereits ein Konto mit dieser E-Mail-Adresse existiert, erhältst du keinen Bestätigungscode. Melde dich in diesem Fall an."
+    },
+    "backToLogin": "Zur Anmeldung"
   }
 }

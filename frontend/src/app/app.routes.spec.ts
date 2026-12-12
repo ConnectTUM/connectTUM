@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from './app.routes';
 import { AuthLayout } from './features/auth/components/auth-layout/auth-layout';
+import { AuthApiService } from './core/auth/auth-api.service';
 import { AuthService } from './core/auth/auth.service';
 import { AppShell } from './layout/app-shell/app-shell';
 import { NotFound } from './shared/pages/not-found/not-found';
@@ -42,7 +43,8 @@ describe('Application routing', () => {
       imports: [getTranslocoTestingModule()],
       providers: [
         provideRouter(routes),
-        { provide: AuthService, useValue: { login: vi.fn() } },
+        { provide: AuthApiService, useValue: { register: vi.fn(), resendCode: vi.fn() } },
+        { provide: AuthService, useValue: { login: vi.fn(), verifyEmail: vi.fn() } },
         {
           provide: SidebarService,
           useValue: {
@@ -73,6 +75,16 @@ describe('Application routing', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/login', AuthLayout);
     expect(harness.routeNativeElement?.querySelector('app-login')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-sidebar')).toBeNull();
+  });
+
+  it.each([
+    ['/register', 'app-register'],
+    ['/verify-email', 'app-verify-email']
+  ])('should render %s outside the application shell', async (url, selector) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, AuthLayout);
+    expect(harness.routeNativeElement?.querySelector(selector)).not.toBeNull();
     expect(harness.routeNativeElement?.querySelector('app-sidebar')).toBeNull();
   });
 
