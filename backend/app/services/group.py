@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 from datetime import time
 from uuid import UUID, uuid4
 
@@ -33,7 +34,7 @@ def normalize_course(value: str) -> str:
 def slot_covers(
     group_start: time, group_end: time, wanted_start: time, wanted_end: time
 ) -> bool:
-    return group_start <= wanted_start and group_end >= wanted_end
+    return wanted_start <= group_start and group_end <= wanted_end
 
 
 def _to_response(group: Group, member_count: int, is_member: bool) -> GroupResponse:
@@ -63,9 +64,25 @@ async def _count_members(session: AsyncSession, group_id: UUID) -> int:
     )
 
 
-async def create_study_group(
-    session: AsyncSession, user_id: UUID, payload: StudyGroupCreate
-) -> GroupResponse:
+async def stage_study_group(
+    session: AsyncSession,
+    payload: StudyGroupCreate,
+    member_ids: Sequence[UUID],
+    *,
+    created_by: UUID | None = None,
+) -> Group:
+    """Stage a group and its initial memberships without committing.
+
+    The caller owns the transaction and must roll it back on failure.
+    Matching callers must validate proposal state and consent separately.
+    """
+    if not member_ids or len(set(member_ids)) != len(member_ids):
+        raise ValueError("Initial members must be nonempty and distinct")
+    if len(member_ids) > payload.max_members:
+        raise ValueError("Initial membership exceeds group capacity")
+    if created_by is not None and created_by not in member_ids:
+        raise ValueError("Creator must be an initial member")
+
     group = Group(
         id=uuid4(),
         type=GroupType.STUDY,
@@ -74,20 +91,46 @@ async def create_study_group(
         course_code=payload.course_code,
         course_name=payload.course_name,
         course_key=normalize_course(payload.course_name),
-        academic_goal=payload.academic_goal.value,
+        study_objectives=[objective.value for objective in payload.study_objectives],
+        academic_ambition=payload.academic_ambition.value,
+        collaboration_preference=payload.collaboration_preference.value,
+        meeting_format=payload.meeting_format.value,
+        campus=payload.campus,
         weekday=int(payload.weekday),
         start_time=payload.start_time,
         end_time=payload.end_time,
-        created_by=user_id,
+        created_by=created_by,
     )
     session.add(group)
-    await session.flush()  # writes to DB, reversible
-    session.add(
-        GroupMember(group_id=group.id, user_id=user_id)
-    )  # adds creator to group
-    await session.commit()  # writes to DB, irreversible
+    await session.flush()
+    for member_id in member_ids:
+        session.add(GroupMember(group_id=group.id, user_id=member_id))
+    return group
+
+
+async def create_study_group(
+    session: AsyncSession, user_id: UUID, payload: StudyGroupCreate
+) -> GroupResponse:
+    group = await stage_study_group(session, payload, [user_id], created_by=user_id)
+    await session.commit()
     await session.refresh(group)
     return _to_response(group, 1, True)
+
+
+def _filter_preferences(stmt, params: GroupBrowse | StudyGroupSearch):
+    if params.study_objectives:
+        stmt = stmt.where(
+            Group.study_objectives.overlap(
+                [objective.value for objective in params.study_objectives]
+            )
+        )
+    for field in ("academic_ambition", "collaboration_preference", "meeting_format"):
+        value = getattr(params, field)
+        if value is not None:
+            stmt = stmt.where(getattr(Group, field) == value.value)
+    if params.campus is not None:
+        stmt = stmt.where(Group.campus == params.campus)
+    return stmt
 
 
 async def browse_groups(
@@ -113,14 +156,13 @@ async def browse_groups(
                 ),
             )
         )
-    if params.academic_goal is not None:
-        stmt = stmt.where(Group.academic_goal == params.academic_goal.value)
+    stmt = _filter_preferences(stmt, params)
     if params.weekday is not None:
         stmt = stmt.where(Group.weekday == int(params.weekday))
     if params.available_from is not None and params.available_until is not None:
         stmt = stmt.where(
-            Group.start_time <= params.available_from,
-            Group.end_time >= params.available_until,
+            Group.start_time >= params.available_from,
+            Group.end_time <= params.available_until,
         )
     stmt = (
         stmt.order_by(Group.created_at.desc(), Group.id.asc())
@@ -151,15 +193,15 @@ async def search_study_groups(
                 Group.course_key == key,
                 func.lower(Group.course_code) == key,
             ),
-            Group.academic_goal == params.academic_goal.value,
             Group.weekday == int(params.weekday),
-            Group.start_time <= params.available_from,
-            Group.end_time >= params.available_until,
+            Group.start_time >= params.available_from,
+            Group.end_time <= params.available_until,
             or_(member_count < Group.max_members, already_member),
         )
         .order_by(slot_length.asc(), free_seats.asc(), Group.created_at.desc())
         .limit(MAX_SEARCH_RESULTS)
     )
+    stmt = _filter_preferences(stmt, params)
     rows = (await session.execute(stmt)).all()
     return [_to_response(group, count, member) for group, count, member in rows]
 
@@ -228,14 +270,25 @@ async def join_group(
 
 
 async def leave_group(session: AsyncSession, user_id: UUID, group_id: UUID) -> None:
+    # Serialize membership changes with join_group before checking emptiness.
+    group = await session.get(Group, group_id, with_for_update=True)
+    if group is None:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Not a member of the group"
+        )
+
     result = await session.execute(
         delete(GroupMember).where(
             GroupMember.group_id == group_id, GroupMember.user_id == user_id
         )
     )
-
     if result.rowcount == 0:
+        await session.rollback()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Not a member of the group"
         )
+
+    if await _count_members(session, group_id) == 0:
+        await session.delete(group)
     await session.commit()

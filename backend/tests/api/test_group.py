@@ -9,7 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import auth as core_auth
 from app.db.session import get_db
-from app.enums.group import AcademicGoal, GroupType
+from app.enums.group import GroupType
+from app.enums.study import (
+    AcademicAmbition,
+    StudyObjective,
+    CollaborationPreference,
+    MeetingFormat,
+)
 from app.enums.user import UserRole, UserStatus
 from app.main import app
 from app.models.group import Group
@@ -23,7 +29,10 @@ HEADERS = {"Authorization": "Bearer test-access-token"}
 VALID = {
     "type": "study",
     "course_name": "Linear Algebra",
-    "academic_goal": "good_grades",
+    "study_objectives": ["exam_preparation"],
+    "academic_ambition": "high_achievement",
+    "collaboration_preference": "peer_collaboration",
+    "meeting_format": "online",
     "weekday": 2,
     "start_time": "16:00",
     "end_time": "19:00",
@@ -32,7 +41,7 @@ VALID = {
 
 SEARCH = {
     "course": "linear algebra",
-    "academic_goal": "good_grades",
+    "study_objectives": ["exam_preparation"],
     "weekday": 2,
     "available_from": "17:00",
     "available_until": "19:00",
@@ -80,7 +89,10 @@ def group(db):
         max_members=3,
         course_name="Linear Algebra",
         course_key="linear algebra",
-        academic_goal="good_grades",
+        study_objectives=["exam_preparation"],
+        academic_ambition="high_achievement",
+        collaboration_preference="peer_collaboration",
+        meeting_format="online",
         weekday=2,
         start_time=time(16),
         end_time=time(19),
@@ -148,7 +160,13 @@ def test_create_study_group(client, session, user):
     data = response.json()
     assert data["type"] == "study"
     assert data["course_name"] == "Linear Algebra"
-    assert data["academic_goal"] == "good_grades"
+    for field in (
+        "study_objectives",
+        "academic_ambition",
+        "collaboration_preference",
+        "meeting_format",
+    ):
+        assert data[field] == VALID[field]
     assert data["weekday"] == 2
     assert data["start_time"] == "16:00:00"
     assert data["end_time"] == "19:00:00"
@@ -162,13 +180,22 @@ def test_create_study_group(client, session, user):
     session.commit.assert_awaited_once()
 
 
-@pytest.mark.parametrize("goal", [g.value for g in AcademicGoal])
-def test_create_accepts_every_goal(client, goal):
-    response = client.post(
-        "/api/v1/groups", json={**VALID, "academic_goal": goal}, headers=HEADERS
-    )
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        *(("academic_ambition", v.value) for v in AcademicAmbition),
+        *(("study_objectives", [v.value]) for v in StudyObjective),
+        *(("collaboration_preference", v.value) for v in CollaborationPreference),
+        *(("meeting_format", v.value) for v in MeetingFormat),
+    ],
+)
+def test_create_accepts_every_preference(client, field, value):
+    payload = {**VALID, field: value}
+    if payload["meeting_format"] != "online":
+        payload["campus"] = "garching"
+    response = client.post("/api/v1/groups", json=payload, headers=HEADERS)
     assert response.status_code == 201, response.text
-    assert response.json()["academic_goal"] == goal
+    assert response.json()[field] == value
 
 
 @pytest.mark.parametrize(
@@ -203,9 +230,11 @@ def test_create_strips_whitespace(client, session):
 @pytest.mark.parametrize(
     "overrides",
     [
-        pytest.param({"academic_goal": "chill"}, id="unknown_goal"),
-        pytest.param({"academic_goal": "Good Grades"}, id="goal_label_not_value"),
-        pytest.param({"academic_goal": None}, id="goal_null"),
+        pytest.param({"study_objectives": ["chill"]}, id="unknown_objective"),
+        pytest.param(
+            {"academic_ambition": "Good Grades"}, id="ambition_label_not_value"
+        ),
+        pytest.param({"academic_ambition": None}, id="ambition_null"),
         pytest.param({"weekday": 0}, id="weekday_0"),
         pytest.param({"weekday": 8}, id="weekday_8"),
         pytest.param({"weekday": "tuesday"}, id="weekday_name"),
@@ -244,7 +273,10 @@ def test_create_rejects_invalid_input(client, session, overrides):
     [
         "type",
         "course_name",
-        "academic_goal",
+        "study_objectives",
+        "academic_ambition",
+        "collaboration_preference",
+        "meeting_format",
         "weekday",
         "start_time",
         "end_time",
@@ -351,6 +383,7 @@ def test_join_requires_auth(client, group):
 
 def test_leave_group(client, session, group):
     session.execute.return_value = MagicMock(rowcount=1)
+    session.scalar.return_value = 1
 
     response = client.delete(f"/api/v1/groups/{group.id}/members/me", headers=HEADERS)
 
@@ -411,7 +444,7 @@ def test_search_returns_groups_with_member_count(client, session, group):
         pytest.param(
             {"available_from": "17:00", "available_until": "17:00"}, id="zero_length"
         ),
-        pytest.param({"academic_goal": "chill"}, id="unknown_goal"),
+        pytest.param({"study_objectives": ["chill"]}, id="unknown_objective"),
         pytest.param({"weekday": 9}, id="bad_weekday"),
         pytest.param({"course": ""}, id="empty_course"),
         pytest.param({"page": "2"}, id="unknown_param"),

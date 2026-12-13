@@ -14,6 +14,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 from app.enums.group import GroupType
@@ -40,7 +41,14 @@ class Group(Base):
         ),
         CheckConstraint(
             "type <> 'study' OR ("
-            "course_key IS NOT NULL AND academic_goal IS NOT NULL "
+            "course_key IS NOT NULL AND "
+            "study_objectives IS NOT NULL AND cardinality(study_objectives) > 0 "
+            "AND academic_ambition IS NOT NULL "
+            "AND collaboration_preference IS NOT NULL "
+            "AND meeting_format IS NOT NULL AND ("
+            "(meeting_format = 'online' AND campus IS NULL) OR "
+            "(meeting_format IN ('in_person', 'hybrid') AND campus IS NOT NULL)"
+            ") "
             "AND weekday IS NOT NULL AND start_time IS NOT NULL "
             "AND end_time IS NOT NULL)",
             name="ck_groups_study_fields",
@@ -50,7 +58,6 @@ class Group(Base):
             "ix_groups_study_match",
             "type",
             "course_key",
-            "academic_goal",
             "weekday",
         ),
     )
@@ -80,7 +87,11 @@ class Group(Base):
 
     course_key: Mapped[str | None] = mapped_column(String(150))
 
-    academic_goal: Mapped[str | None] = mapped_column(String(255))
+    study_objectives: Mapped[list[str] | None] = mapped_column(ARRAY(String(50)))
+    academic_ambition: Mapped[str | None] = mapped_column(String(50))
+    collaboration_preference: Mapped[str | None] = mapped_column(String(50))
+    meeting_format: Mapped[str | None] = mapped_column(String(20))
+    campus: Mapped[str | None] = mapped_column(String(50))
 
     weekday: Mapped[int | None] = mapped_column(SmallInteger)
     start_time: Mapped[time | None] = mapped_column(Time)

@@ -9,7 +9,13 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.enums.group import AcademicGoal, GroupType
+from app.enums.group import GroupType
+from app.enums.study import (
+    AcademicAmbition,
+    StudyObjective,
+    CollaborationPreference,
+    MeetingFormat,
+)
 from app.models.group import Group
 from app.models.group_member import GroupMember
 from app.schemas.group import GroupBrowse, StudyGroupCreate
@@ -43,7 +49,10 @@ def group():
         max_members=3,
         course_name="Linear Algebra",
         course_key="linear algebra",
-        academic_goal="good_grades",
+        study_objectives=["exam_preparation"],
+        academic_ambition="high_achievement",
+        collaboration_preference="peer_collaboration",
+        meeting_format="online",
         weekday=2,
         start_time=time(16),
         end_time=time(19),
@@ -54,7 +63,10 @@ def make_payload(**overrides) -> StudyGroupCreate:
     data = {
         "type": "study",
         "course_name": "Linear Algebra",
-        "academic_goal": "good_grades",
+        "study_objectives": ["exam_preparation"],
+        "academic_ambition": "high_achievement",
+        "collaboration_preference": "peer_collaboration",
+        "meeting_format": "online",
         "weekday": 2,
         "start_time": "16:00",
         "end_time": "19:00",
@@ -96,13 +108,13 @@ def test_normalize_course(raw, expected):
 @pytest.mark.parametrize(
     "group_slot,expected",
     [
-        ((16, 19), True),  # starts earlier, ends exactly
-        ((16, 20), True),  # covers with room on both sides
+        ((16, 19), False),  # starts earlier
+        ((16, 20), False),  # exceeds both boundaries
         ((17, 19), True),  # identical window
-        ((17, 20), True),  # starts exactly, ends later
+        ((17, 20), False),  # ends later
         ((18, 20), False),  # starts too late
         ((16, 18), False),  # ends too early
-        ((18, 19), False),  # inside the window, too short
+        ((18, 19), True),  # inside the window
         ((12, 14), False),  # completely before
         ((20, 22), False),  # completely after
     ],
@@ -113,7 +125,7 @@ def test_slot_covers_student_17_to_19(group_slot, expected):
 
 
 def test_slot_covers_handles_minutes():
-    assert slot_covers(time(16, 45), time(19, 15), time(17), time(19)) is True
+    assert slot_covers(time(17, 15), time(18, 45), time(17), time(19)) is True
     assert slot_covers(time(17, 15), time(19, 15), time(17), time(19)) is False
 
 
@@ -136,7 +148,10 @@ def test_create_saves_group_and_creator_membership(session):
     assert group.course_name == "Linear Algebra"
     assert group.course_code == "MA0901"
     assert group.course_key == "linearalgebra"
-    assert group.academic_goal == "good_grades"
+    assert group.academic_ambition == "high_achievement"
+    assert group.study_objectives == ["exam_preparation"]
+    assert group.collaboration_preference == "peer_collaboration"
+    assert group.meeting_format == "online"
     assert group.weekday == 2
     assert group.start_time == time(16)
     assert group.end_time == time(19)
@@ -186,14 +201,23 @@ def test_create_optional_fields_are_none(session):
     assert group.description is None
 
 
-@pytest.mark.parametrize("goal", list(AcademicGoal))
-def test_create_stores_every_goal_as_plain_value(session, goal):
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        *(("academic_ambition", v.value) for v in AcademicAmbition),
+        *(("study_objectives", [v.value]) for v in StudyObjective),
+        *(("collaboration_preference", v.value) for v in CollaborationPreference),
+        *(("meeting_format", v.value) for v in MeetingFormat),
+    ],
+)
+def test_create_stores_preferences_as_plain_values(session, field, value):
+    overrides = {field: value}
+    if field == "meeting_format" and value != "online":
+        overrides["campus"] = "garching"
     asyncio.run(
-        group_service.create_study_group(
-            session, uuid4(), make_payload(academic_goal=goal.value)
-        )
+        group_service.create_study_group(session, uuid4(), make_payload(**overrides))
     )
-    assert added_objects(session)[0].academic_goal == goal.value
+    assert getattr(added_objects(session)[0], field) == value
 
 
 def test_create_does_not_swallow_database_errors(session):
@@ -297,19 +321,22 @@ def test_join_treats_missing_count_as_zero(session, group):
     assert isinstance(member, GroupMember)
 
 
-def test_leave_group(session):
+def test_leave_group(session, group):
+    session.get.return_value = group
+    session.scalar.return_value = 1
     session.execute.return_value = MagicMock(rowcount=1)
 
-    asyncio.run(group_service.leave_group(session, uuid4(), uuid4()))
+    asyncio.run(group_service.leave_group(session, uuid4(), group.id))
 
     session.commit.assert_awaited_once()
 
 
-def test_leave_group_when_not_a_member_is_404(session):
+def test_leave_group_when_not_a_member_is_404(session, group):
+    session.get.return_value = group
     session.execute.return_value = MagicMock(rowcount=0)
 
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(group_service.leave_group(session, uuid4(), uuid4()))
+        asyncio.run(group_service.leave_group(session, uuid4(), group.id))
 
     assert exc.value.status_code == 404
     session.commit.assert_not_awaited()
@@ -321,7 +348,10 @@ def test_browse_builds_filtered_query(session, group):
     session.execute.return_value = MagicMock(all=lambda: [(group, 2, False)])
     params = GroupBrowse(
         course=" Algebra%_ ",
-        academic_goal="good_grades",
+        study_objectives=["exam_preparation"],
+        academic_ambition="high_achievement",
+        collaboration_preference="peer_collaboration",
+        meeting_format="online",
         weekday=2,
         available_from="17:00",
         available_until="19:00",
@@ -340,10 +370,11 @@ def test_browse_builds_filtered_query(session, group):
     assert "< groups.max_members" in sql
     assert "groups.course_key LIKE" in sql
     assert "lower(groups.course_code) LIKE" in sql
-    assert "groups.academic_goal =" in sql
+    assert "groups.academic_ambition =" in sql
+    assert "groups.study_objectives &&" in sql
     assert "groups.weekday =" in sql
-    assert "groups.start_time <=" in sql
-    assert "groups.end_time >=" in sql
+    assert "groups.start_time >=" in sql
+    assert "groups.end_time <=" in sql
     assert "ORDER BY groups.created_at DESC, groups.id ASC" in sql
     assert "algebra/%/_" in compiled.params.values()
     assert user_id in compiled.params.values()
@@ -361,7 +392,7 @@ def test_browse_without_filters(session):
     assert "groups.type =" in sql
     assert "groups.course_key LIKE" not in sql
     assert "groups.weekday =" not in sql
-    assert "groups.start_time <=" not in sql
+    assert "groups.start_time >=" not in sql
 
 
 def test_browse_includes_full_joined_group(session, group):
@@ -375,3 +406,63 @@ def test_browse_includes_full_joined_group(session, group):
         0
     ]
     assert result.is_member is True
+
+
+def test_stage_study_group_two_members_without_commit(session):
+    ids = [uuid4(), uuid4()]
+    group = asyncio.run(group_service.stage_study_group(session, make_payload(), ids))
+    assert group.created_by is None
+    assert added_objects(session)[0] is group
+    members = added_objects(session)[1:]
+    assert [member.user_id for member in members] == ids
+    assert all(member.group_id == group.id for member in members)
+    session.flush.assert_awaited_once()
+    session.commit.assert_not_awaited()
+    session.rollback.assert_not_awaited()
+
+
+@pytest.mark.parametrize("case", ["empty", "duplicate", "capacity", "creator"])
+def test_stage_rejects_invalid_initial_members(session, case):
+    ids = [uuid4(), uuid4()]
+    creator = None
+    if case == "empty":
+        ids = []
+    elif case == "duplicate":
+        ids = [ids[0], ids[0]]
+    elif case == "capacity":
+        ids.append(uuid4())
+    else:
+        creator = uuid4()
+    with pytest.raises(ValueError):
+        asyncio.run(
+            group_service.stage_study_group(
+                session, make_payload(max_members=2), ids, created_by=creator
+            )
+        )
+    session.add.assert_not_called()
+    session.flush.assert_not_awaited()
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.parametrize("remaining", [0, 1, 2])
+def test_leave_deletes_only_empty_group(session, group, remaining):
+    session.get.return_value = group
+    session.execute.return_value = MagicMock(rowcount=1)
+    session.scalar.return_value = remaining
+    asyncio.run(group_service.leave_group(session, uuid4(), group.id))
+    session.get.assert_awaited_once_with(Group, group.id, with_for_update=True)
+    if remaining == 0:
+        session.delete.assert_awaited_once_with(group)
+    else:
+        session.delete.assert_not_awaited()
+    session.commit.assert_awaited_once()
+
+
+def test_leave_missing_group_rolls_back(session):
+    session.get.return_value = None
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(group_service.leave_group(session, uuid4(), uuid4()))
+    assert exc.value.status_code == 404
+    session.rollback.assert_awaited_once()
+    session.execute.assert_not_awaited()
+    session.commit.assert_not_awaited()
