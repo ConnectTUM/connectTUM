@@ -215,6 +215,22 @@
       "5": "Friday",
       "6": "Saturday",
       "7": "Sunday"
+    },
+    "searchForm": {
+      "title": "Find a study group",
+      "course": "Course name or code",
+      "chooseGoal": "Choose an academic goal",
+      "availability": "Weekly availability",
+      "hint": "Add alternative times to search for groups that accommodate any of them.",
+      "slot": "Time slot",
+      "day": "Weekday",
+      "from": "From",
+      "until": "Until",
+      "timeOrder": "End time must be later than start time.",
+      "remove": "Remove slot",
+      "add": "Add another time slot",
+      "invalid": "Enter a course, goal and valid times for every slot.",
+      "submit": "Search study groups"
     }
   }
 }

@@ -215,6 +215,22 @@
       "5": "Freitag",
       "6": "Samstag",
       "7": "Sonntag"
+    },
+    "searchForm": {
+      "title": "Lerngruppe finden",
+      "course": "Kursname oder Kursnummer",
+      "chooseGoal": "Lernziel auswählen",
+      "availability": "Wöchentliche Verfügbarkeit",
+      "hint": "Füge alternative Zeiten hinzu, um Gruppen für mindestens einen dieser Zeiträume zu finden.",
+      "slot": "Zeitfenster",
+      "day": "Wochentag",
+      "from": "Von",
+      "until": "Bis",
+      "timeOrder": "Die Endzeit muss nach der Startzeit liegen.",
+      "remove": "Zeitfenster entfernen",
+      "add": "Weiteres Zeitfenster hinzufügen",
+      "invalid": "Gib einen Kurs, ein Lernziel und gültige Zeiten für alle Zeitfenster ein.",
+      "submit": "Lerngruppen suchen"
     }
   }
 }

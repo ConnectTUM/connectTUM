@@ -1,0 +1,58 @@
+<section class="search-panel" *transloco="let t">
+  <h2>{{ t('studyGroups.searchForm.title') }}</h2>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <fieldset [disabled]="busy()">
+      <div class="field">
+        <label for="study-search-course">{{ t('studyGroups.searchForm.course') }}</label>
+        <input pInputText id="study-search-course" formControlName="course" maxlength="150" required />
+      </div>
+      <div class="field">
+        <label for="study-search-goal">{{ t('studyGroups.goal') }}</label>
+        <select id="study-search-goal" formControlName="academic_goal" required>
+          <option value="">{{ t('studyGroups.searchForm.chooseGoal') }}</option>
+          @for (goal of goals; track goal) {
+            <option [value]="goal">{{ t('studyGroups.goals.' + goal) }}</option>
+          }
+        </select>
+      </div>
+      <fieldset formArrayName="slots" class="slots">
+        <legend>{{ t('studyGroups.searchForm.availability') }}</legend>
+        <p>{{ t('studyGroups.searchForm.hint') }}</p>
+        @for (slot of form.controls.slots.controls; track slot; let i = $index) {
+          <fieldset [formGroupName]="i" class="slot">
+            <legend>{{ t('studyGroups.searchForm.slot') }} {{ i + 1 }}</legend>
+            <div class="slot-fields">
+              <div class="field">
+                <label [for]="'study-day-' + i">{{ t('studyGroups.searchForm.day') }}</label>
+                <select [id]="'study-day-' + i" formControlName="weekday">
+                  @for (day of weekdays; track day) {
+                    <option [ngValue]="day">{{ t('studyGroups.weekdays.' + day) }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <label [for]="'study-from-' + i">{{ t('studyGroups.searchForm.from') }}</label>
+                <input pInputText type="time" [id]="'study-from-' + i" formControlName="available_from" required />
+              </div>
+              <div class="field">
+                <label [for]="'study-until-' + i">{{ t('studyGroups.searchForm.until') }}</label>
+                <input pInputText type="time" [id]="'study-until-' + i" formControlName="available_until" required />
+              </div>
+            </div>
+            @if (slot.touched && slot.hasError('timeOrder')) {
+              <p role="alert">{{ t('studyGroups.searchForm.timeOrder') }}</p>
+            }
+            @if (form.controls.slots.length > 1) {
+              <button pButton type="button" severity="secondary" [outlined]="true" (click)="removeSlot(i)">{{ t('studyGroups.searchForm.remove') }} {{ i + 1 }}</button>
+            }
+          </fieldset>
+        }
+        <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="form.controls.slots.length >= maxSlots || busy()" (click)="addSlot()">{{ t('studyGroups.searchForm.add') }}</button>
+      </fieldset>
+    </fieldset>
+    @if (form.touched && form.invalid) {
+      <p role="alert">{{ t('studyGroups.searchForm.invalid') }}</p>
+    }
+    <button pButton type="submit" [disabled]="busy()" [attr.aria-busy]="busy()">{{ t(busy() ? 'common.loading' : 'studyGroups.searchForm.submit') }}</button>
+  </form>
+</section>
