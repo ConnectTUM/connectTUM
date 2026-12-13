@@ -350,12 +350,13 @@
         "searching": "We continue looking for a compatible partner even when you sign out.",
         "proposal_pending": "A compatible partner has been found. Both partners must accept before a group is created.",
         "suspended": "Resume matching with your saved preferences or update them.",
-        "completed": "Your match is complete. You can start a new search."
+        "completed": "Your study group has been created."
       },
       "errors": {
         "load": "Could not load matching status. Refresh to try again.",
         "mutation": "The outcome could not be confirmed. Refresh your status before trying another action."
-      }
+      },
+      "startNew": "Start new matching"
     },
     "form": {
       "title": "Matching preferences",
@@ -412,7 +413,9 @@
         "pending": "Pending",
         "accepted": "Accepted",
         "declined": "Declined"
-      }
+      },
+      "waitingPartner": "You accepted the proposal. Waiting for your partner to respond.",
+      "partnerAccepted": "Your partner has accepted. Accept the proposal to create your study group."
     },
     "discovery": {
       "action": "Find a study partner",

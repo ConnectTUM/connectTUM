@@ -1,3 +1,4 @@
+import { campusLabelKey } from '../../../../shared/utils/campus-label';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
@@ -16,6 +17,7 @@ import { MatchingStateService } from '../../data-access/matching-state.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudyMatching {
+  protected readonly campusLabelKey = campusLabelKey;
   private readonly matching = inject(MatchingStateService);
   protected readonly state = this.matching.state;
   protected readonly busy = this.matching.busy;

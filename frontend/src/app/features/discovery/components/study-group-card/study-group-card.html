@@ -18,7 +18,7 @@
     @if (group().academic_ambition; as value) { <div><dt>{{ t('studyPreferences.ambitionLabel') }}</dt><dd>{{ t('studyPreferences.ambitions.' + value) }}</dd></div> }
     @if (group().collaboration_preference; as value) { <div><dt>{{ t('studyPreferences.collaborationLabel') }}</dt><dd>{{ t('studyPreferences.collaborationPreferences.' + value) }}</dd></div> }
     @if (group().meeting_format; as value) { <div><dt>{{ t('studyPreferences.meetingFormatLabel') }}</dt><dd>{{ t('studyPreferences.meetingFormats.' + value) }}</dd></div> }
-    @if (group().campus; as campus) { <div><dt>{{ t('studyPreferences.campusLabel') }}</dt><dd>{{ campus }}</dd></div> }
+    @if (group().campus; as campus) { <div><dt>{{ t('studyPreferences.campusLabel') }}</dt><dd>@if (campusLabelKey(campus); as key) { {{ t(key) }} } @else { {{ campus }} }</dd></div> }
     <div>
       <dt><i class="pi pi-calendar" aria-hidden="true"></i> {{ t('studyGroups.schedule') }}</dt>
       <dd>

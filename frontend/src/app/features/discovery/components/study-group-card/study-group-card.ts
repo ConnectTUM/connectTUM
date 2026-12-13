@@ -1,3 +1,4 @@
+import { campusLabelKey } from '../../../../shared/utils/campus-label';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
@@ -11,6 +12,7 @@ import { GroupResponse } from '../../../groups/data-access/group.models';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class StudyGroupCard {
+  protected readonly campusLabelKey = campusLabelKey;
   readonly group = input.required<GroupResponse>();
   readonly joining = input(false);
   readonly joinDisabled = input(false);

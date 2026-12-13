@@ -350,12 +350,13 @@
         "searching": "Wir suchen auch nach deiner Abmeldung weiter nach passenden Lernpartnern.",
         "proposal_pending": "Ein passender Lernpartner wurde gefunden. Beide müssen zustimmen, bevor eine Gruppe erstellt wird.",
         "suspended": "Setze das Matching mit deinen gespeicherten Präferenzen fort oder ändere sie.",
-        "completed": "Dein Matching ist abgeschlossen. Du kannst eine neue Suche starten."
+        "completed": "Deine Lerngruppe wurde erstellt."
       },
       "errors": {
         "load": "Der Matching-Status konnte nicht geladen werden. Aktualisiere den Status.",
         "mutation": "Das Ergebnis konnte nicht bestätigt werden. Aktualisiere den Status vor einer weiteren Aktion."
-      }
+      },
+      "startNew": "Neue Partnersuche starten"
     },
     "form": {
       "title": "Matching-Präferenzen",
@@ -412,7 +413,9 @@
         "pending": "Ausstehend",
         "accepted": "Angenommen",
         "declined": "Abgelehnt"
-      }
+      },
+      "waitingPartner": "Du hast den Vorschlag angenommen. Wir warten auf die Antwort deines Lernpartners.",
+      "partnerAccepted": "Dein Lernpartner hat zugestimmt. Nimm den Vorschlag an, um eure Lerngruppe zu erstellen."
     },
     "discovery": {
       "action": "Lernpartner finden",
