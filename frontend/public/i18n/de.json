@@ -349,14 +349,21 @@
         "inactive": "Lege deine Präferenzen fest, um das Matching zu starten.",
         "searching": "Wir suchen auch nach deiner Abmeldung weiter nach passenden Lernpartnern.",
         "proposal_pending": "Ein passender Lernpartner wurde gefunden. Beide müssen zustimmen, bevor eine Gruppe erstellt wird.",
-        "suspended": "Setze das Matching mit deinen gespeicherten Präferenzen fort oder ändere sie.",
+        "suspended": "Dein Vorschlag ist ohne deine Zustimmung abgelaufen. Setze das Matching fort, wenn du bereit bist.",
         "completed": "Deine Lerngruppe wurde erstellt."
       },
       "errors": {
         "load": "Der Matching-Status konnte nicht geladen werden. Aktualisiere den Status.",
         "mutation": "Das Ergebnis konnte nicht bestätigt werden. Aktualisiere den Status vor einer weiteren Aktion."
       },
-      "startNew": "Neue Partnersuche starten"
+      "startNew": "Neue Partnersuche starten",
+      "lifecycle": {
+        "stopped": "Du hast das Matching beendet. Du kannst jederzeit eine neue Suche starten.",
+        "declinedByYou": "Du hast den Vorschlag abgelehnt. Wir suchen weiter nach passenden Lernpartnern.",
+        "match_declined": "Dein vorgeschlagener Lernpartner hat abgelehnt. Wir suchen weiter.",
+        "match_cancelled": "Dein Matching-Vorschlag wurde aufgehoben. Wir suchen weiter nach passenden Lernpartnern.",
+        "match_expired": "Dein Matching-Vorschlag ist abgelaufen. Wir suchen weiter."
+      }
     },
     "form": {
       "title": "Matching-Präferenzen",
@@ -436,9 +443,9 @@
     "kinds": {
       "match_proposed": "Lernpartner gefunden",
       "match_completed": "Lerngruppe erstellt",
-      "match_declined": "Vorschlag abgelehnt",
+      "match_declined": "Dein Lernpartner hat den Vorschlag abgelehnt",
       "match_expired": "Vorschlag abgelaufen",
-      "match_cancelled": "Vorschlag abgebrochen",
+      "match_cancelled": "Dein Matching-Vorschlag wurde aufgehoben",
       "matching_suspended": "Matching pausiert",
       "unknown": "Neue Benachrichtigung"
     }

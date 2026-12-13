@@ -1,4 +1,5 @@
 import { campusLabelKey } from '../../../../shared/utils/campus-label';
+import { NotificationStateService } from '../../../notifications/data-access/notification-state.service';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
@@ -24,6 +25,16 @@ export class StudyMatching {
   protected readonly error = this.matching.error;
   protected readonly proposal = this.matching.proposal;
   protected readonly editing = signal(false);
+  private readonly notifications = inject(NotificationStateService);
+  protected readonly lifecycleMessage = computed(() => {
+    const transition = this.matching.lifecycleTransition();
+    if (!transition) return null;
+    if (transition.message) return transition.message;
+    const event = this.notifications.notifications().find(item =>
+      item.payload['proposal_id'] === transition.proposalId &&
+      ['match_declined', 'match_cancelled', 'match_expired'].includes(item.kind));
+    return event?.kind ?? null;
+  });
 
   private readonly now = signal(Date.now());
   protected readonly expired = computed(() => {

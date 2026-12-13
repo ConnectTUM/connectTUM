@@ -10,6 +10,9 @@
     <section class="status-panel" aria-live="polite">
       <h2>@if (current.status === 'completed') { <i class="pi pi-check-circle completion-icon" aria-hidden="true"></i> } {{ t('matching.page.status.' + current.status) }}</h2>
       <p>{{ t('matching.page.description.' + current.status) }}</p>
+      @if (lifecycleMessage(); as message) {
+        <p class="lifecycle-feedback">{{ t('matching.page.lifecycle.' + message) }}</p>
+      }
       @if (current.status !== 'inactive' && current.status !== 'proposal_pending' && current.preferences; as preferences) { <p>{{ preferences.course }}</p> }
       <div class="actions">
         @if (current.status === 'completed') {

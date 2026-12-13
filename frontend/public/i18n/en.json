@@ -349,14 +349,21 @@
         "inactive": "Set your preferences to start matching.",
         "searching": "We continue looking for a compatible partner even when you sign out.",
         "proposal_pending": "A compatible partner has been found. Both partners must accept before a group is created.",
-        "suspended": "Resume matching with your saved preferences or update them.",
+        "suspended": "Your proposal expired without your acceptance. Resume matching when you’re ready.",
         "completed": "Your study group has been created."
       },
       "errors": {
         "load": "Could not load matching status. Refresh to try again.",
         "mutation": "The outcome could not be confirmed. Refresh your status before trying another action."
       },
-      "startNew": "Start new matching"
+      "startNew": "Start new matching",
+      "lifecycle": {
+        "stopped": "You stopped matching. You can start a new search at any time.",
+        "declinedByYou": "You declined the proposal. We’ll continue searching for another compatible study partner.",
+        "match_declined": "Your proposed study partner declined the match. We’ll continue searching.",
+        "match_cancelled": "Your match proposal was cancelled. We’ll continue searching for another compatible study partner.",
+        "match_expired": "Your match proposal expired. We’ll continue searching."
+      }
     },
     "form": {
       "title": "Matching preferences",
@@ -436,9 +443,9 @@
     "kinds": {
       "match_proposed": "Study partner found",
       "match_completed": "Study group formed",
-      "match_declined": "Match declined",
+      "match_declined": "Your study partner declined the proposal",
       "match_expired": "Match expired",
-      "match_cancelled": "Match cancelled",
+      "match_cancelled": "Your match proposal was cancelled",
       "matching_suspended": "Matching paused",
       "unknown": "New notification"
     }

@@ -17,6 +17,8 @@ export class MatchingStateService {
   private readonly match = signal<MatchProposalResponse | null>(null);
   private readonly pending = signal(false);
   private readonly mutating = signal(false);
+  private readonly transition = signal<{ proposalId: string | null; message: string | null } | null>(null);
+  readonly lifecycleTransition = computed(() => this.ownsState() ? this.transition() : null);
   private readonly saved = signal(0);
   readonly saveRevision = this.saved.asReadonly();
   private readonly failure = signal<'load' | 'mutation' | null>(null);
@@ -34,6 +36,7 @@ export class MatchingStateService {
         this.request.unsubscribe();
         this.snapshot.set(null);
         this.match.set(null);
+        this.transition.set(null);
         this.pending.set(false);
         this.mutating.set(false);
         this.failure.set(null);
@@ -59,7 +62,7 @@ export class MatchingStateService {
 
   refresh(): void { this.run(() => this.api.getState(), false); }
   save(payload: MatchingRequestUpsert): void { this.run(() => this.api.upsertRequest(payload), true, true); }
-  stop(): void { this.run(() => this.api.stopMatching(), true); }
+  stop(): void { this.run(() => this.api.stopMatching(), true, false, true); }
   resume(): void { this.run(() => this.api.resumeMatching(), true); }
 
   decide(accept: boolean): void {
@@ -80,6 +83,7 @@ export class MatchingStateService {
     operation: () => Observable<MatchingStateResponse | { current: MatchingStateResponse; result: MatchProposalResponse }>,
     mutation: boolean,
     saving = false,
+    stopping = false,
   ): void {
     if (!this.ownsState() || this.mutating() || (!mutation && this.pending()) ||
         (mutation && (this.failure() === 'mutation' || !this.snapshot()))) return;
@@ -109,6 +113,20 @@ export class MatchingStateService {
         // Preserve the form input identity during unchanged background reads.
         if (previous && JSON.stringify(previous.preferences) === JSON.stringify(current.preferences)) {
           current.preferences = previous.preferences;
+        }
+        if (mutation || previous?.status !== current.status ||
+            previous?.updated_at !== current.updated_at || previous?.request_id !== current.request_id) {
+          this.transition.set(null);
+          if (stopping && current.status === 'inactive') {
+            this.transition.set({ proposalId: null, message: 'stopped' });
+          } else if (current.status === 'searching' && response.proposal?.status === 'declined' &&
+                     response.proposal.my_decision === 'declined') {
+            this.transition.set({ proposalId: null, message: 'declinedByYou' });
+          } else if (!mutation && current.status === 'searching' &&
+                     previous?.status === 'proposal_pending' && previous.proposal_id &&
+                     previous.request_id === current.request_id) {
+            this.transition.set({ proposalId: previous.proposal_id, message: null });
+          }
         }
         this.snapshot.set(current);
         this.match.set(response.proposal);
