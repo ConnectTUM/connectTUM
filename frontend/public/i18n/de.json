@@ -424,5 +424,32 @@
       "matching_suspended": "Matching pausiert",
       "unknown": "Neue Benachrichtigung"
     }
+  },
+  "profilePage": {
+    "email": "Universitäts-E-Mail",
+    "saved": "Profil erfolgreich gespeichert.",
+    "duplicateLanguages": "Jede Lernsprache darf nur einmal angegeben werden.",
+    "personal": "Persönliche Informationen",
+    "academic": "Studieninformationen",
+    "languages": "Sprachinformationen",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "bio": "Über mich",
+    "goals": "Akademische Ziele",
+    "unspecified": "Nicht angegeben",
+    "learning": "Lernsprachen",
+    "proficiency": "Sprachniveau",
+    "goal": "Lernziel",
+    "noLanguages": "Keine Lernsprachen hinzugefügt.",
+    "loading": "Profil wird geladen…",
+    "edit": "Profil bearbeiten",
+    "save": "Änderungen speichern",
+    "cancel": "Abbrechen",
+    "invalid": "Bitte Pflichtfelder prüfen und ein Semester zwischen 1 und 20 eingeben.",
+    "saveError": "Das Profil konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    "languageName": "Sprache",
+    "chooseProficiency": "Sprachniveau auswählen",
+    "removeLanguage": "Sprache entfernen",
+    "addLanguage": "Sprache hinzufügen"
   }
 }

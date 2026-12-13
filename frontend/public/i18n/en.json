@@ -424,5 +424,32 @@
       "matching_suspended": "Matching paused",
       "unknown": "New notification"
     }
+  },
+  "profilePage": {
+    "email": "University email",
+    "saved": "Profile saved successfully.",
+    "duplicateLanguages": "Each learning language can only be listed once.",
+    "personal": "Personal information",
+    "academic": "Academic information",
+    "languages": "Language information",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "bio": "Biography",
+    "goals": "Academic goals",
+    "unspecified": "Not specified",
+    "learning": "Learning languages",
+    "proficiency": "Proficiency",
+    "goal": "Learning goal",
+    "noLanguages": "No learning languages added.",
+    "loading": "Loading profile…",
+    "edit": "Edit profile",
+    "save": "Save changes",
+    "cancel": "Cancel",
+    "invalid": "Check the required fields and enter a semester between 1 and 20.",
+    "saveError": "Could not save your profile. Please try again.",
+    "languageName": "Language",
+    "chooseProficiency": "Choose proficiency",
+    "removeLanguage": "Remove language",
+    "addLanguage": "Add language"
   }
 }

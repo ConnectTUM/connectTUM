@@ -156,18 +156,12 @@ describe('Settings', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display the Settings page heading', () => {
-    expect(
-      getElement().querySelector('h1')?.textContent?.trim()
-    ).toBe('Settings');
+  it('should not display the Settings page heading', () => {
+    expect(getElement().querySelector('h1')).toBeNull();
   });
 
-  it('should display the Settings page description', () => {
-    expect(
-      getElement()
-        .querySelector('.settings-page-heading p')
-        ?.textContent?.trim()
-    ).toBe('Customize your ConnectTUM experience.');
+  it('should not display the Settings page description', () => {
+    expect(getElement().querySelector('.settings-page-heading p')).toBeNull();
   });
 
   it('should render exactly three settings sections', () => {
@@ -335,22 +329,16 @@ describe('Settings', () => {
     expect(setLanguage).not.toHaveBeenCalled();
   });
 
-  it('should translate the page heading into German', async () => {
+  it('should not display the page heading into German', async () => {
     await changeLanguage('de');
 
-    expect(
-      getElement().querySelector('h1')?.textContent?.trim()
-    ).toBe('Einstellungen');
+    expect(getElement().querySelector('h1')).toBeNull();
   });
 
-  it('should translate the page description into German', async () => {
+  it('should not display the page description into German', async () => {
     await changeLanguage('de');
 
-    expect(
-      getElement()
-        .querySelector('.settings-page-heading p')
-        ?.textContent?.trim()
-    ).toBe('Passe ConnectTUM an deine Bedürfnisse an.');
+    expect(getElement().querySelector('.settings-page-heading p')).toBeNull();
   });
 
   it('should translate the section headings into German', async () => {
