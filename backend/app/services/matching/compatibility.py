@@ -41,7 +41,6 @@ _COLLABORATION_MATRIX: dict[tuple[str, str], int] = {
 }
 
 
-
 @dataclass(frozen=True, slots=True)
 class AvailabilityWindow:
     """One weekly interval in Europe/Berlin wall time, seconds since midnight."""
@@ -74,7 +73,6 @@ class MatchingProfile:
     updated_at: datetime
 
 
-
 @dataclass(frozen=True, slots=True)
 class SessionChoice:
     weekday: int
@@ -100,7 +98,6 @@ class MeetingChoice:
     campus: str | None
 
 
-
 @dataclass(frozen=True, slots=True)
 class PairEvaluation:
     capacity: int
@@ -116,7 +113,6 @@ class RankedCandidate:
     spec: StudyGroupCreate
 
 
-
 def time_to_seconds(value: time) -> int:
     """Whole seconds since midnight"""
     return value.hour * 3600 + value.minute * 60 + value.second
@@ -129,10 +125,17 @@ def seconds_to_time(value: int) -> time:
 
 
 def window(weekday: int, start: time, end: time) -> AvailabilityWindow:
-    return AvailabilityWindow(int(weekday), time_to_seconds(start), time_to_seconds(end))
+    return AvailabilityWindow(
+        int(weekday), time_to_seconds(start), time_to_seconds(end)
+    )
+
 
 "returns a dict mapping weekday to a list of merged intervals (start, end) in seconds since midnight."
-def merge_windows( windows: Iterable[AvailabilityWindow],) -> dict[int, list[tuple[int, int]]]:
+
+
+def merge_windows(
+    windows: Iterable[AvailabilityWindow],
+) -> dict[int, list[tuple[int, int]]]:
     merged: dict[int, list[tuple[int, int]]] = {}
     for item in sorted(windows, key=lambda w: (w.weekday, w.start, w.end)):
         day = merged.setdefault(item.weekday, [])
@@ -142,8 +145,13 @@ def merge_windows( windows: Iterable[AvailabilityWindow],) -> dict[int, list[tup
             day.append((item.start, item.end))
     return merged
 
+
 "Returns the intersection of two sets of availability windows."
-def intersect_windows(first: Iterable[AvailabilityWindow], second: Iterable[AvailabilityWindow]) -> list[AvailabilityWindow]:
+
+
+def intersect_windows(
+    first: Iterable[AvailabilityWindow], second: Iterable[AvailabilityWindow]
+) -> list[AvailabilityWindow]:
     a, b = merge_windows(first), merge_windows(second)
     result: list[AvailabilityWindow] = []
     for day in sorted(a.keys() & b.keys()):
@@ -159,7 +167,6 @@ def intersect_windows(first: Iterable[AvailabilityWindow], second: Iterable[Avai
             else:
                 j += 1
     return result
-
 
 
 def capacity_intersection(a: MatchingProfile, b: MatchingProfile) -> int | None:
@@ -179,6 +186,8 @@ def duration_bounds(a: MatchingProfile, b: MatchingProfile) -> tuple[int, int] |
     For each overlap: length = floor(minutes), feasible = min(upper, length), require feasible >= lower. The session starts at the overlap start and
     never extends beyond the overlap (no rounding outside availability, no cross-midnight slots).
 """
+
+
 def choose_session(a: MatchingProfile, b: MatchingProfile) -> SessionChoice | None:
 
     bounds = duration_bounds(a, b)
@@ -197,7 +206,10 @@ def choose_session(a: MatchingProfile, b: MatchingProfile) -> SessionChoice | No
             best = SessionChoice(overlap.weekday, overlap.start, feasible)
     return best
 
+
 """Lexicographically first common canonical slug."""
+
+
 def choose_campus(common: Iterable[str]) -> str | None:
     options = sorted(set(common))
     canonical = [campus for campus in options if campus in CANONICAL_CAMPUSES]
@@ -220,6 +232,8 @@ def choose_meeting(a: MatchingProfile, b: MatchingProfile) -> MeetingChoice | No
 
 
 """All hard constraints; None means incompatible."""
+
+
 def evaluate_pair(a: MatchingProfile, b: MatchingProfile) -> PairEvaluation | None:
     if a.request_id == b.request_id or a.user_id == b.user_id:
         return None
@@ -239,7 +253,10 @@ def evaluate_pair(a: MatchingProfile, b: MatchingProfile) -> PairEvaluation | No
         return None
     return PairEvaluation(capacity, session, meeting, tuple(sorted(objectives)))
 
+
 """earliest created_at, then smallest UUID."""
+
+
 def first_request(a: MatchingProfile, b: MatchingProfile) -> MatchingProfile:
     return min((a, b), key=lambda p: (p.created_at, p.request_id.int))
 
@@ -247,9 +264,21 @@ def first_request(a: MatchingProfile, b: MatchingProfile) -> MatchingProfile:
 """Symmetric group compromise both students consent to.
     Raises ``pydantic.ValidationError`` if the result is not a valid group.
 """
-def build_group_spec(a: MatchingProfile, b: MatchingProfile, evaluation: PairEvaluation) -> StudyGroupCreate:
-    ambition = (a.academic_ambition if a.academic_ambition == b.academic_ambition else AcademicAmbition.BALANCED)
-    collaboration = (a.collaboration_preference if a.collaboration_preference == b.collaboration_preference else CollaborationPreference.PEER_COLLABORATION)
+
+
+def build_group_spec(
+    a: MatchingProfile, b: MatchingProfile, evaluation: PairEvaluation
+) -> StudyGroupCreate:
+    ambition = (
+        a.academic_ambition
+        if a.academic_ambition == b.academic_ambition
+        else AcademicAmbition.BALANCED
+    )
+    collaboration = (
+        a.collaboration_preference
+        if a.collaboration_preference == b.collaboration_preference
+        else CollaborationPreference.PEER_COLLABORATION
+    )
     return StudyGroupCreate(
         type=GroupType.STUDY,
         course_name=first_request(a, b).course,
@@ -268,19 +297,27 @@ def build_group_spec(a: MatchingProfile, b: MatchingProfile, evaluation: PairEva
 
 
 """returns shared objectives / all objectives as reduced fraction"""
+
+
 def objective_similarity(a: MatchingProfile, b: MatchingProfile) -> Fraction:
     union = a.study_objectives | b.study_objectives
     if not union:
         return Fraction(0)
     return Fraction(len(a.study_objectives & b.study_objectives), len(union))
 
+
 """produces 2 = perfect match, 1 = one step apart, 0 = two steps apart"""
+
+
 def ambition_similarity(a: MatchingProfile, b: MatchingProfile) -> int:
     return 2 - abs(
         AMBITION_ORDINAL[a.academic_ambition] - AMBITION_ORDINAL[b.academic_ambition]
     )
 
+
 """return matrix score for collaboration preference, 2 = perfect match, 1 = one step apart, 0 =  apart"""
+
+
 def collaboration_score(first: str, second: str) -> int:
     key = (first, second)
     if key in _COLLABORATION_MATRIX:
@@ -288,18 +325,29 @@ def collaboration_score(first: str, second: str) -> int:
     return _COLLABORATION_MATRIX[(second, first)]
 
 
-def rank_key(anchor: MatchingProfile, candidate: MatchingProfile, evaluation: PairEvaluation) -> tuple:
+def rank_key(
+    anchor: MatchingProfile, candidate: MatchingProfile, evaluation: PairEvaluation
+) -> tuple:
     return (
         -objective_similarity(anchor, candidate),
         -ambition_similarity(anchor, candidate),
-        -collaboration_score(anchor.collaboration_preference, candidate.collaboration_preference),
+        -collaboration_score(
+            anchor.collaboration_preference, candidate.collaboration_preference
+        ),
         -evaluation.session.duration_minutes,
         candidate.updated_at,
         candidate.request_id.int,
     )
 
+
 """Compatible candidates, best first; those whose group spec is invalid are dropped."""
-def rank_candidates(anchor: MatchingProfile,candidates: Sequence[MatchingProfile],suppressed: frozenset[UUID] | set[UUID] = frozenset(),) -> list[RankedCandidate]:
+
+
+def rank_candidates(
+    anchor: MatchingProfile,
+    candidates: Sequence[MatchingProfile],
+    suppressed: frozenset[UUID] | set[UUID] = frozenset(),
+) -> list[RankedCandidate]:
     ranked: list[tuple[tuple, RankedCandidate]] = []
     for candidate in candidates:
         if candidate.request_id in suppressed:
@@ -311,7 +359,11 @@ def rank_candidates(anchor: MatchingProfile,candidates: Sequence[MatchingProfile
             spec = build_group_spec(anchor, candidate, evaluation)
         except ValidationError:
             continue
-        ranked.append((rank_key(anchor, candidate, evaluation),RankedCandidate(candidate, evaluation, spec),))
+        ranked.append(
+            (
+                rank_key(anchor, candidate, evaluation),
+                RankedCandidate(candidate, evaluation, spec),
+            )
+        )
     ranked.sort(key=lambda item: item[0])
     return [item for _, item in ranked]
-

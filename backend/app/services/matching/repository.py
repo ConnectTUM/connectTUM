@@ -1,5 +1,4 @@
-"""all queries
-"""
+"""all queries"""
 
 from __future__ import annotations
 
@@ -28,9 +27,9 @@ SUPPRESSING_STATUSES = (
 )
 
 
-
-
-async def get_request_by_user(session: AsyncSession, user_id: UUID) -> MatchingRequest | None:
+async def get_request_by_user(
+    session: AsyncSession, user_id: UUID
+) -> MatchingRequest | None:
     return await session.scalar(
         select(MatchingRequest)
         .where(MatchingRequest.user_id == user_id)
@@ -44,7 +43,9 @@ async def request_id_for_user(session: AsyncSession, user_id: UUID) -> UUID | No
     )
 
 
-async def load_slots(session: AsyncSession, request_id: UUID) -> list[MatchingAvailabilitySlot]:
+async def load_slots(
+    session: AsyncSession, request_id: UUID
+) -> list[MatchingAvailabilitySlot]:
     result = await session.scalars(
         select(MatchingAvailabilitySlot)
         .where(MatchingAvailabilitySlot.request_id == request_id)
@@ -58,7 +59,9 @@ async def load_slots(session: AsyncSession, request_id: UUID) -> list[MatchingAv
     return list(result)
 
 
-async def active_participation(session: AsyncSession, request_id: UUID) -> MatchProposalParticipant | None:
+async def active_participation(
+    session: AsyncSession, request_id: UUID
+) -> MatchProposalParticipant | None:
     return await session.scalar(
         select(MatchProposalParticipant)
         .where(
@@ -69,7 +72,9 @@ async def active_participation(session: AsyncSession, request_id: UUID) -> Match
     )
 
 
-async def participant_request_ids(session: AsyncSession, proposal_id: UUID) -> list[UUID]:
+async def participant_request_ids(
+    session: AsyncSession, proposal_id: UUID
+) -> list[UUID]:
     result = await session.scalars(
         select(MatchProposalParticipant.request_id)
         .where(MatchProposalParticipant.proposal_id == proposal_id)
@@ -78,7 +83,9 @@ async def participant_request_ids(session: AsyncSession, proposal_id: UUID) -> l
     return list(result)
 
 
-async def get_participant(session: AsyncSession, proposal_id: UUID, request_id: UUID) -> MatchProposalParticipant | None:
+async def get_participant(
+    session: AsyncSession, proposal_id: UUID, request_id: UUID
+) -> MatchProposalParticipant | None:
     return await session.scalar(
         select(MatchProposalParticipant)
         .where(
@@ -89,7 +96,9 @@ async def get_participant(session: AsyncSession, proposal_id: UUID, request_id: 
     )
 
 
-async def get_proposal(session: AsyncSession, proposal_id: UUID) -> MatchProposal | None:
+async def get_proposal(
+    session: AsyncSession, proposal_id: UUID
+) -> MatchProposal | None:
     return await session.scalar(
         select(MatchProposal)
         .where(MatchProposal.id == proposal_id)
@@ -97,7 +106,9 @@ async def get_proposal(session: AsyncSession, proposal_id: UUID) -> MatchProposa
     )
 
 
-async def list_participants(session: AsyncSession, proposal_id: UUID) -> list[MatchProposalParticipant]:
+async def list_participants(
+    session: AsyncSession, proposal_id: UUID
+) -> list[MatchProposalParticipant]:
     result = await session.scalars(
         select(MatchProposalParticipant)
         .where(MatchProposalParticipant.proposal_id == proposal_id)
@@ -114,7 +125,9 @@ def _no_active_participation():
     )
 
 
-async def load_request_with_slots(session: AsyncSession, request_id: UUID) -> MatchingRequest | None:
+async def load_request_with_slots(
+    session: AsyncSession, request_id: UUID
+) -> MatchingRequest | None:
     return await session.scalar(
         select(MatchingRequest)
         .where(MatchingRequest.id == request_id)
@@ -122,8 +135,13 @@ async def load_request_with_slots(session: AsyncSession, request_id: UUID) -> Ma
         .execution_options(populate_existing=True)
     )
 
+
 """no locks"""
-async def load_candidates(session: AsyncSession, anchor: MatchingProfile, *, limit: int) -> list[MatchingRequest]:
+
+
+async def load_candidates(
+    session: AsyncSession, anchor: MatchingProfile, *, limit: int
+) -> list[MatchingRequest]:
     result = await session.scalars(
         select(MatchingRequest)
         .where(
@@ -145,7 +163,11 @@ async def load_candidates(session: AsyncSession, anchor: MatchingProfile, *, lim
     suppressed while there is a historical declined / expired /cancelled / completed proposal between them and both versions same preference versions.
     Stop and resume  => do not reset this history.
     """
-async def suppressed_partner_ids( session: AsyncSession, request_id: UUID, preference_version: int) -> set[UUID]:
+
+
+async def suppressed_partner_ids(
+    session: AsyncSession, request_id: UUID, preference_version: int
+) -> set[UUID]:
 
     mine = aliased(MatchProposalParticipant)
     other = aliased(MatchProposalParticipant)
@@ -168,8 +190,6 @@ async def suppressed_partner_ids( session: AsyncSession, request_id: UUID, prefe
         )
     )
     return set(result)
-
-
 
 
 async def searching_request_ids(session: AsyncSession, *, limit: int) -> list[UUID]:
@@ -230,10 +250,9 @@ async def orphaned_pending_request_ids(
     return list(result)
 
 
- 
-
-
-async def lock_requests(session: AsyncSession, request_ids) -> dict[UUID, MatchingRequest]:
+async def lock_requests(
+    session: AsyncSession, request_ids
+) -> dict[UUID, MatchingRequest]:
     ids = sorted(set(request_ids), key=lambda value: value.int)
     if not ids:
         return {}
@@ -247,7 +266,9 @@ async def lock_requests(session: AsyncSession, request_ids) -> dict[UUID, Matchi
     return {row.id: row for row in result}
 
 
-async def lock_proposal(session: AsyncSession, proposal_id: UUID) -> MatchProposal | None:
+async def lock_proposal(
+    session: AsyncSession, proposal_id: UUID
+) -> MatchProposal | None:
     return await session.scalar(
         select(MatchProposal)
         .where(MatchProposal.id == proposal_id)
@@ -256,7 +277,9 @@ async def lock_proposal(session: AsyncSession, proposal_id: UUID) -> MatchPropos
     )
 
 
-async def lock_participants(session: AsyncSession, proposal_id: UUID) -> list[MatchProposalParticipant]:
+async def lock_participants(
+    session: AsyncSession, proposal_id: UUID
+) -> list[MatchProposalParticipant]:
     result = await session.scalars(
         select(MatchProposalParticipant)
         .where(MatchProposalParticipant.proposal_id == proposal_id)
@@ -282,13 +305,18 @@ class ProposalGraph:
     def others(self, request_id: UUID) -> list[MatchProposalParticipant]:
         return [p for p in self.participants if p.request_id != request_id]
 
+
 """Lock requests -> proposal -> participants and verify the participant set.
 
     Returns None if the proposal no longer exists. Raises ``StaleDiscovery`` if
     the participant set changed between discovery and locking.
 """
-async def lock_proposal_graph( session: AsyncSession, proposal_id: UUID, discovered_request_ids: list[UUID]) -> ProposalGraph | None:
- 
+
+
+async def lock_proposal_graph(
+    session: AsyncSession, proposal_id: UUID, discovered_request_ids: list[UUID]
+) -> ProposalGraph | None:
+
     requests = await lock_requests(session, discovered_request_ids)
     proposal = await lock_proposal(session, proposal_id)
     if proposal is None:
@@ -299,7 +327,6 @@ async def lock_proposal_graph( session: AsyncSession, proposal_id: UUID, discove
     if locked_ids != expected or set(requests) != set(expected):
         raise StaleDiscovery
     return ProposalGraph(proposal, participants, requests)
-
 
 
 def to_profile(request: MatchingRequest) -> MatchingProfile:

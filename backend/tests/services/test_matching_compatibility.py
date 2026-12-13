@@ -54,8 +54,6 @@ def hm(hour: int, minute: int = 0, second: int = 0) -> int:
     return time_to_seconds(time(hour, minute, second))
 
 
-
-
 @pytest.mark.parametrize(
     "a,b,expected",
     [
@@ -71,14 +69,16 @@ def test_capacity_intersection(a, b, expected):
     assert capacity_intersection(first, second) == expected
 
 
-
 def test_merge_overlapping_and_touching():
-    merged = merge_windows([
-            window(1, time(14), time(15)), # 1, 14-15
+    merged = merge_windows(
+        [
+            window(1, time(14), time(15)),  # 1, 14-15
             window(1, time(15), time(16)),  # 1, 15-16
             window(1, time(15, 30), time(17)),  # 1, 15:30-17
             window(1, time(18), time(19)),  # 1, 18-19
-            window(2, time(9), time(10)),]) # 2, 9-10
+            window(2, time(9), time(10)),
+        ]
+    )  # 2, 9-10
     assert merged == {
         1: [(hm(14), hm(17)), (hm(18), hm(19))],
         2: [(hm(9), hm(10))],
@@ -98,7 +98,6 @@ def test_intersection_multiple_days():
         AvailabilityWindow(1, hm(16), hm(17)),
         AvailabilityWindow(3, hm(10), hm(12)),
     ]
-
 
 
 def test_design_document_example():
@@ -123,8 +122,16 @@ def test_design_document_example():
 
 
 def test_overlap_shorter_than_common_minimum_is_incompatible():
-    a = profile(availability=(window(1, time(14), time(16)),), min_session_duration=90, max_session_duration=120)
-    b = profile(availability=(window(1, time(15), time(18)),), min_session_duration=90, max_session_duration=180)
+    a = profile(
+        availability=(window(1, time(14), time(16)),),
+        min_session_duration=90,
+        max_session_duration=120,
+    )
+    b = profile(
+        availability=(window(1, time(15), time(18)),),
+        min_session_duration=90,
+        max_session_duration=180,
+    )
     assert choose_session(a, b) is None  # 60-minute overlap < 90
 
 
@@ -185,9 +192,12 @@ def test_split_availability_merges_before_intersection():
         min_session_duration=120,
         max_session_duration=120,
     )
-    b = profile(availability=(window(5, time(10), time(12)),), min_session_duration=120, max_session_duration=120)
+    b = profile(
+        availability=(window(5, time(10), time(12)),),
+        min_session_duration=120,
+        max_session_duration=120,
+    )
     assert choose_session(a, b) is not None
-
 
 
 def test_online_needs_no_campus():
@@ -211,8 +221,12 @@ def test_disjoint_campuses_without_online_are_incompatible():
 
 
 def test_common_campus_first_canonical_slug():
-    a = profile(meeting_formats={"in_person"}, campuses={"munich", "garching", "aaa-lab"})
-    b = profile(meeting_formats={"in_person"}, campuses={"garching", "munich", "aaa-lab"})
+    a = profile(
+        meeting_formats={"in_person"}, campuses={"munich", "garching", "aaa-lab"}
+    )
+    b = profile(
+        meeting_formats={"in_person"}, campuses={"garching", "munich", "aaa-lab"}
+    )
     meeting = choose_meeting(a, b)
     assert (meeting.meeting_format, meeting.campus) == ("in_person", "garching")
 
@@ -237,7 +251,6 @@ def test_format_tie_break_order():
     assert choose_meeting(a, b).meeting_format == "in_person"
 
 
-
 def test_same_user_is_never_matched():
     user = uuid4()
     assert evaluate_pair(profile(user_id=user), profile(user_id=user)) is None
@@ -251,7 +264,6 @@ def test_objectives_must_intersect():
     a = profile(study_objectives={"exam_preparation"})
     b = profile(study_objectives={"lecture_review"})
     assert evaluate_pair(a, b) is None
-
 
 
 def test_group_spec_compromise():
@@ -288,25 +300,34 @@ def test_group_spec_compromise():
 
 
 def test_group_spec_keeps_shared_values():
-    a = profile(academic_ambition="high_achievement", collaboration_preference="offering_support")
-    b = profile(academic_ambition="high_achievement", collaboration_preference="offering_support")
+    a = profile(
+        academic_ambition="high_achievement",
+        collaboration_preference="offering_support",
+    )
+    b = profile(
+        academic_ambition="high_achievement",
+        collaboration_preference="offering_support",
+    )
     spec = build_group_spec(a, b, evaluate_pair(a, b))
     assert spec.academic_ambition == "high_achievement"
     assert spec.collaboration_preference == "offering_support"
-
 
 
 def test_collaboration_matrix_is_symmetric():
     values = ("peer_collaboration", "seeking_support", "offering_support")
     for first in values:
         for second in values:
-            assert collaboration_score(first, second) == collaboration_score(second, first)
+            assert collaboration_score(first, second) == collaboration_score(
+                second, first
+            )
     assert collaboration_score("seeking_support", "offering_support") == 2
     assert collaboration_score("seeking_support", "seeking_support") == 0
 
 
 def test_objective_similarity_is_exact():
-    a = profile(study_objectives={"exam_preparation", "lecture_review", "exercise_solving"})
+    a = profile(
+        study_objectives={"exam_preparation", "lecture_review", "exercise_solving"}
+    )
     b = profile(study_objectives={"exam_preparation"})
     assert objective_similarity(a, b) == Fraction(1, 3)
 
@@ -335,8 +356,11 @@ def test_ranking_order_and_deterministic_tie_break():
 
 
 def test_ambition_and_collaboration_rank_before_duration():
-    anchor = profile(collaboration_preference="seeking_support", max_session_duration=240,
-                     availability=(window(1, time(8), time(18)),))
+    anchor = profile(
+        collaboration_preference="seeking_support",
+        max_session_duration=240,
+        availability=(window(1, time(8), time(18)),),
+    )
     complementary_short = profile(
         collaboration_preference="offering_support",
         availability=(window(1, time(8), time(9)),),

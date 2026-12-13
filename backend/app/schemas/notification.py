@@ -1,4 +1,3 @@
-
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -39,8 +38,8 @@ class NotificationPage(BaseModel):
     items: list[NotificationResponse]
     unread_count: int
 
-class NotificationReadUpdate(BaseModel):
 
+class NotificationReadUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     read: Literal[True]
@@ -58,6 +57,7 @@ class PushSubscriptionCreate(BaseModel):
 
     endpoint: str = Field(min_length=1, max_length=2048)
     keys: PushSubscriptionKeys
+
 
 class PushSubscriptionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")

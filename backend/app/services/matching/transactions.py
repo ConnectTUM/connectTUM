@@ -33,14 +33,20 @@ def is_retryable_db_error(exc: DBAPIError) -> bool:
     return sqlstate in RETRYABLE_SQLSTATES
 
 
-
 """Run operation with rollback-and-retry on stale or conflicting state.
 
     operation must be re-entrant: it rediscovers everything on each call andcommits itself. 
     Any other exception rolls the transaction back and propagates (so a failure during group creation also undoes the second acceptance).
 """
-async def run_unit_of_work( session: AsyncSession,operation: Callable[[], Awaitable[T]],*,attempts: int,) -> T:
-    
+
+
+async def run_unit_of_work(
+    session: AsyncSession,
+    operation: Callable[[], Awaitable[T]],
+    *,
+    attempts: int,
+) -> T:
+
     for _ in range(attempts):
         try:
             return await operation()

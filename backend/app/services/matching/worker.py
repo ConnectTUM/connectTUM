@@ -1,5 +1,3 @@
-
-
 from __future__ import annotations
 
 import asyncio
@@ -43,7 +41,6 @@ class MatchingWorker:
         self._wake = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
 
-
     async def start(self) -> None:
         if self._task is None or self._task.done():
             self._task = asyncio.create_task(self._run(), name="matching-worker")
@@ -68,7 +65,7 @@ class MatchingWorker:
                 failures = 0
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:  
+            except Exception as exc:
                 failures += 1
                 logger.error("Matching cycle failed (%s)", type(exc).__name__)
             delay = self._settings.scan_interval_seconds
@@ -113,7 +110,7 @@ class MatchingWorker:
                         changed += 1
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:  
+            except Exception as exc:
                 logger.error(
                     "Matching unit %s failed for %s (%s)",
                     getattr(process, "__name__", "unit"),
@@ -122,7 +119,9 @@ class MatchingWorker:
                 )
         return changed
 
-    async def _reconcile_proposal(self, session: AsyncSession, proposal_id: UUID) -> bool:
+    async def _reconcile_proposal(
+        self, session: AsyncSession, proposal_id: UUID
+    ) -> bool:
         return await reconciliation.reconcile_proposal_unit(
             session, proposal_id, settings=self._settings
         )

@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import asyncio
@@ -23,17 +22,15 @@ logger = logging.getLogger(__name__)
 MAX_ERROR_LENGTH = 200
 
 
-
 class DeliveryOutcome(StrEnum):
     DELIVERED = "delivered"
     RETRY = "retry"
-    GONE = "gone"  
+    GONE = "gone"
     PERMANENT_FAILURE = "permanent_failure"
 
 
 @dataclass(frozen=True, slots=True)
 class DeliveryMessage:
-
     notification_id: UUID
     kind: str
     proposal_id: str | None
@@ -88,7 +85,6 @@ def sanitize_error(error: str | None) -> str | None:
 def backoff(attempts: int, settings: MatchingSettings) -> timedelta:
     seconds = settings.delivery_base_backoff_seconds * (2 ** max(attempts - 1, 0))
     return timedelta(seconds=min(seconds, settings.delivery_max_backoff_seconds))
-
 
 
 async def stage_deliveries(

@@ -1,4 +1,3 @@
-
 from typing import Annotated
 from uuid import UUID
 
@@ -17,14 +16,20 @@ CurrentUser = Annotated[User, Depends(require_complete_profile)]
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
-@router.post("", response_model=PushSubscriptionResponse, status_code=status.HTTP_201_CREATED)
-async def register_push_subscription(payload: PushSubscriptionCreate, current_user: CurrentUser, session: DbSession) -> PushSubscriptionResponse:
+@router.post(
+    "", response_model=PushSubscriptionResponse, status_code=status.HTTP_201_CREATED
+)
+async def register_push_subscription(
+    payload: PushSubscriptionCreate, current_user: CurrentUser, session: DbSession
+) -> PushSubscriptionResponse:
     user_id = current_user.id
     return await push_service.register_push_subscription(session, user_id, payload)
 
 
 @router.delete("/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_push_subscription(subscription_id: UUID, current_user: CurrentUser, session: DbSession) -> Response:
+async def delete_push_subscription(
+    subscription_id: UUID, current_user: CurrentUser, session: DbSession
+) -> Response:
     user_id = current_user.id
     await push_service.delete_push_subscription(session, user_id, subscription_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

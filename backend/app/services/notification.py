@@ -25,12 +25,17 @@ from app.services import notification_delivery
 from app.services.matching.transactions import utc_now
 
 
-def deduplication_key(proposal_id: UUID, recipient_id: UUID, kind: NotificationKind) -> str:
+def deduplication_key(
+    proposal_id: UUID, recipient_id: UUID, kind: NotificationKind
+) -> str:
     return f"{proposal_id}:{recipient_id}:{kind.value}"
+
 
 """Insert a notification in the caller's transaction (no commit)
     Returns  new id, or None if identical notification already exists.
 """
+
+
 async def stage_notification(
     session: AsyncSession,
     *,
@@ -41,7 +46,7 @@ async def stage_notification(
     expires_at: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> UUID | None:
-   
+
     payload: dict[str, str | None] = {
         "proposal_id": str(proposal_id),
         "group_id": str(group_id) if group_id is not None else None,
@@ -78,13 +83,16 @@ def to_response(notification: Notification) -> NotificationResponse:
     )
 
 
-
 """Recipient's notifications
 
     unread_count counts all unread notifications of the recipient, not only on current page.
     """
-async def list_notifications(session: AsyncSession, user_id: UUID, *, limit: int, offset: int) -> NotificationPage:
-    
+
+
+async def list_notifications(
+    session: AsyncSession, user_id: UUID, *, limit: int, offset: int
+) -> NotificationPage:
+
     rows = await session.scalars(
         select(Notification)
         .where(Notification.user_id == user_id)

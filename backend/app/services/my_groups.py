@@ -8,7 +8,9 @@ from app.models.group_member import GroupMember
 from app.schemas.group import GroupResponse
 
 
-async def list_my_groups(session: AsyncSession, user_id: UUID, *, limit: int, offset: int) -> list[GroupResponse]:
+async def list_my_groups(
+    session: AsyncSession, user_id: UUID, *, limit: int, offset: int
+) -> list[GroupResponse]:
     member_count = (
         select(func.count(GroupMember.id))
         .where(GroupMember.group_id == Group.id)

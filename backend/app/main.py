@@ -1,4 +1,3 @@
-
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -19,7 +18,7 @@ async def lifespan(app: FastAPI):
     if matching_settings.worker_enabled:
         worker = MatchingWorker(AsyncSessionLocal, settings=matching_settings)
         set_matching_worker(worker)
-        await worker.start()  
+        await worker.start()
     try:
         yield
     finally:

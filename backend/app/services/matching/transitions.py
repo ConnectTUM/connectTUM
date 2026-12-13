@@ -1,4 +1,5 @@
 """proposal lifecycle transitions (expiry, cancellation, acceptance, decline) and reconciliation."""
+
 from datetime import datetime
 from uuid import UUID
 
@@ -14,8 +15,9 @@ from app.services.matching.repository import ProposalGraph
 from app.services.notification import stage_notification
 
 
-
 """Expiry applies at ``now >= expires_at (server clock)"""
+
+
 def is_due(graph: ProposalGraph, now: datetime) -> bool:
     return (
         graph.proposal.status == ProposalStatus.PENDING.value
@@ -24,6 +26,8 @@ def is_due(graph: ProposalGraph, now: datetime) -> bool:
 
 
 """A pending proposal that lost a participant"""
+
+
 def is_incomplete(graph: ProposalGraph) -> bool:
     return (
         graph.proposal.status == ProposalStatus.PENDING.value
@@ -35,7 +39,9 @@ def needs_reconciliation(graph: ProposalGraph, now: datetime) -> bool:
     return is_incomplete(graph) or is_due(graph, now)
 
 
-def _set_status(request: MatchingRequest, status: MatchingStatus, now: datetime) -> None:
+def _set_status(
+    request: MatchingRequest, status: MatchingStatus, now: datetime
+) -> None:
     request.status = status.value
     request.updated_at = now
 
@@ -109,7 +115,9 @@ async def apply_cancel(
             settings=settings,
         )
 
+
 """proposal declined, both participants searching"""
+
 
 async def apply_decline(
     session: AsyncSession,
@@ -137,13 +145,14 @@ async def apply_decline(
             )
 
 
-
 """Records acceptance,forms group
 
     Returns true if group was created
     stage_study_group, never create_study_group  which commits
     no creator
     """
+
+
 async def apply_acceptance(
     session: AsyncSession,
     graph: ProposalGraph,
@@ -152,7 +161,7 @@ async def apply_acceptance(
     *,
     settings: MatchingSettings = matching_settings,
 ) -> bool:
-    
+
     me = graph.participant(accepter_request_id)
     assert me is not None
     me.decision = ParticipantDecision.ACCEPTED.value
@@ -197,7 +206,9 @@ async def apply_reconciliation(
     precedence over expiry when both apply.
     """
     if is_incomplete(graph):
-        await apply_cancel(session, graph, now, actor_request_id=None, settings=settings)
+        await apply_cancel(
+            session, graph, now, actor_request_id=None, settings=settings
+        )
         return True
     if is_due(graph, now):
         await apply_expiry(session, graph, now, settings=settings)

@@ -59,7 +59,10 @@ class PushSubscriptionNotFoundError(HTTPException):
             status_code=status.HTTP_404_NOT_FOUND, detail="Subscription not found"
         )
 
+
 """422 in FastAPI's native shape, for checks the Pydantic schema cannot do."""
+
+
 def body_validation_error(field: str, message: str) -> RequestValidationError:
     return RequestValidationError(
         [

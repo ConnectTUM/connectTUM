@@ -1,5 +1,4 @@
-"""every campus is normalized , duplicates are rejected *after* normalization, and the generic ``other`` value is refused because two "other" locations are not a shared place.
-"""
+"""every campus is normalized , duplicates are rejected *after* normalization, and the generic ``other`` value is refused because two "other" locations are not a shared place."""
 
 import re
 import unicodedata
@@ -17,14 +16,16 @@ MAX_CAMPUS_LENGTH = 50
 
 _WHITESPACE = re.compile(r"\s+")
 
+
 class CampusValidationError(ValueError):
     pass
 
+
 def normalize_campus(value: str) -> str:
     """NFKC, case-fold, trim and turn inner whitespace runs into one hyphen.
-NFKC normalization ensures that visually identical characters are treated the same, e.g. ``"Straubing"`` and ``"Straubíng"``.
-    ``"  Garching "`` -> ``"garching"``; ``"Garching  Forschungszentrum"`` ->
-    ``"garching-forschungszentrum"``.
+    NFKC normalization ensures that visually identical characters are treated the same, e.g. ``"Straubing"`` and ``"Straubíng"``.
+        ``"  Garching "`` -> ``"garching"``; ``"Garching  Forschungszentrum"`` ->
+        ``"garching-forschungszentrum"``.
     """
     folded = unicodedata.normalize("NFKC", value).casefold().strip()
     return _WHITESPACE.sub("-", folded)

@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -19,6 +18,8 @@ from app.services.matching.transactions import (
 from app.services.notification import stage_notification
 
 """returns created proposal id or None"""
+
+
 async def try_match(
     session: AsyncSession,
     anchor_request_id: UUID,
@@ -47,12 +48,14 @@ async def try_match(
         )
         ranked = rank_candidates(anchor, candidates, suppressed)
         if not ranked:
-            await session.rollback() 
+            await session.rollback()
             return None
         best = ranked[0]
         partner = best.candidate
 
-        locked = await repo.lock_requests(session, [anchor.request_id, partner.request_id])
+        locked = await repo.lock_requests(
+            session, [anchor.request_id, partner.request_id]
+        )
         anchor_locked = locked.get(anchor.request_id)
         partner_locked = locked.get(partner.request_id)
         if (
@@ -61,7 +64,7 @@ async def try_match(
             or anchor_locked.preference_version != anchor.preference_version
         ):
             await session.rollback()
-            return None 
+            return None
         if (
             partner_locked is None
             or partner_locked.status != MatchingStatus.SEARCHING.value
@@ -77,7 +80,6 @@ async def try_match(
         ):
             raise StaleDiscovery
 
-    
         proposal = MatchProposal(
             id=uuid4(),
             status=ProposalStatus.PENDING.value,
@@ -101,7 +103,7 @@ async def try_match(
             )
             request.status = MatchingStatus.PROPOSAL_PENDING.value
             request.updated_at = current
-        await session.flush()  
+        await session.flush()
         for request in sorted(locked.values(), key=lambda r: r.id.int):
             await stage_notification(
                 session,

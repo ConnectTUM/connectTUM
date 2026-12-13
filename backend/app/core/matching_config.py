@@ -1,5 +1,4 @@
-""" separate settings class so the existing app.core.config.Settings does not need to change
-"""
+"""separate settings class so the existing app.core.config.Settings does not need to change"""
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -11,7 +10,7 @@ class MatchingSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        env_prefix="MATCHING_", # only for matching settings, not the rest of the app
+        env_prefix="MATCHING_",  # only for matching settings, not the rest of the app
         extra="ignore",
     )
 

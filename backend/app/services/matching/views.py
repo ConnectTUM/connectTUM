@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from sqlalchemy import select
@@ -24,7 +23,9 @@ def inactive_state() -> MatchingStateResponse:
     return MatchingStateResponse(status=MatchingStatus.INACTIVE)
 
 
-async def stored_preferences(session: AsyncSession, request: MatchingRequest) -> MatchingRequestUpsert:
+async def stored_preferences(
+    session: AsyncSession, request: MatchingRequest
+) -> MatchingRequestUpsert:
     slots = await repo.load_slots(session, request.id)
     return MatchingRequestUpsert(
         course=request.course,
@@ -48,7 +49,9 @@ async def stored_preferences(session: AsyncSession, request: MatchingRequest) ->
     )
 
 
-async def build_state(session: AsyncSession, request: MatchingRequest | None) -> MatchingStateResponse:
+async def build_state(
+    session: AsyncSession, request: MatchingRequest | None
+) -> MatchingStateResponse:
     if request is None:
         return inactive_state()
     proposal_id = None
@@ -84,7 +87,9 @@ async def partner_display_name(session: AsyncSession, user_id: UUID) -> str:
     return format_display_name(row.first_name, row.last_name)
 
 
-async def build_proposal_response(session: AsyncSession, proposal_id: UUID, my_request_id: UUID) -> MatchProposalResponse:
+async def build_proposal_response(
+    session: AsyncSession, proposal_id: UUID, my_request_id: UUID
+) -> MatchProposalResponse:
     proposal = await repo.get_proposal(session, proposal_id)
     if proposal is None:
         raise ProposalNotFoundError

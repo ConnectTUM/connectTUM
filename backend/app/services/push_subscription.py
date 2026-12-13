@@ -1,5 +1,3 @@
-
-
 import ipaddress
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
@@ -8,7 +6,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.matching_errors import PushSubscriptionNotFoundError, body_validation_error
+from app.core.matching_errors import (
+    PushSubscriptionNotFoundError,
+    body_validation_error,
+)
 from app.models.matching import PushSubscription
 from app.schemas.notification import PushSubscriptionCreate, PushSubscriptionResponse
 
@@ -22,7 +23,10 @@ TRUSTED_PUSH_HOSTS: tuple[str, ...] = (
 
 
 def _host_is_trusted(host: str) -> bool:
-    return any(host == trusted or host.endswith("." + trusted) for trusted in TRUSTED_PUSH_HOSTS)
+    return any(
+        host == trusted or host.endswith("." + trusted)
+        for trusted in TRUSTED_PUSH_HOSTS
+    )
 
 
 def validate_push_endpoint(endpoint: str) -> str:
@@ -41,7 +45,9 @@ def validate_push_endpoint(endpoint: str) -> str:
         or parts.fragment
         or any(ch.isspace() for ch in endpoint)
     ):
-        raise body_validation_error("endpoint", "push endpoint must be a plain HTTPS URL")
+        raise body_validation_error(
+            "endpoint", "push endpoint must be a plain HTTPS URL"
+        )
     try:
         ipaddress.ip_address(host)
     except ValueError:
@@ -53,7 +59,9 @@ def validate_push_endpoint(endpoint: str) -> str:
     return endpoint
 
 
-async def register_push_subscription(session: AsyncSession, user_id: UUID, payload: PushSubscriptionCreate) -> PushSubscriptionResponse:
+async def register_push_subscription(
+    session: AsyncSession, user_id: UUID, payload: PushSubscriptionCreate
+) -> PushSubscriptionResponse:
     endpoint = validate_push_endpoint(payload.endpoint)
     existing = await session.scalar(
         select(PushSubscription)
@@ -81,13 +89,19 @@ async def register_push_subscription(session: AsyncSession, user_id: UUID, paylo
         session.add(subscription)
     await session.commit()
     await session.refresh(subscription)
-    return PushSubscriptionResponse(id=subscription.id, created_at=subscription.created_at)
+    return PushSubscriptionResponse(
+        id=subscription.id, created_at=subscription.created_at
+    )
 
 
-async def delete_push_subscription( session: AsyncSession, user_id: UUID, subscription_id: UUID) -> None:
+async def delete_push_subscription(
+    session: AsyncSession, user_id: UUID, subscription_id: UUID
+) -> None:
     result = await session.execute(
         delete(PushSubscription)
-        .where(PushSubscription.id == subscription_id, PushSubscription.user_id == user_id)
+        .where(
+            PushSubscription.id == subscription_id, PushSubscription.user_id == user_id
+        )
         .execution_options(synchronize_session=False)
     )
     if result.rowcount == 0:

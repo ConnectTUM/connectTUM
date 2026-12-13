@@ -33,7 +33,11 @@ from app.core.matching_errors import (
 )
 from app.enums.matching import MatchingStatus, ParticipantDecision, ProposalStatus
 from app.models.matching import MatchingAvailabilitySlot, MatchingRequest
-from app.schemas.matching import MatchingRequestUpsert, MatchingStateResponse, MatchProposalResponse
+from app.schemas.matching import (
+    MatchingRequestUpsert,
+    MatchingStateResponse,
+    MatchProposalResponse,
+)
 from app.services.group import normalize_course
 from app.services.matching import repository as repo
 from app.services.matching import transitions, views
@@ -51,10 +55,8 @@ POSTGRES_INT_MAX = 2_147_483_647
 Decision = Literal[ParticipantDecision.ACCEPTED, ParticipantDecision.DECLINED]
 
 
-
 @dataclass(frozen=True, slots=True)
 class NormalizedPreferences:
-
     course: str
     study_objectives: frozenset[str]
     academic_ambition: str
@@ -67,7 +69,10 @@ class NormalizedPreferences:
     max_session_duration: int
     availability: frozenset[tuple[int, time, time]]
 
+
 """422 on failure"""
+
+
 def normalize_preferences(payload: MatchingRequestUpsert) -> NormalizedPreferences:
     try:
         campuses = tuple(normalize_campuses(payload.campuses))
@@ -95,7 +100,9 @@ def normalize_preferences(payload: MatchingRequestUpsert) -> NormalizedPreferenc
     )
 
 
-def stored_snapshot(request: MatchingRequest, slots: list[MatchingAvailabilitySlot]) -> NormalizedPreferences:
+def stored_snapshot(
+    request: MatchingRequest, slots: list[MatchingAvailabilitySlot]
+) -> NormalizedPreferences:
     return NormalizedPreferences(
         course=request.course,
         study_objectives=frozenset(request.study_objectives),
@@ -127,7 +134,9 @@ def _assign_preferences(request: MatchingRequest, prefs: NormalizedPreferences) 
     request.max_session_duration = prefs.max_session_duration
 
 
-def _add_slots(session: AsyncSession, request_id: UUID, prefs: NormalizedPreferences) -> None:
+def _add_slots(
+    session: AsyncSession, request_id: UUID, prefs: NormalizedPreferences
+) -> None:
     for weekday, start, end in sorted(prefs.availability):
         session.add(
             MatchingAvailabilitySlot(
@@ -139,9 +148,12 @@ def _add_slots(session: AsyncSession, request_id: UUID, prefs: NormalizedPrefere
             )
         )
 
- # Old rows are deleted before identical tuples inserted, uq_matching_slot cant fire on unchanged slots.
-async def _replace_slots(session: AsyncSession, request_id: UUID, prefs: NormalizedPreferences) -> None:
-   
+
+# Old rows are deleted before identical tuples inserted, uq_matching_slot cant fire on unchanged slots.
+async def _replace_slots(
+    session: AsyncSession, request_id: UUID, prefs: NormalizedPreferences
+) -> None:
+
     await session.execute(
         delete(MatchingAvailabilitySlot)
         .where(MatchingAvailabilitySlot.request_id == request_id)
@@ -151,11 +163,10 @@ async def _replace_slots(session: AsyncSession, request_id: UUID, prefs: Normali
     _add_slots(session, request_id, prefs)
 
 
-
 @dataclass
 class _LockedRequest:
     request: MatchingRequest
-    graph: ProposalGraph | None  
+    graph: ProposalGraph | None
 
 
 async def _lock_own_request(session: AsyncSession, request_id: UUID) -> _LockedRequest:
@@ -170,7 +181,9 @@ async def _lock_own_request(session: AsyncSession, request_id: UUID) -> _LockedR
         return _LockedRequest(request, None)
 
     request_ids = await repo.participant_request_ids(session, participation.proposal_id)
-    graph = await repo.lock_proposal_graph(session, participation.proposal_id, request_ids)
+    graph = await repo.lock_proposal_graph(
+        session, participation.proposal_id, request_ids
+    )
     if graph is None or request_id not in graph.requests:
         raise StaleDiscovery
     mine = graph.participant(request_id)
@@ -201,6 +214,8 @@ async def _run(session: AsyncSession, operation, settings: MatchingSettings):
 
 
 """expire/cancel pending proposal if needed, commit, return True if changed"""
+
+
 async def reconcile_proposal(
     session: AsyncSession,
     proposal_id: UUID,
@@ -278,7 +293,10 @@ async def upsert_matching_request(
         locked = await _lock_own_request(session, request_id)
         await _reconcile_and_restart(session, locked.graph, current, settings)
         request = locked.request
-        changed = stored_snapshot(request, await repo.load_slots(session, request.id)) != prefs
+        changed = (
+            stored_snapshot(request, await repo.load_slots(session, request.id))
+            != prefs
+        )
         active_states = (
             MatchingStatus.SEARCHING.value,
             MatchingStatus.PROPOSAL_PENDING.value,
@@ -406,7 +424,6 @@ async def decide_proposal(
     settings: MatchingSettings = matching_settings,
 ) -> MatchProposalResponse:
 
-
     async def operation() -> UUID:
         current = now or utc_now()
         request_id = await _own_request_id_for_proposal(session, user_id, proposal_id)
@@ -419,7 +436,9 @@ async def decide_proposal(
             raise StaleDiscovery
 
         if transitions.needs_reconciliation(graph, current):
-            await transitions.apply_reconciliation(session, graph, current, settings=settings)
+            await transitions.apply_reconciliation(
+                session, graph, current, settings=settings
+            )
             await session.commit()  # commit expiry before returning a conflict
 
         if me.decision == decision.value:
