@@ -70,6 +70,20 @@ describe('MatchingPreferences', () => {
     expect(listener).toHaveBeenCalledExactlyOnceWith(preferences);
   });
 
+  it('normalizes saved times to minute precision', () => {
+    const listener = vi.fn();
+    fixture.componentInstance.preferencesSubmitted.subscribe(listener);
+    prefill({ ...preferences, availability: [{ weekday: 1, available_from: '14:00:00', available_until: '17:00:00' }] });
+    submit();
+    expect(listener).toHaveBeenCalledExactlyOnceWith(preferences);
+  });
+
+  it('shows field errors only after submission', () => {
+    expect(fixture.nativeElement.querySelector('.field-error')).toBeNull();
+    submit();
+    expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBeGreaterThan(1);
+  });
+
   it('prevents submission while busy', () => {
     const listener = vi.fn();
     fixture.componentInstance.preferencesSubmitted.subscribe(listener);

@@ -368,7 +368,22 @@
       "invalid": "Vervollständige alle Präferenzen, wähle Standorte für Treffen vor Ort und prüfe die Bereiche und eindeutigen Zeitfenster.",
       "consent": "Das Matching läuft nach der Abmeldung weiter. Du kannst es jederzeit beenden. Eine Gruppe wird erst erstellt, wenn beide Lernpartner zustimmen.",
       "save": "Präferenzen speichern und Matching starten",
-      "start": "Matching starten"
+      "start": "Matching starten",
+      "errors": {
+        "course": "Gib einen Kursnamen oder eine Kursnummer ein (höchstens 150 Zeichen).",
+        "objectives": "Wähle mindestens ein Lernziel aus.",
+        "ambition": "Wähle deine Leistungsorientierung aus.",
+        "collaboration": "Wähle deine bevorzugte Zusammenarbeit aus.",
+        "formats": "Wähle mindestens ein Treffformat aus.",
+        "campuses": "Wähle mindestens einen Standort für Treffen vor Ort oder hybride Treffen aus.",
+        "capacity": "Gib ganze Zahlen ab 2 ein.",
+        "capacityOrder": "Die maximale Gruppengröße darf nicht kleiner als die minimale sein.",
+        "duration": "Gib ganze Minuten zwischen 1 und 1440 ein.",
+        "durationOrder": "Die maximale Dauer darf nicht kürzer als die minimale sein.",
+        "time": "Gib eine Start- und Endzeit ein.",
+        "timeOrder": "Die Endzeit muss nach der Startzeit liegen.",
+        "duplicate": "Dieses Zeitfenster wurde bereits hinzugefügt."
+      }
     },
     "campuses": {
       "munich": "München",

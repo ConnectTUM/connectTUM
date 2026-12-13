@@ -50,7 +50,8 @@ export class MatchingPreferences {
       this.form.patchValue(fields);
       const slots = this.form.controls.availability;
       while (slots.length > availability.length) slots.removeAt(slots.length - 1);
-      availability.forEach((slot, index) => {
+      availability.forEach((savedSlot, index) => {
+        const slot = { ...savedSlot, available_from: this.minuteTime(savedSlot.available_from), available_until: this.minuteTime(savedSlot.available_until) };
         if (index < slots.length) slots.at(index).setValue(slot);
         else slots.push(this.newSlot(slot));
       });
@@ -61,6 +62,44 @@ export class MatchingPreferences {
       if (this.busy()) this.form.disable();
       else this.form.enable();
     });
+  }
+
+  private minuteTime(value: string): string {
+    return value.slice(0, 5);
+  }
+
+  protected fieldError(field: string): string | null {
+    if (!this.submitted) return null;
+    const p = this.payload;
+    const integer = (value: number, min: number, max = Number.MAX_SAFE_INTEGER) =>
+      Number.isSafeInteger(value) && value >= min && value <= max;
+    switch (field) {
+      case 'course': return !p.course || p.course.length > 150 ? 'course' : null;
+      case 'study_objectives': return !p.study_objectives?.length ? 'objectives' : null;
+      case 'academic_ambition': return !p.academic_ambition ? 'ambition' : null;
+      case 'collaboration_preference': return !p.collaboration_preference ? 'collaboration' : null;
+      case 'meeting_formats': return !p.meeting_formats?.length ? 'formats' : null;
+      case 'campuses': return this.physical && !p.campuses?.length ? 'campuses' : null;
+      case 'capacity':
+        return !integer(p.min_capacity, 2) || !integer(p.max_capacity, 2) ? 'capacity' :
+          p.max_capacity < p.min_capacity ? 'capacityOrder' : null;
+      case 'duration':
+        return !integer(p.min_session_duration, 1, 1440) || !integer(p.max_session_duration, 1, 1440) ? 'duration' :
+          p.max_session_duration < p.min_session_duration ? 'durationOrder' : null;
+      default: return null;
+    }
+  }
+
+  protected slotError(index: number): string | null {
+    if (!this.submitted) return null;
+    const slots = this.payload.availability;
+    const slot = slots[index];
+    const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if (!time.test(slot.available_from) || !time.test(slot.available_until)) return 'time';
+    if (slot.available_from >= slot.available_until) return 'timeOrder';
+    if (slots.some((other, i) => i < index && other.weekday === slot.weekday &&
+      other.available_from === slot.available_from && other.available_until === slot.available_until)) return 'duplicate';
+    return null;
   }
 
   private newSlot(slot?: MatchingAvailabilitySlot) {

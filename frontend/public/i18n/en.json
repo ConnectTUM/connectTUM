@@ -368,7 +368,22 @@
       "invalid": "Complete all preferences, select campuses for physical meetings, and check ranges and unique availability slots.",
       "consent": "Matching continues after you sign out. You can stop matching at any time. A group is created only after both partners accept.",
       "save": "Save preferences and match",
-      "start": "Start matching"
+      "start": "Start matching",
+      "errors": {
+        "course": "Enter a course name or code (up to 150 characters).",
+        "objectives": "Select at least one study objective.",
+        "ambition": "Select your academic ambition.",
+        "collaboration": "Select your collaboration preference.",
+        "formats": "Select at least one meeting format.",
+        "campuses": "Select at least one campus for in-person or hybrid meetings.",
+        "capacity": "Enter whole numbers of at least 2.",
+        "capacityOrder": "Maximum capacity must be at least the minimum capacity.",
+        "duration": "Enter whole minutes between 1 and 1440.",
+        "durationOrder": "Maximum duration must be at least the minimum duration.",
+        "time": "Enter a start and end time.",
+        "timeOrder": "End time must be later than start time.",
+        "duplicate": "This availability slot has already been added."
+      }
     },
     "campuses": {
       "munich": "Munich",
