@@ -20,3 +20,13 @@ button { min-height: 2.75rem; justify-self: start; }
 }
 
 .lifecycle-feedback { padding: var(--app-space-3); border-inline-start: 3px solid var(--p-primary-color); background: var(--app-color-surface); }
+
+.status-panel > p:not(.lifecycle-feedback) { color: var(--app-color-text-secondary); }
+.actions { align-items: center; }
+.actions a { min-height: 2.75rem; }
+.proposal-details { grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); row-gap: var(--app-space-3); }
+.proposal-details dt { color: var(--app-color-text-secondary); }
+@media (max-width: 480px) {
+  .proposal-details { grid-template-columns: minmax(0, 1fr); row-gap: var(--app-space-2); }
+  .status-panel { padding: var(--app-space-3); }
+}

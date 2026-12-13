@@ -1,6 +1,5 @@
-import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { Router } from '@angular/router';
 import { MatchingStateService } from '../../../matching/data-access/matching-state.service';
 import { Popover, PopoverModule } from 'primeng/popover';
@@ -9,12 +8,24 @@ import { NOTIFICATION_KINDS, KnownNotificationKind, NotificationResponse } from 
 
 @Component({
   selector: 'app-notification-center',
-  imports: [DatePipe, TranslocoDirective, PopoverModule],
+  imports: [TranslocoDirective, PopoverModule],
   templateUrl: './notification-center.html',
   styleUrl: './notification-center.scss',
 })
 export class NotificationCenter {
   protected readonly state = inject(NotificationStateService);
+
+  private readonly transloco = inject(TranslocoService);
+
+  protected formatTimestamp(value: string): string {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return value;
+    const locale = this.transloco.getActiveLang() === 'de' ? 'de-DE' : 'en-GB';
+    return new Intl.DateTimeFormat(locale, {
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(date);
+  }
 
   private readonly router = inject(Router);
   private readonly matching = inject(MatchingStateService);

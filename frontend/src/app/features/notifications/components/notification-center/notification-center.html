@@ -24,13 +24,15 @@
         @for (item of state.notifications(); track item.id) {
           <li [class.unread]="item.read_at === null">
             <div class="notification-label">{{ t(labelKey(item.kind)) }}</div>
-            <time [attr.datetime]="item.created_at">{{ item.created_at | date:'medium' }}</time>
+            <time [attr.datetime]="item.created_at">{{ formatTimestamp(item.created_at) }}</time>
+            <div class="notification-actions">
             @if (isActionable(item.kind)) {
-              <button type="button" class="notification-action" [disabled]="state.busy()" (click)="openNotification(item, panel)">{{ t(item.kind === 'match_completed' ? 'notifications.openMyGroups' : 'notifications.openMatching') }}</button>
+              <button type="button" class="notification-action primary" [disabled]="state.busy()" (click)="openNotification(item, panel)">{{ t(item.kind === 'match_completed' ? 'notifications.openMyGroups' : 'notifications.openMatching') }}</button>
             }
             @if (item.read_at === null) {
-              <button type="button" class="notification-action" [disabled]="state.busy()" (click)="state.markAsRead(item.id)">{{ t('notifications.markRead') }}</button>
+              <button type="button" class="notification-action secondary" [disabled]="state.busy()" (click)="state.markAsRead(item.id)">{{ t('notifications.markRead') }}</button>
             }
+            </div>
           </li>
         }
       </ul>

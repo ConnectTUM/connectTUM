@@ -2,7 +2,7 @@
   @if (matching.state(); as state) {
     @if (state.status === 'searching' || state.status === 'proposal_pending' || state.status === 'suspended') {
       <section class="matching-status">
-        <a routerLink="/discover/study/matching" aria-live="polite">{{ t('matching.page.status.' + state.status) }} · {{ state.preferences?.course }}</a>
+        <a class="status-link" routerLink="/discover/study/matching" aria-live="polite">{{ t('matching.page.status.' + state.status) }} · {{ state.preferences?.course }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
         <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="matching.busy() || matching.error() === 'mutation'" (click)="matching.stop()">{{ t('matching.page.stop') }}</button>
         @if (matching.error()) {
           <span role="alert">{{ t('matching.page.errors.' + matching.error()) }}</span>
