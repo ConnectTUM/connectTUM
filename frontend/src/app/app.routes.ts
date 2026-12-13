@@ -1,6 +1,56 @@
+import { Component } from '@angular/core';
 import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/guards/auth.guard';
+import { guestGuard } from './core/auth/guards/guest.guard';
+import { onboardingGuard, profileRequiredGuard } from './features/onboarding/guards/onboarding.guard';
+import { adminGuard } from './core/auth/guards/admin.guard';
+
+@Component({
+  standalone: true,
+  template: ''
+})
+class SessionTransition {}
 
 export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: 'discover/study'
+  },
+  {
+    path: '',
+    loadComponent: () =>
+      import('./features/auth/components/auth-layout/auth-layout')
+        .then(m => m.AuthLayout),
+    children: [
+      {
+        path: 'onboarding',
+        canActivate: [authGuard, onboardingGuard],
+        data: { access: 'authenticated', onboarding: true },
+        loadComponent: () => import('./features/onboarding/pages/onboarding/onboarding').then(m => m.Onboarding)
+      },
+      {
+        path: 'login',
+        canActivate: [guestGuard],
+        data: { guestOnly: true },
+        loadComponent: () =>
+          import('./features/auth/pages/login/login')
+            .then(m => m.Login)
+      },
+      {
+        path: 'register',
+        canActivate: [guestGuard],
+        data: { guestOnly: true },
+        loadComponent: () => import('./features/auth/pages/register/register').then(m => m.Register)
+      },
+      {
+        path: 'verify-email',
+        canActivate: [guestGuard],
+        data: { guestOnly: true },
+        loadComponent: () => import('./features/auth/pages/verify-email/verify-email').then(m => m.VerifyEmail)
+      }
+    ]
+  },
   {
     path: '',
     loadComponent: () =>
@@ -8,13 +58,17 @@ export const routes: Routes = [
         .then(m => m.AppShell),
     children: [
       {
-        path: '',
-        pathMatch: 'full',
-        redirectTo: 'discover/study'
+        path: 'discover/study/matching',
+        canActivate: [authGuard, profileRequiredGuard],
+        data: { access: 'authenticated', profileRequired: true, titleKey: 'matching.page.title' },
+        loadComponent: () => import('./features/matching/pages/study-matching/study-matching').then(m => m.StudyMatching)
       },
       {
         path: 'discover/study',
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
+          access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.studyGroups'
         },
         loadComponent: () =>
@@ -23,7 +77,10 @@ export const routes: Routes = [
       },
       {
         path: 'discover/language',
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
+          access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.languagePractice'
         },
         loadComponent: () =>
@@ -32,7 +89,10 @@ export const routes: Routes = [
       },
       {
         path: 'groups',
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
+          access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.myGroups'
         },
         loadComponent: () =>
@@ -41,7 +101,10 @@ export const routes: Routes = [
       },
       {
         path: 'profile',
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
+          access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.profile'
         },
         loadComponent: () =>
@@ -50,7 +113,10 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
+        canActivate: [authGuard, profileRequiredGuard],
         data: {
+          access: 'authenticated',
+          profileRequired: true,
           titleKey: 'navigation.settings'
         },
         loadComponent: () =>
@@ -59,7 +125,9 @@ export const routes: Routes = [
       },
       {
         path: 'admin/reports',
+        canActivate: [adminGuard],
         data: {
+          access: 'admin',
           titleKey: 'navigation.reports'
         },
         loadComponent: () =>
@@ -68,7 +136,9 @@ export const routes: Routes = [
       },
       {
         path: 'admin/feedback',
+        canActivate: [adminGuard],
         data: {
+          access: 'admin',
           titleKey: 'navigation.feedback'
         },
         loadComponent: () =>
@@ -76,6 +146,11 @@ export const routes: Routes = [
             .then(m => m.Feedback)
       }
     ]
+  },
+  {
+    path: '__session-transition',
+    pathMatch: 'full',
+    component: SessionTransition
   },
   {
     path: '**',

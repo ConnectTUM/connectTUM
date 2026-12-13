@@ -9,11 +9,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import auth as core_auth
 from app.db.session import get_db
-from app.enums.group import AcademicGoal, GroupType
-from app.enums.user import UserStatus
+from app.enums.group import GroupType
+from app.enums.study import (
+    AcademicAmbition,
+    StudyObjective,
+    CollaborationPreference,
+    MeetingFormat,
+)
+from app.enums.user import UserRole, UserStatus
 from app.main import app
 from app.models.group import Group
 from app.models.group_member import GroupMember
+from app.models.profile import Profile
 from app.models.user import User
 from app.schemas.supabase_auth import SupabaseUser
 
@@ -22,7 +29,10 @@ HEADERS = {"Authorization": "Bearer test-access-token"}
 VALID = {
     "type": "study",
     "course_name": "Linear Algebra",
-    "academic_goal": "good_grades",
+    "study_objectives": ["exam_preparation"],
+    "academic_ambition": "high_achievement",
+    "collaboration_preference": "peer_collaboration",
+    "meeting_format": "online",
     "weekday": 2,
     "start_time": "16:00",
     "end_time": "19:00",
@@ -31,7 +41,7 @@ VALID = {
 
 SEARCH = {
     "course": "linear algebra",
-    "academic_goal": "good_grades",
+    "study_objectives": ["exam_preparation"],
     "weekday": 2,
     "available_from": "17:00",
     "available_until": "19:00",
@@ -43,13 +53,31 @@ SEARCH = {
 
 @pytest.fixture
 def user():
-    return User(id=uuid4(), email="student@tum.de", status=UserStatus.ACTIVE)
+    return User(
+        id=uuid4(),
+        email="student@tum.de",
+        role=UserRole.STUDENT,
+        status=UserStatus.ACTIVE,
+    )
 
 
 @pytest.fixture
-def db(user):
+def profile(user):
+    return Profile(
+        id=user.id,
+        first_name="Test",
+        last_name="Student",
+        degree_program="Information Systems",
+        degree_level="Bachelor",
+        semester=5,
+        native_language="Turkish",
+    )
+
+
+@pytest.fixture
+def db(user, profile):
     """Fake 'table' that session.get() reads from: {(Model, id): object}."""
-    return {(User, user.id): user}
+    return {(User, user.id): user, (Profile, user.id): profile}
 
 
 @pytest.fixture
@@ -61,7 +89,10 @@ def group(db):
         max_members=3,
         course_name="Linear Algebra",
         course_key="linear algebra",
-        academic_goal="good_grades",
+        study_objectives=["exam_preparation"],
+        academic_ambition="high_achievement",
+        collaboration_preference="peer_collaboration",
+        meeting_format="online",
         weekday=2,
         start_time=time(16),
         end_time=time(19),
@@ -129,12 +160,19 @@ def test_create_study_group(client, session, user):
     data = response.json()
     assert data["type"] == "study"
     assert data["course_name"] == "Linear Algebra"
-    assert data["academic_goal"] == "good_grades"
+    for field in (
+        "study_objectives",
+        "academic_ambition",
+        "collaboration_preference",
+        "meeting_format",
+    ):
+        assert data[field] == VALID[field]
     assert data["weekday"] == 2
     assert data["start_time"] == "16:00:00"
     assert data["end_time"] == "19:00:00"
     assert data["max_members"] == 5
     assert data["member_count"] == 1
+    assert data["is_member"] is True
     assert data["created_by"] == str(user.id)
 
     added = [c.args[0] for c in session.add.call_args_list]
@@ -142,13 +180,22 @@ def test_create_study_group(client, session, user):
     session.commit.assert_awaited_once()
 
 
-@pytest.mark.parametrize("goal", [g.value for g in AcademicGoal])
-def test_create_accepts_every_goal(client, goal):
-    response = client.post(
-        "/api/v1/groups", json={**VALID, "academic_goal": goal}, headers=HEADERS
-    )
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        *(("academic_ambition", v.value) for v in AcademicAmbition),
+        *(("study_objectives", [v.value]) for v in StudyObjective),
+        *(("collaboration_preference", v.value) for v in CollaborationPreference),
+        *(("meeting_format", v.value) for v in MeetingFormat),
+    ],
+)
+def test_create_accepts_every_preference(client, field, value):
+    payload = {**VALID, field: value}
+    if payload["meeting_format"] != "online":
+        payload["campus"] = "garching"
+    response = client.post("/api/v1/groups", json=payload, headers=HEADERS)
     assert response.status_code == 201, response.text
-    assert response.json()["academic_goal"] == goal
+    assert response.json()[field] == value
 
 
 @pytest.mark.parametrize(
@@ -183,9 +230,11 @@ def test_create_strips_whitespace(client, session):
 @pytest.mark.parametrize(
     "overrides",
     [
-        pytest.param({"academic_goal": "chill"}, id="unknown_goal"),
-        pytest.param({"academic_goal": "Good Grades"}, id="goal_label_not_value"),
-        pytest.param({"academic_goal": None}, id="goal_null"),
+        pytest.param({"study_objectives": ["chill"]}, id="unknown_objective"),
+        pytest.param(
+            {"academic_ambition": "Good Grades"}, id="ambition_label_not_value"
+        ),
+        pytest.param({"academic_ambition": None}, id="ambition_null"),
         pytest.param({"weekday": 0}, id="weekday_0"),
         pytest.param({"weekday": 8}, id="weekday_8"),
         pytest.param({"weekday": "tuesday"}, id="weekday_name"),
@@ -224,7 +273,10 @@ def test_create_rejects_invalid_input(client, session, overrides):
     [
         "type",
         "course_name",
-        "academic_goal",
+        "study_objectives",
+        "academic_ambition",
+        "collaboration_preference",
+        "meeting_format",
         "weekday",
         "start_time",
         "end_time",
@@ -331,6 +383,7 @@ def test_join_requires_auth(client, group):
 
 def test_leave_group(client, session, group):
     session.execute.return_value = MagicMock(rowcount=1)
+    session.scalar.return_value = 1
 
     response = client.delete(f"/api/v1/groups/{group.id}/members/me", headers=HEADERS)
 
@@ -349,12 +402,13 @@ def test_leave_group_not_member(client, session, group):
 
 
 def test_get_group_includes_member_count(client, session, group):
-    session.scalar.return_value = 2
+    session.scalar.side_effect = [True, 2]
 
     response = client.get(f"/api/v1/groups/{group.id}", headers=HEADERS)
 
     assert response.status_code == 200, response.text
     assert response.json()["member_count"] == 2
+    assert response.json()["is_member"] is True
 
 
 def test_get_unknown_group(client):
@@ -371,7 +425,7 @@ def test_search_route_is_not_swallowed_by_group_id(client, session):
 
 
 def test_search_returns_groups_with_member_count(client, session, group):
-    session.execute = AsyncMock(return_value=MagicMock(all=lambda: [(group, 2)]))
+    session.execute = AsyncMock(return_value=MagicMock(all=lambda: [(group, 2, False)]))
 
     response = client.get("/api/v1/groups/search", params=SEARCH, headers=HEADERS)
 
@@ -390,7 +444,7 @@ def test_search_returns_groups_with_member_count(client, session, group):
         pytest.param(
             {"available_from": "17:00", "available_until": "17:00"}, id="zero_length"
         ),
-        pytest.param({"academic_goal": "chill"}, id="unknown_goal"),
+        pytest.param({"study_objectives": ["chill"]}, id="unknown_objective"),
         pytest.param({"weekday": 9}, id="bad_weekday"),
         pytest.param({"course": ""}, id="empty_course"),
         pytest.param({"page": "2"}, id="unknown_param"),
@@ -414,3 +468,135 @@ def test_search_rejects_missing_param(client, missing):
 def test_search_requires_auth(client):
     response = client.get("/api/v1/groups/search", params=SEARCH)
     assert response.status_code in (401, 403)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs"),
+    [
+        ("GET", "/api/v1/groups", {}),
+        ("POST", "/api/v1/groups", {"json": VALID}),
+        ("GET", "/api/v1/groups/search", {"params": SEARCH}),
+        ("GET", "/api/v1/groups/me", {}),
+        ("GET", "/api/v1/groups/{group_id}", {}),
+        ("GET", "/api/v1/groups/{group_id}/members", {}),
+        ("POST", "/api/v1/groups/{group_id}/members", {}),
+        ("DELETE", "/api/v1/groups/{group_id}/members/me", {}),
+    ],
+)
+@pytest.mark.parametrize("missing_profile", [True, False])
+def test_group_endpoints_require_complete_profile(
+    client, session, db, user, profile, group, method, path, kwargs, missing_profile
+):
+    if missing_profile:
+        db.pop((Profile, user.id))
+    else:
+        profile.semester = None
+
+    response = client.request(
+        method, path.format(group_id=group.id), headers=HEADERS, **kwargs
+    )
+
+    assert response.status_code == 403, response.text
+    assert response.json() == {
+        "code": "PROFILE_COMPLETION_REQUIRED",
+        "detail": "Complete your profile before continuing",
+    }
+    session.add.assert_not_called()
+    session.flush.assert_not_awaited()
+    session.commit.assert_not_awaited()
+    session.execute.assert_not_awaited()
+    session.scalar.assert_not_awaited()
+    session.scalars.assert_not_awaited()
+
+
+def test_admin_can_access_groups_without_complete_profile(client, session, db, user):
+    user.role = UserRole.ADMIN
+    db.pop((Profile, user.id))
+    session.execute = AsyncMock(return_value=MagicMock(all=lambda: []))
+
+    response = client.get("/api/v1/groups/search", params=SEARCH, headers=HEADERS)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+    session.get.assert_awaited_once_with(User, user.id)
+
+
+def test_group_onboarding_does_not_replace_authentication(client, session, db, user):
+    db.pop((Profile, user.id))
+
+    response = client.post("/api/v1/groups", json=VALID)
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "MISSING_ACCESS_TOKEN"
+    assert response.headers["WWW-Authenticate"] == "Bearer"
+    session.get.assert_not_awaited()
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
+def test_browse_returns_groups(client, session, group):
+    session.execute.return_value = MagicMock(all=lambda: [(group, 2, False)])
+    response = client.get("/api/v1/groups", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    [result] = response.json()
+    assert result["id"] == str(group.id)
+    assert result["member_count"] == 2
+
+
+def test_browse_accepts_filters(client, session):
+    session.execute.return_value = MagicMock(all=lambda: [])
+    response = client.get(
+        "/api/v1/groups",
+        params={**SEARCH, "type": "study", "limit": 10, "offset": 20},
+        headers=HEADERS,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
+@pytest.mark.parametrize(
+    "params", [{"limit": 101}, {"available_from": "17:00"}, {"unknown": "x"}]
+)
+def test_browse_rejects_invalid_query(client, session, params):
+    response = client.get("/api/v1/groups", params=params, headers=HEADERS)
+    assert response.status_code == 422, response.text
+    session.execute.assert_not_awaited()
+
+
+def test_browse_requires_auth(client, session):
+    response = client.get("/api/v1/groups")
+    assert response.status_code == 401
+    session.execute.assert_not_awaited()
+
+
+def test_admin_can_browse_without_profile(client, session, db, user):
+    user.role = UserRole.ADMIN
+    db.pop((Profile, user.id))
+    session.execute.return_value = MagicMock(all=lambda: [])
+    response = client.get("/api/v1/groups", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
+def test_my_groups_returns_full_membership(client, session, group):
+    session.execute.return_value = MagicMock(all=lambda: [(group, group.max_members)])
+    response = client.get("/api/v1/groups/me", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    [result] = response.json()
+    assert result["id"] == str(group.id)
+    assert result["member_count"] == group.max_members
+    assert result["is_member"] is True
+    session.commit.assert_not_awaited()
+
+
+def test_my_groups_empty(client, session):
+    session.execute.return_value = MagicMock(all=lambda: [])
+    response = client.get("/api/v1/groups/me", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
+def test_my_groups_requires_auth(client, session):
+    response = client.get("/api/v1/groups/me")
+    assert response.status_code == 401
+    session.execute.assert_not_awaited()

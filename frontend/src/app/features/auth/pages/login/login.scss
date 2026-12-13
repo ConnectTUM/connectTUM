@@ -1,0 +1,10 @@
+@use '../../auth-form';
+
+.auth-links {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.verification-link {
+  font-size: var(--app-font-size-sm);
+}

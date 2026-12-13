@@ -1,0 +1,58 @@
+<article class="group-card" [class.detail-card]="expanded()" *transloco="let t">
+  <header class="card-header">
+    <div class="card-title">
+    <h2>{{ group().course_name || t('studyGroups.unnamedCourse') }}</h2>
+    @if (group().course_code; as code) {
+      <p class="course-code">{{ code }}</p>
+    }
+    </div>
+    @if (group().is_member && showMembershipBadge()) {
+      <span class="membership-badge"><i class="pi pi-check" aria-hidden="true"></i> {{ t('studyGroups.membership.member') }}</span>
+    }
+  </header>
+  <dl class="metadata">
+    <div>
+      <dt>{{ t('studyPreferences.objectivesLabel') }}</dt>
+      <dd>@for (item of group().study_objectives ?? []; track item) { <span class="goal-badge">{{ t('studyPreferences.objectives.' + item) }}</span> } @empty { {{ t('studyGroups.unavailable') }} }</dd>
+    </div>
+    @if (group().academic_ambition; as value) { <div><dt>{{ t('studyPreferences.ambitionLabel') }}</dt><dd>{{ t('studyPreferences.ambitions.' + value) }}</dd></div> }
+    @if (group().collaboration_preference; as value) { <div><dt>{{ t('studyPreferences.collaborationLabel') }}</dt><dd>{{ t('studyPreferences.collaborationPreferences.' + value) }}</dd></div> }
+    @if (group().meeting_format; as value) { <div><dt>{{ t('studyPreferences.meetingFormatLabel') }}</dt><dd>{{ t('studyPreferences.meetingFormats.' + value) }}</dd></div> }
+    @if (group().campus; as campus) { <div><dt>{{ t('studyPreferences.campusLabel') }}</dt><dd>@if (campusLabelKey(campus); as key) { {{ t(key) }} } @else { {{ campus }} }</dd></div> }
+    <div>
+      <dt><i class="pi pi-calendar" aria-hidden="true"></i> {{ t('studyGroups.schedule') }}</dt>
+      <dd>
+        @if (group().start_time; as start) {
+          @if (group().end_time; as end) {
+            {{ t(weekdayKey()) }}, {{ formatTime(start) }}–{{ formatTime(end) }}
+          } @else {
+            {{ t('studyGroups.unavailable') }}
+          }
+        } @else {
+          {{ t('studyGroups.unavailable') }}
+        }
+      </dd>
+    </div>
+    <div>
+      <dt><i class="pi pi-users" aria-hidden="true"></i> {{ t('studyGroups.members') }}</dt>
+      <dd>{{ group().member_count }} / {{ group().max_members }}
+        @if (full()) { · {{ t('studyGroups.full') }} }
+      </dd>
+      <div class="capacity-track" aria-hidden="true"><span [style.width.%]="full() ? 100 : group().member_count / group().max_members * 100"></span></div>
+    </div>
+  </dl>
+  @if (group().description; as description) {
+    <p class="description" [class.expanded]="expanded()">{{ description }}</p>
+  }
+  <footer class="actions">
+    @if (!expanded()) {
+    <button pButton type="button" severity="secondary" [outlined]="true"
+      [disabled]="detailsDisabled()" (click)="viewDetails.emit(group().id)">{{ t('studyGroups.details') }}</button>
+    }
+    @if (!group().is_member) {
+    <button pButton type="button" [loading]="joining()"
+      [disabled]="full() || joinDisabled() || joining()"
+      (click)="requestJoin()">{{ t('groups.join') }}</button>
+    }
+  </footer>
+</article>

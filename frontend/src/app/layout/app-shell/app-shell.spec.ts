@@ -1,19 +1,40 @@
+import { NotificationStateService } from '../../features/notifications/data-access/notification-state.service';
+import { MatchingStateService } from '../../features/matching/data-access/matching-state.service';
+import { By } from '@angular/platform-browser';
+import { Header } from '../components/header/header';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from './app-shell';
-import {signal, WritableSignal} from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
+import { AuthState } from '../../core/auth/auth-state';
+import { CurrentUserResponse } from '../../core/auth/auth.models';
 import {SidebarService} from '../services/sidebar.service';
 import { getTranslocoTestingModule } from '../../shared/testing/transloco-testing';
 
 describe('AppShell', () => {
+  const requestLogout = vi.fn();
   let component: AppShell;
   let fixture: ComponentFixture<AppShell>;
   let collapsedState: WritableSignal<boolean>;
+  let authState: WritableSignal<AuthState>;
+
+  const student: CurrentUserResponse = {
+    id: 'student-id',
+    email: 'student@tum.de',
+    role: 'student',
+    status: 'active',
+    suspended_until: null
+  };
+
+  const admin: CurrentUserResponse = { ...student, role: 'admin' };
 
 
   beforeEach(async () => {
+    requestLogout.mockClear();
     collapsedState = signal(false);
+    authState = signal<AuthState>({ status: 'authenticated', user: student });
 
     await TestBed.configureTestingModule({
       imports: [
@@ -21,7 +42,19 @@ describe('AppShell', () => {
         getTranslocoTestingModule()
       ],
       providers: [
+        { provide: NotificationStateService, useValue: { unreadCount: signal(0), notifications: signal([]), busy: signal(false), loaded: signal(true), error: signal(null), hasMore: signal(false) } },
+        { provide: MatchingStateService, useValue: { refresh: () => undefined, state: signal(null), busy: signal(false), error: signal(null) } },
         provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            requestLogout,
+            isAdmin: computed(() => {
+              const state = authState();
+              return state.status === 'authenticated' && state.user.role === 'admin';
+            })
+          }
+        },
         {
           provide: SidebarService,
           useValue: {
@@ -347,6 +380,84 @@ describe('AppShell', () => {
     expect(
       element.querySelector('app-bottom-navigation')
     ).toBe(initialBottomNavigation);
+  });
+
+  function expectAdministration(visible: boolean): void {
+    const element: HTMLElement = fixture.nativeElement;
+
+    for (const route of ['/admin/reports', '/admin/feedback']) {
+      expect(!!element.querySelector(`.shell-sidebar a[href="${route}"]`))
+        .toBe(visible);
+    }
+
+    expect(!!element.querySelector('.header-administration-toggle'))
+      .toBe(visible);
+  }
+
+  it('should hide administration for an authenticated student', () => {
+    expectAdministration(false);
+  });
+
+  it('should propagate administrator access to the sidebar and header', () => {
+    authState.set({ status: 'authenticated', user: admin });
+    fixture.detectChanges();
+
+    expectAdministration(true);
+  });
+
+  it('should remove administration when the user role changes to student', () => {
+    authState.set({ status: 'authenticated', user: admin });
+    fixture.detectChanges();
+    expectAdministration(true);
+
+    authState.set({ status: 'authenticated', user: student });
+    fixture.detectChanges();
+    expectAdministration(false);
+  });
+
+  it.each(['initializing', 'unavailable', 'unauthenticated'] as const)(
+    'should hide administration when authentication becomes %s',
+    status => {
+      authState.set({ status: 'authenticated', user: admin });
+      fixture.detectChanges();
+      expectAdministration(true);
+
+      authState.set({ status });
+      fixture.detectChanges();
+      expectAdministration(false);
+    }
+  );
+
+  it('should restore administration when the administrator session recovers', () => {
+    authState.set({ status: 'unavailable' });
+    fixture.detectChanges();
+    expectAdministration(false);
+
+    authState.set({ status: 'authenticated', user: admin });
+    fixture.detectChanges();
+    expectAdministration(true);
+  });
+
+  it('should preserve primary navigation when administrator access changes', () => {
+    const element: HTMLElement = fixture.nativeElement;
+    const primaryLinks = () => Array.from(element.querySelectorAll(
+      '.shell-sidebar nav:first-of-type a, .bottom-navigation-link'
+    )).map(link => link.getAttribute('href'));
+    const initialLinks = primaryLinks();
+    expect(initialLinks).toHaveLength(10);
+
+    authState.set({ status: 'authenticated', user: admin });
+    fixture.detectChanges();
+    expect(primaryLinks()).toEqual(initialLinks);
+
+    authState.set({ status: 'authenticated', user: student });
+    fixture.detectChanges();
+    expect(primaryLinks()).toEqual(initialLinks);
+  });
+  it('should forward the header logout request', () => {
+    const header: Header = fixture.debugElement.query(By.directive(Header)).componentInstance;
+    header.logoutRequested.emit();
+    expect(requestLogout).toHaveBeenCalledTimes(1);
   });
 
 });

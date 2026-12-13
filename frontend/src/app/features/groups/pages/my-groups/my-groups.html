@@ -1,4 +1,85 @@
-<section *transloco="let t">
-  <h1>{{ t('navigation.myGroups') }}</h1>
-  <p>{{ t('pages.myGroups.description') }}</p>
+<section class="my-groups" *transloco="let t">
+  <div class="categories" role="group" [attr.aria-label]="t('pages.myGroups.categories')">
+    @for (item of categories; track item) {
+      <button pButton type="button" [severity]="category() === item ? undefined : 'secondary'" [outlined]="category() !== item"
+        [attr.aria-pressed]="category() === item" (click)="category.set(item)">
+        {{ t('pages.myGroups.' + item) }}
+      </button>
+    }
+  </div>
+  @if (leaveError()) {
+    <p role="alert">{{ t('pages.myGroups.leaveError') }}</p>
+  }
+  @if (status() === 'loading') {
+    <p role="status">{{ t('pages.myGroups.loading') }}</p>
+  } @else if (status() === 'error') {
+    <div class="empty-state">
+      <p role="alert">{{ t('pages.myGroups.error') }}</p>
+      <button pButton type="button" (click)="loadGroups()">{{ t('pages.myGroups.retry') }}</button>
+    </div>
+  } @else if (status() === 'success') {
+    @if (visibleGroups().length === 0) {
+      <div class="empty-state">
+        <p>{{ t(groups().length === 0 ? 'pages.myGroups.empty' : 'pages.myGroups.emptyCategory') }}</p>
+        <div class="actions">
+          @if (category() !== 'language') {
+            <a pButton routerLink="/discover/study">{{ t('pages.myGroups.discoverStudy') }}</a>
+          }
+          @if (category() !== 'study') {
+            <a pButton [severity]="category() === 'all' ? 'secondary' : undefined" [outlined]="category() === 'all'" routerLink="/discover/language">{{ t('pages.myGroups.discoverLanguage') }}</a>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="group-grid">
+        @for (group of visibleGroups(); track group.id) {
+          @if (group.type === 'study') {
+            <app-study-group-card [group]="group" [showMembershipBadge]="false" (viewDetails)="openDetails($event)" />
+          } @else {
+            <article class="language-card">
+              <h2>{{ group.language || t('pages.myGroups.language') }}</h2>
+              <dl>
+                <dt>{{ t('pages.myGroups.offeredLevel') }}</dt><dd>{{ group.offered_level || t('studyGroups.unavailable') }}</dd>
+                <dt>{{ t('pages.myGroups.desiredLevel') }}</dt><dd>{{ group.desired_level || t('studyGroups.unavailable') }}</dd>
+                <dt>{{ t('studyGroups.members') }}</dt><dd>{{ group.member_count }} / {{ group.max_members }}</dd>
+              </dl>
+              @if (group.description) { <p>{{ group.description }}</p> }
+              <button pButton type="button" severity="secondary" [outlined]="true" (click)="openDetails(group.id)">{{ t('studyGroups.details') }}</button>
+            </article>
+          }
+        }
+      </div>
+    }
+  }
+  <p-dialog [header]="t('studyGroups.details')" [visible]="detailsOpen()"
+    (visibleChange)="!$event && closeDetails()" [modal]="true" [closable]="!leaving()"
+    [closeOnEscape]="!leaving()" [dismissableMask]="false"
+    [style]="{ width: 'min(36rem, 92vw)', maxHeight: '90dvh' }">
+    @if (detailsLoading()) {
+      <p role="status">{{ t('common.loading') }}</p>
+    } @else if (detailsError()) {
+      <p role="alert">{{ t('studyGroups.membership.detailsError') }}</p>
+    } @else if (selected(); as group) {
+      @if (group.type === 'study') {
+        <app-study-group-card [group]="group" [showMembershipBadge]="false" [expanded]="true" />
+      } @else {
+        <h2>{{ group.language || t('pages.myGroups.language') }}</h2>
+        <p>{{ group.description }}</p>
+        <dl>
+          <dt>{{ t('pages.myGroups.offeredLevel') }}</dt><dd>{{ group.offered_level || t('studyGroups.unavailable') }}</dd>
+          <dt>{{ t('pages.myGroups.desiredLevel') }}</dt><dd>{{ group.desired_level || t('studyGroups.unavailable') }}</dd>
+          <dt>{{ t('studyGroups.members') }}</dt><dd>{{ group.member_count }} / {{ group.max_members }}</dd>
+        </dl>
+      }
+      @if (confirming()) {
+        <p>{{ t('pages.myGroups.leaveConfirmation') }}</p>
+        <div class="actions">
+          <button pButton type="button" severity="secondary" [disabled]="leaving()" (click)="confirming.set(false)">{{ t('pages.myGroups.cancelLeave') }}</button>
+          <button pButton type="button" severity="danger" [loading]="leaving()" [disabled]="leaving()" (click)="leave()">{{ t('pages.myGroups.leave') }}</button>
+        </div>
+      } @else {
+        <button pButton type="button" severity="danger" [outlined]="true" (click)="confirming.set(true)">{{ t('pages.myGroups.leave') }}</button>
+      }
+    }
+  </p-dialog>
 </section>

@@ -1,4 +1,9 @@
+from datetime import datetime
+from uuid import UUID
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from app.enums.user import UserRole, UserStatus
 
 
 class EmailRequest(BaseModel):
@@ -53,12 +58,19 @@ class LoginRequest(EmailRequest):
     password: str
 
 
-class RefreshTokenRequest(BaseModel):
-    refresh_token: str = Field(min_length=1)
-
-
 class AuthResponse(BaseModel):
     access_token: str
-    refresh_token: str
     expires_in: int
     token_type: str = "bearer"
+
+
+class AuthSession(AuthResponse):
+    refresh_token: str
+
+
+class CurrentUserResponse(BaseModel):
+    id: UUID
+    email: str
+    role: UserRole
+    status: UserStatus
+    suspended_until: datetime | None

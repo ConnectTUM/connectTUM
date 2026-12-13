@@ -1,0 +1,110 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+  container-name: study-search;
+}
+.search-panel {
+  padding: var(--app-space-6);
+  border: 1px solid var(--app-color-border);
+  border-radius: var(--app-radius-xl);
+  background: var(--app-color-surface);
+  box-shadow: var(--app-shadow-sm);
+}
+h2 { display: flex; align-items: center; gap: var(--app-space-3); margin: 0 0 var(--app-space-6); font-size: var(--app-font-size-xl); }
+h2 i { color: var(--app-color-primary); }
+form, fieldset, .field { display: grid; gap: var(--app-space-3); min-width: 0; }
+form, form > fieldset { gap: var(--app-space-6); }
+fieldset { border: 0; margin: 0; padding: 0; }
+.criteria-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--app-space-4); }
+legend, label { font-weight: 500; }
+legend { margin-bottom: var(--app-space-2); }
+p { margin: 0; }
+.slots > p { color: var(--app-color-text-secondary); font-size: var(--app-font-size-sm); }
+.slot { border: 1px solid var(--app-color-border); border-radius: var(--app-radius-lg); padding: var(--app-space-4); background: var(--app-color-background); }
+.slot-fields { display: grid; gap: var(--app-space-3); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+input, select { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.75rem; }
+select { padding: var(--app-space-2); border: 1px solid var(--p-inputtext-border-color); border-radius: var(--p-inputtext-border-radius); background: var(--p-inputtext-background); color: var(--p-inputtext-color); font: inherit; }
+button { justify-self: start; min-height: 2.75rem; }
+button[type='submit'] { justify-self: end; }
+[role='alert'] { color: var(--app-color-warning-text); }
+@media (max-width: 639px) {
+  .search-panel { padding: var(--app-space-4); }
+  .criteria-fields { grid-template-columns: minmax(0, 1fr); }
+  .slot-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slot-fields > :first-child { grid-column: 1 / -1; }
+  .slot { padding: var(--app-space-3); }
+  button[type='submit'] { justify-self: stretch; }
+}
+
+@container study-search (min-width: 48rem) {
+  form > fieldset {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    column-gap: var(--app-space-8);
+  }
+
+  .criteria-fields {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--app-space-6);
+  }
+
+  .slots {
+    min-width: 0;
+    align-content: start;
+  }
+}
+
+.slot-list {
+  display: grid;
+  gap: var(--app-space-3);
+  min-width: 0;
+}
+
+@container study-search (min-width: 48rem) {
+  .slot-list {
+    block-size: 11rem;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    align-content: start;
+    padding: var(--app-space-1);
+  }
+
+  .slot {
+    padding: var(--app-space-2);
+  }
+
+  .slot > legend {
+    font-size: var(--app-font-size-sm);
+    color: var(--app-color-text-secondary);
+  }
+
+  .slot > button {
+    justify-self: end;
+  }
+}
+
+.criteria-fields > label { display: grid; gap: var(--app-space-2); }
+
+
+p-multiselect { display: flex; width: 100%; min-width: 0; --p-multiselect-padding-y: 0.65rem; --p-multiselect-dropdown-color: var(--app-color-text); --p-multiselect-dropdown-width: 1.5rem; --p-multiselect-placeholder-color: var(--app-color-text); }
+.objective-chip { display: inline-block; max-width: 100%; white-space: normal; font-size: var(--app-font-size-sm); padding: 0.15rem 0.4rem; border-radius: var(--app-radius-md); background: var(--app-color-background); }
+
+.availability-fields, .availability-fields > label { display: grid; gap: var(--app-space-3); min-width: 0; align-content: start; }
+.criteria-fields { grid-template-columns: minmax(0, 1fr); gap: var(--app-space-4); }
+@container study-search (min-width: 48rem) {
+  form > fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--app-space-6); }
+  .slot-list { block-size: auto; max-block-size: 19rem; }
+  .slot-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slot-fields > :first-child { grid-column: 1 / -1; }
+}
+
+/* Match the objective selector to the adjacent native dropdowns. */
+:host ::ng-deep p-multiselect .p-multiselect-label,
+:host ::ng-deep p-multiselect .p-multiselect-label.p-placeholder,
+:host ::ng-deep p-multiselect .p-multiselect-dropdown,
+:host ::ng-deep p-multiselect .p-multiselect-dropdown svg {
+  color: var(--p-inputtext-color);
+  opacity: 1;
+}

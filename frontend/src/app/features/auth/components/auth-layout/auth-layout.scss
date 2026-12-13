@@ -1,0 +1,86 @@
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+}
+
+.auth-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: min-content;
+  box-sizing: border-box;
+  padding: var(--app-page-padding);
+}
+
+.auth-header {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  margin-bottom: auto;
+}
+
+.language-options {
+  display: flex;
+  gap: var(--app-space-1);
+
+  button {
+    min-height: 2.75rem;
+    padding-inline: var(--app-space-3);
+    border: 1px solid var(--app-color-border);
+    border-radius: var(--app-radius-md);
+    background: var(--app-color-surface);
+    color: var(--app-color-text);
+
+    &[aria-pressed='true'] {
+      background: var(--app-color-selected);
+      color: var(--app-color-selected-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--app-color-primary);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.auth-content {
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  margin-bottom: auto;
+  padding-block: var(--app-space-8);
+  flex-shrink: 0;
+
+}
+
+// Distribute only spare space; tall forms keep their natural height.
+.auth-layout::after {
+  content: "";
+  flex: 0 1 7rem;
+  min-height: 0;
+}
+
+.auth-brand {
+  text-align: center;
+  margin-bottom: var(--app-space-6);
+
+  span {
+    color: var(--app-color-primary);
+    font-size: var(--app-font-size-3xl);
+    font-weight: var(--app-font-weight-bold);
+  }
+
+  p {
+    margin: var(--app-space-2) 0 0;
+    color: var(--app-color-text-secondary);
+  }
+}
+
+.auth-card {
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--app-color-border);
+  border-radius: var(--app-radius-xl);
+  background: var(--app-color-surface);
+  box-shadow: var(--app-shadow-sm);
+}

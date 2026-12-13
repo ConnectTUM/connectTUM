@@ -199,3 +199,10 @@ def test_clear_learning_languages():
     profile = ProfileUpdate(learning_languages=[])
 
     assert profile.model_dump(exclude_unset=True) == {"learning_languages": []}
+
+
+@pytest.mark.parametrize("field", ["degree_program", "degree_level", "native_language"])
+@pytest.mark.parametrize("value", ["", "   "])
+def test_reject_blank_required_academic_field(field, value):
+    with pytest.raises(ValidationError):
+        ProfileUpdate(**{field: value})

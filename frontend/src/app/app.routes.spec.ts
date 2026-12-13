@@ -1,8 +1,18 @@
+import { GroupApiService } from './features/groups/data-access/group-api.service';
+import { of } from 'rxjs';
+import { NotificationStateService } from './features/notifications/data-access/notification-state.service';
+import { MatchingStateService } from './features/matching/data-access/matching-state.service';
+import { ProfileService } from './features/profile/data-access/profile.service';
+import { ProfileState } from './features/profile/data-access/profile-state';
+import { AuthState } from './core/auth/auth-state';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from './app.routes';
+import { AuthLayout } from './features/auth/components/auth-layout/auth-layout';
+import { AuthApiService } from './core/auth/auth-api.service';
+import { AuthService } from './core/auth/auth.service';
 import { AppShell } from './layout/app-shell/app-shell';
 import { NotFound } from './shared/pages/not-found/not-found';
 import { getTranslocoTestingModule } from './shared/testing/transloco-testing';
@@ -10,7 +20,7 @@ import {
   ADMIN_NAVIGATION_ITEMS,
   PRIMARY_NAVIGATION_ITEMS
 } from './layout/navigation/navigation.config';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { SidebarService } from './layout/services/sidebar.service';
 import { PageTitleService } from './layout/services/page-title.service';
 import { TranslocoService } from '@jsverse/transloco';
@@ -18,7 +28,21 @@ import { ThemeService } from './core/theme/theme.service';
 import { LanguageService } from './core/i18n/language.service';
 
 describe('Application routing', () => {
+  const user = { id: 'student', email: 'student@tum.de', role: 'admin' as const, status: 'active' as const, suspended_until: null };
+  const authState = signal<AuthState>({ status: 'authenticated', user });
+  const complete = signal(true);
+  const readyProfile = {
+      id: 'student', first_name: 'Test', last_name: 'Student',
+      degree_program: 'Informatics', degree_level: 'Bachelor', semester: 3,
+      native_language: 'German', bio: null, academic_goals: null, learning_languages: null,
+      created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+      is_complete: true
+    };
+  const profileState = signal<ProfileState>({ status: 'ready', profile: readyProfile });
   beforeEach(async () => {
+    complete.set(true);
+    profileState.set({ status: 'ready', profile: readyProfile });
+    authState.set({ status: 'authenticated', user });
     localStorage.setItem('connecttum.theme', 'system');
     localStorage.setItem('connecttum.language', 'en');
 
@@ -39,7 +63,33 @@ describe('Application routing', () => {
     await TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
+        { provide: NotificationStateService, useValue: { unreadCount: signal(0), notifications: signal([]), busy: signal(false), loaded: signal(true), error: signal(null), hasMore: signal(false) } },
+        { provide: MatchingStateService, useValue: { refresh: () => undefined, state: signal(null), busy: signal(false), error: signal(null) } },
         provideRouter(routes),
+        { provide: GroupApiService, useValue: { getMyGroups: () => of([]) } },
+        { provide: AuthApiService, useValue: { register: vi.fn(), resendCode: vi.fn() } },
+        { provide: AuthService, useValue: { state: authState,
+            currentUser: computed(() => {
+              const state = authState();
+              return state.status === 'authenticated' ? state.user : null;
+            }),
+            sessionGeneration: 1,
+            requestLogout: vi.fn(),
+            isAdmin: computed(() => {
+              const state = authState();
+              return state.status === 'authenticated' && state.user.role === 'admin';
+            }),
+            login: vi.fn(), verifyEmail: vi.fn() } },
+        {
+          provide: ProfileService,
+          useValue: {
+            isComplete: complete.asReadonly(),
+            state: profileState.asReadonly(),
+            profile: signal(null).asReadonly(),
+            retryProfile: vi.fn(),
+            updateProfile: vi.fn()
+          }
+        },
         {
           provide: SidebarService,
           useValue: {
@@ -64,6 +114,25 @@ describe('Application routing', () => {
     document.documentElement.removeAttribute('lang');
 
     vi.unstubAllGlobals();
+  });
+
+  it('should render login outside the application shell', async () => {
+    authState.set({ status: 'unauthenticated' });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/login', AuthLayout);
+    expect(harness.routeNativeElement?.querySelector('app-login')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-sidebar')).toBeNull();
+  });
+
+  it.each([
+    ['/register', 'app-register'],
+    ['/verify-email', 'app-verify-email']
+  ])('should render %s outside the application shell', async (url, selector) => {
+    authState.set({ status: 'unauthenticated' });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, AuthLayout);
+    expect(harness.routeNativeElement?.querySelector(selector)).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-sidebar')).toBeNull();
   });
 
   it('should redirect the root route to study groups', async () => {
@@ -266,7 +335,7 @@ describe('Application routing', () => {
     ).toBe('My Groups');
   });
 
-  it('should navigate to the profile page through the header profile link', async () => {
+  it('should navigate to the profile page through the header account menu', async () => {
     const harness = await RouterTestingHarness.create();
     const router = TestBed.inject(Router);
 
@@ -274,11 +343,17 @@ describe('Application routing', () => {
 
     const profileLink =
       harness.routeNativeElement
-        ?.querySelector<HTMLAnchorElement>('.header-profile');
+        ?.querySelector<HTMLButtonElement>('.header-profile');
 
     expect(profileLink).not.toBeNull();
 
     profileLink!.click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const link = document.body.querySelector<HTMLAnchorElement>('a[href="/profile"]');
+    expect(link).not.toBeNull();
+    link!.click();
 
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -394,19 +469,25 @@ describe('Application routing', () => {
     ).toBe('/groups');
   });
 
-  it('should update the bottom navigation when navigating through the header profile link', async () => {
+  it('should update the bottom navigation when navigating through the header account menu', async () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/discover/study', AppShell);
 
     const profileLink =
-      harness.routeNativeElement?.querySelector<HTMLAnchorElement>(
+      harness.routeNativeElement?.querySelector<HTMLButtonElement>(
         '.header-profile'
       );
 
     expect(profileLink).not.toBeNull();
 
     profileLink!.click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const link = document.body.querySelector<HTMLAnchorElement>('a[href="/profile"]');
+    expect(link).not.toBeNull();
+    link!.click();
 
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -625,7 +706,7 @@ describe('Application routing', () => {
 
     const labels = Array.from(
       harness.routeNativeElement!.querySelectorAll(
-        '.sidebar-link-label'
+        'nav[aria-label="Hauptnavigation"] .sidebar-link-label'
       )
     ).map(label => label.textContent?.trim());
 
@@ -867,5 +948,77 @@ describe('Application routing', () => {
 
     expect(TestBed.inject(ThemeService).preference()).toBe('dark');
     expect(TestBed.inject(LanguageService).language()).toBe('de');
+  });
+
+  it.each(['/discover/study', '/discover/language', '/groups', '/profile', '/settings', '/admin/reports', '/admin/feedback'])('redirects guests from %s to login', async destination => {
+    authState.set({ status: 'unauthenticated' });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AuthLayout);
+    const router = TestBed.inject(Router);
+    expect(router.url.split('?')[0]).toBe('/login');
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(destination);
+  });
+
+  it.each(['/login', '/register', '/verify-email'])('redirects authenticated users from %s', async destination => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AppShell);
+    expect(TestBed.inject(Router).url).toBe('/discover/study');
+  });
+
+  it.each(['/admin/reports', '/admin/feedback'])('rejects student access to %s', async destination => {
+    authState.set({ status: 'authenticated', user: { ...user, role: 'student' } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AppShell);
+    expect(TestBed.inject(Router).url).toBe('/discover/study');
+  });
+
+  it.each(['/discover/study', '/discover/language', '/groups', '/profile', '/settings'])('redirects incomplete students from %s to onboarding', async destination => {
+    authState.set({ status: 'authenticated', user: { ...user, role: 'student' } });
+    complete.set(false);
+    profileState.set({ status: 'ready', profile: { ...readyProfile, is_complete: false, semester: null } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(destination, AuthLayout);
+    const router = TestBed.inject(Router);
+    expect(router.url.split('?')[0]).toBe('/onboarding');
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(destination);
+    expect(harness.routeNativeElement?.querySelector('app-onboarding')).not.toBeNull();
+    expect(harness.routeNativeElement?.querySelector('app-sidebar')).toBeNull();
+  });
+
+  it('allows a complete student to access the shell', async () => {
+    authState.set({ status: 'authenticated', user: { ...user, role: 'student' } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/groups', AppShell);
+    expect(TestBed.inject(Router).url).toBe('/groups');
+  });
+
+  it.each(['student', 'admin'] as const)('redirects an eligible %s away from onboarding', async role => {
+    authState.set({ status: 'authenticated', user: { ...user, role } });
+    complete.set(role === 'student');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/onboarding?returnUrl=%2Fgroups', AppShell);
+    expect(TestBed.inject(Router).url).toBe('/groups');
+  });
+
+  it('allows an incomplete administrator to access administrative pages', async () => {
+    complete.set(false);
+    profileState.set({ status: 'ready', profile: { ...readyProfile, is_complete: false, semester: null } });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/admin/reports', AppShell);
+    expect(TestBed.inject(Router).url).toBe('/admin/reports');
+  });
+
+  it('preserves the destination in authentication links', async () => {
+    authState.set({ status: 'unauthenticated' });
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const destination = '/groups?tab=joined#details';
+    await harness.navigateByUrl(destination, AuthLayout);
+    for (const page of ['/register', '/verify-email']) {
+      const link = harness.routeNativeElement?.querySelector<HTMLAnchorElement>(`a[href^="${page}?"]`);
+      expect(link).not.toBeNull();
+      const href = link!.getAttribute('href')!;
+      expect(router.parseUrl(href).queryParams['returnUrl']).toBe(destination);
+    }
   });
 });

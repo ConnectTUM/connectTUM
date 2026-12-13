@@ -16,7 +16,7 @@
   </aside>
 
   <header class="shell-header">
-    <app-header [isAdmin]="isAdmin()" />
+    <app-header [isAdmin]="isAdmin()" (logoutRequested)="logout()" />
   </header>
 
   <main
@@ -26,6 +26,7 @@
     tabindex="-1"
   >
     <div class="app-container">
+      <app-matching-status />
       <router-outlet />
     </div>
   </main>

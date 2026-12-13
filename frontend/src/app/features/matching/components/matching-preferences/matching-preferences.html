@@ -1,0 +1,66 @@
+<section class="panel" *transloco="let t">
+  <h2>{{ t('matching.form.title') }}</h2>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="columns">
+      <div class="fields">
+        <label>{{ t('studyGroups.searchForm.course') }}<input pInputText formControlName="course" maxlength="150" required /></label>
+        @if (fieldError('course'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+        <label for="matching-objectives">{{ t('studyPreferences.objectivesLabel') }}</label>
+        <p-multiselect inputId="matching-objectives" formControlName="study_objectives" [options]="objectives" [placeholder]="t('studyPreferences.chooseObjectives')" [filter]="false" [showToggleAll]="false">
+          <ng-template #item let-item>{{ t('studyPreferences.objectives.' + item) }}</ng-template>
+          <ng-template #selecteditems let-items>@for (item of items; track item) { <span class="chip">{{ t('studyPreferences.objectives.' + item) }}</span> }</ng-template>
+        </p-multiselect>
+        @if (fieldError('study_objectives'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+        <label>{{ t('studyPreferences.ambitionLabel') }}<select formControlName="academic_ambition" required><option value="">{{ t('studyPreferences.chooseAmbition') }}</option>@for (item of ambitions; track item) { <option [value]="item">{{ t('studyPreferences.ambitions.' + item) }}</option> }</select></label>
+        @if (fieldError('academic_ambition'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+        <label>{{ t('studyPreferences.collaborationLabel') }}<select formControlName="collaboration_preference" required><option value="">{{ t('studyPreferences.chooseCollaboration') }}</option>@for (item of collaborations; track item) { <option [value]="item">{{ t('studyPreferences.collaborationPreferences.' + item) }}</option> }</select></label>
+        @if (fieldError('collaboration_preference'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+        <label for="matching-formats">{{ t('matching.form.formats') }}</label>
+        <p-multiselect inputId="matching-formats" formControlName="meeting_formats" [options]="formats" [placeholder]="t('studyPreferences.chooseMeetingFormat')" [filter]="false" [showToggleAll]="false">
+          <ng-template #item let-item>{{ t('studyPreferences.meetingFormats.' + item) }}</ng-template>
+          <ng-template #selecteditems let-items>@for (item of items; track item) { <span class="chip">{{ t('studyPreferences.meetingFormats.' + item) }}</span> }</ng-template>
+        </p-multiselect>
+        @if (fieldError('meeting_formats'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+        @if (physical) {
+          <label for="matching-campuses">{{ t('matching.form.campuses') }}</label>
+          <p-multiselect inputId="matching-campuses" formControlName="campuses" [options]="campuses" [placeholder]="t('studyPreferences.chooseCampus')" [filter]="false" [showToggleAll]="false">
+            <ng-template #item let-item>{{ t('matching.campuses.' + item) }}</ng-template>
+            <ng-template #selecteditems let-items>@for (item of items; track item) { <span class="chip">{{ t('matching.campuses.' + item) }}</span> }</ng-template>
+          </p-multiselect>
+        @if (fieldError('campuses'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+        }
+      </div>
+      <div class="fields">
+        <fieldset><legend>{{ t('matching.form.capacity') }}</legend><div class="pair">
+          <label>{{ t('matching.form.minimum') }}<input pInputText type="number" min="2" step="1" formControlName="min_capacity" /></label>
+          <label>{{ t('matching.form.maximum') }}<input pInputText type="number" min="2" step="1" formControlName="max_capacity" /></label>
+        </div>
+        @if (fieldError('capacity'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }</fieldset>
+        <fieldset><legend>{{ t('matching.form.duration') }}</legend><div class="pair">
+          <label>{{ t('matching.form.minimum') }}<input pInputText type="number" min="1" max="1440" step="1" formControlName="min_session_duration" /></label>
+          <label>{{ t('matching.form.maximum') }}<input pInputText type="number" min="1" max="1440" step="1" formControlName="max_session_duration" /></label>
+        </div>
+        @if (fieldError('duration'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }</fieldset>
+        <fieldset formArrayName="availability"><legend>{{ t('studyGroups.searchForm.availability') }}</legend>
+          <div class="slot-list">
+          @for (slot of form.controls.availability.controls; track slot; let i = $index) {
+            <fieldset class="slot" [formGroupName]="i"><legend>{{ t('studyGroups.searchForm.slot') }} {{ i + 1 }}</legend>
+              <label>{{ t('studyGroups.searchForm.day') }}<select formControlName="weekday">@for (day of weekdays; track day) { <option [ngValue]="day">{{ t('studyGroups.weekdays.' + day) }}</option> }</select></label>
+              <div class="pair">
+                <label>{{ t('studyGroups.searchForm.from') }}<input pInputText type="time" step="60" formControlName="available_from" required /></label>
+                <label>{{ t('studyGroups.searchForm.until') }}<input pInputText type="time" step="60" formControlName="available_until" required /></label>
+              </div>
+              @if (slotError(i); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+              @if (form.controls.availability.length > 1) { <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="removeSlot(i)">{{ t('studyGroups.searchForm.remove') }} {{ i + 1 }}</button> }
+            </fieldset>
+          }
+          </div>
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy() || form.controls.availability.length >= 28" (click)="addSlot()">{{ t('studyGroups.searchForm.add') }}</button>
+        </fieldset>
+      </div>
+    </div>
+    @if (submitted && !valid) { <p role="alert">{{ t('matching.form.invalid') }}</p> }
+    <p>{{ t('matching.form.consent') }}</p>
+    <button pButton type="submit" [disabled]="busy()" [attr.aria-busy]="busy()">{{ t(busy() ? 'common.loading' : initialPreferences() ? 'matching.form.save' : 'matching.form.start') }}</button>
+  </form>
+</section>

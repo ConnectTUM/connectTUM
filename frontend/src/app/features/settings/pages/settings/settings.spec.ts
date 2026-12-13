@@ -1,3 +1,4 @@
+import { AuthService } from '../../../../core/auth/auth.service';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -25,9 +26,11 @@ describe('Settings', () => {
   let languageState: WritableSignal<AppLanguage>;
 
   let setThemePreference: ReturnType<typeof vi.fn>;
+  const requestLogout = vi.fn();
   let setLanguage: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    requestLogout.mockClear();
     themeState = signal<ThemePreference>('system');
     languageState = signal<AppLanguage>('en');
 
@@ -46,6 +49,7 @@ describe('Settings', () => {
         getTranslocoTestingModule()
       ],
       providers: [
+        { provide: AuthService, useValue: { requestLogout } },
         {
           provide: ThemeService,
           useValue: {
@@ -152,34 +156,29 @@ describe('Settings', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display the Settings page heading', () => {
-    expect(
-      getElement().querySelector('h1')?.textContent?.trim()
-    ).toBe('Settings');
+  it('should not display the Settings page heading', () => {
+    expect(getElement().querySelector('h1')).toBeNull();
   });
 
-  it('should display the Settings page description', () => {
-    expect(
-      getElement()
-        .querySelector('.settings-page-heading p')
-        ?.textContent?.trim()
-    ).toBe('Customize your ConnectTUM experience.');
+  it('should not display the Settings page description', () => {
+    expect(getElement().querySelector('.settings-page-heading p')).toBeNull();
   });
 
-  it('should render exactly two settings sections', () => {
+  it('should render exactly three settings sections', () => {
     expect(
       getElement().querySelectorAll('.settings-card')
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 
-  it('should display the Appearance and Language headings', () => {
+  it('should display the Appearance, Language and Account headings', () => {
     const headings = Array.from(
       getElement().querySelectorAll('.settings-card h2')
     ).map(heading => heading.textContent?.trim());
 
     expect(headings).toEqual([
       'Appearance',
-      'Language'
+      'Language',
+      'Account'
     ]);
   });
 
@@ -330,22 +329,16 @@ describe('Settings', () => {
     expect(setLanguage).not.toHaveBeenCalled();
   });
 
-  it('should translate the page heading into German', async () => {
+  it('should not display the page heading into German', async () => {
     await changeLanguage('de');
 
-    expect(
-      getElement().querySelector('h1')?.textContent?.trim()
-    ).toBe('Einstellungen');
+    expect(getElement().querySelector('h1')).toBeNull();
   });
 
-  it('should translate the page description into German', async () => {
+  it('should not display the page description into German', async () => {
     await changeLanguage('de');
 
-    expect(
-      getElement()
-        .querySelector('.settings-page-heading p')
-        ?.textContent?.trim()
-    ).toBe('Passe ConnectTUM an deine Bedürfnisse an.');
+    expect(getElement().querySelector('.settings-page-heading p')).toBeNull();
   });
 
   it('should translate the section headings into German', async () => {
@@ -357,7 +350,8 @@ describe('Settings', () => {
 
     expect(headings).toEqual([
       'Darstellung',
-      'Sprache'
+      'Sprache',
+      'Konto'
     ]);
   });
 
@@ -370,7 +364,8 @@ describe('Settings', () => {
 
     expect(descriptions).toEqual([
       'Wähle, wie ConnectTUM auf deinem Gerät aussieht.',
-      'Wähle deine bevorzugte Anwendungssprache.'
+      'Wähle deine bevorzugte Anwendungssprache.',
+      'Melde dich von deinem ConnectTUM-Konto ab.'
     ]);
   });
 
@@ -531,4 +526,13 @@ describe('Settings', () => {
     expect(setThemePreference).not.toHaveBeenCalled();
     expect(setLanguage).not.toHaveBeenCalled();
   });
+  it('should request logout without changing preferences', () => {
+    const button = getElement().querySelector<HTMLButtonElement>('[aria-labelledby="account-heading"] button');
+    expect(button?.textContent?.trim()).toBe('Log out');
+    button!.click();
+    expect(requestLogout).toHaveBeenCalledTimes(1);
+    expect(setThemePreference).not.toHaveBeenCalled();
+    expect(setLanguage).not.toHaveBeenCalled();
+  });
+
 });

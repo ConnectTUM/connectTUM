@@ -4,17 +4,16 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.errors import APIError, ErrorCode
 from app.enums.user import UserStatus
 from app.models.pending_registration import PendingRegistration
 from app.models.profile import Profile
 from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
-    RefreshTokenRequest,
     RegisterRequest,
     ResendCodeRequest,
     VerifyEmailRequest,
@@ -125,10 +124,11 @@ def test_active_account(user):
 def test_banned_account(user):
     user.status = UserStatus.BANNED
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         auth.check_account_status(user)
 
     assert exc.value.status_code == 403
+    assert exc.value.code == ErrorCode.ACCOUNT_BANNED
     assert exc.value.detail == "Account is banned"
 
 
@@ -136,20 +136,24 @@ def test_indefinitely_suspended_account(user):
     user.status = UserStatus.SUSPENDED
     user.suspended_until = None
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         auth.check_account_status(user)
 
     assert exc.value.status_code == 403
+    assert exc.value.code == ErrorCode.ACCOUNT_SUSPENDED
+    assert exc.value.detail == "Account is suspended"
 
 
 def test_temporarily_suspended_account(user):
     user.status = UserStatus.SUSPENDED
     user.suspended_until = datetime.now(timezone.utc) + timedelta(hours=1)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         auth.check_account_status(user)
 
     assert exc.value.status_code == 403
+    assert exc.value.code == ErrorCode.ACCOUNT_SUSPENDED
+    assert exc.value.detail == "Account is suspended"
 
 
 def test_expired_suspension(user):
@@ -231,9 +235,13 @@ def test_registration_already_pending(session, pending, register_request, monkey
     response = asyncio.run(auth.register(session, register_request))
 
     signup.assert_not_awaited()
+    session.execute.assert_not_awaited()
     session.commit.assert_not_awaited()
 
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
 
 def test_obfuscated_signup_response(session, register_request, auth_user, monkeypatch):
@@ -242,18 +250,23 @@ def test_obfuscated_signup_response(session, register_request, auth_user, monkey
 
     auth_user.identities = []
 
-    monkeypatch.setattr(
-        auth.supabase_auth,
-        "signup",
-        AsyncMock(return_value=auth_user),
-    )
+    signup = AsyncMock(return_value=auth_user)
+    monkeypatch.setattr(auth.supabase_auth, "signup", signup)
 
     response = asyncio.run(auth.register(session, register_request))
+
+    signup.assert_awaited_once_with(
+        register_request.email,
+        register_request.password,
+    )
 
     session.execute.assert_not_awaited()
     session.commit.assert_not_awaited()
 
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
 
 def test_successful_verification(
@@ -287,10 +300,12 @@ def test_verification_without_pending_registration(
     verify = AsyncMock()
     monkeypatch.setattr(auth.supabase_auth, "verify_email", verify)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.verify_email(session, verify_request))
 
     assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.INVALID_VERIFICATION_CODE
+    assert exc.value.detail == "Invalid or expired verification code"
     verify.assert_not_awaited()
     session.commit.assert_not_awaited()
 
@@ -303,10 +318,12 @@ def test_expired_verification(session, pending, verify_request, monkeypatch):
     verify = AsyncMock()
     monkeypatch.setattr(auth.supabase_auth, "verify_email", verify)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.verify_email(session, verify_request))
 
     assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.INVALID_VERIFICATION_CODE
+    assert exc.value.detail == "Invalid or expired verification code"
     verify.assert_not_awaited()
     session.commit.assert_not_awaited()
 
@@ -317,18 +334,15 @@ def test_invalid_verification_code(session, pending, verify_request, monkeypatch
     monkeypatch.setattr(
         auth.supabase_auth,
         "verify_email",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=400,
-                detail="Invalid or expired verification code",
-            )
-        ),
+        AsyncMock(side_effect=APIError(ErrorCode.INVALID_VERIFICATION_CODE)),
     )
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.verify_email(session, verify_request))
 
     assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.INVALID_VERIFICATION_CODE
+    assert exc.value.detail == "Invalid or expired verification code"
 
     session.add_all.assert_not_called()
     session.delete.assert_not_awaited()
@@ -347,10 +361,12 @@ def test_verification_user_id_mismatch(
         AsyncMock(return_value=auth_session),
     )
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.verify_email(session, verify_request))
 
     assert exc.value.status_code == 502
+    assert exc.value.code == ErrorCode.INVALID_AUTH_SERVICE_RESPONSE
+    assert exc.value.detail == "Invalid authentication service response"
     session.add_all.assert_not_called()
     session.commit.assert_not_awaited()
 
@@ -373,7 +389,11 @@ def test_successful_resend(session, pending, resend_request, monkeypatch):
     resend.assert_awaited_once_with(resend_request.email)
 
     assert pending.expires_at > previous_expiration
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
     session.commit.assert_awaited_once()
 
@@ -393,7 +413,10 @@ def test_resend_without_pending_registration(session, resend_request, monkeypatc
     resend.assert_not_awaited()
     session.commit.assert_not_awaited()
 
-    assert response["expires_in_seconds"] == (settings.otp_expiration_seconds)
+    assert response == {
+        "detail": "Verification code sent if the account is available",
+        "expires_in_seconds": settings.otp_expiration_seconds,
+    }
 
 
 def test_successful_login(session, user, login_request, auth_session, monkeypatch):
@@ -418,18 +441,15 @@ def test_login_invalid_credentials(session, login_request, monkeypatch):
     monkeypatch.setattr(
         auth.supabase_auth,
         "sign_in",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=401,
-                detail="Invalid email or password",
-            )
-        ),
+        AsyncMock(side_effect=APIError(ErrorCode.INVALID_CREDENTIALS)),
     )
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.login(session, login_request))
 
     assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_CREDENTIALS
+    assert exc.value.detail == "Invalid email or password"
     session.get.assert_not_awaited()
 
 
@@ -455,10 +475,20 @@ def test_login_restricted_account(
         AsyncMock(return_value=auth_session),
     )
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.login(session, login_request))
 
     assert exc.value.status_code == 403
+    assert exc.value.code == (
+        ErrorCode.ACCOUNT_BANNED
+        if account_status == UserStatus.BANNED
+        else ErrorCode.ACCOUNT_SUSPENDED
+    )
+    assert exc.value.detail == (
+        "Account is banned"
+        if account_status == UserStatus.BANNED
+        else "Account is suspended"
+    )
 
 
 def test_recover_registration(session, pending, auth_user):
@@ -486,20 +516,24 @@ def test_recovery_existing_user(session, user, auth_user):
 def test_recovery_without_pending_registration(session, auth_user):
     session.get.return_value = None
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.recover_registration(session, auth_user))
 
     assert exc.value.status_code == 403
+    assert exc.value.code == ErrorCode.ACCOUNT_VERIFICATION_REQUIRED
+    assert exc.value.detail == "Complete account verification before continuing"
     session.commit.assert_not_awaited()
 
 
 def test_recovery_unconfirmed_email(session, auth_user):
     auth_user.email_confirmed_at = None
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.recover_registration(session, auth_user))
 
     assert exc.value.status_code == 403
+    assert exc.value.code == ErrorCode.ACCOUNT_VERIFICATION_REQUIRED
+    assert exc.value.detail == "Complete account verification before continuing"
     session.commit.assert_not_awaited()
 
 
@@ -507,10 +541,12 @@ def test_recovery_user_id_mismatch(session, pending, auth_user):
     pending.auth_user_id = uuid4()
     session.get.side_effect = [pending, None]
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.recover_registration(session, auth_user))
 
     assert exc.value.status_code == 403
+    assert exc.value.code == ErrorCode.ACCOUNT_VERIFICATION_REQUIRED
+    assert exc.value.detail == "Complete account verification before continuing"
     session.commit.assert_not_awaited()
 
 
@@ -543,20 +579,16 @@ def test_login_recovery_failure(session, login_request, auth_session, monkeypatc
         AsyncMock(return_value=auth_session),
     )
 
-    recover = AsyncMock(
-        side_effect=HTTPException(
-            status_code=403,
-            detail="Complete account verification before continuing",
-        )
-    )
+    recover = AsyncMock(side_effect=APIError(ErrorCode.ACCOUNT_VERIFICATION_REQUIRED))
 
     monkeypatch.setattr(auth, "recover_registration", recover)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.login(session, login_request))
 
     assert exc.value.status_code == 403
-    assert exc.value.detail == ("Complete account verification before continuing")
+    assert exc.value.code == ErrorCode.ACCOUNT_VERIFICATION_REQUIRED
+    assert exc.value.detail == "Complete account verification before continuing"
 
     recover.assert_awaited_once_with(session, auth_session.user)
 
@@ -577,10 +609,11 @@ def test_login_recovery_restricted_account(
 
     monkeypatch.setattr(auth, "recover_registration", recover)
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.login(session, login_request))
 
     assert exc.value.status_code == 403
+    assert exc.value.code == ErrorCode.ACCOUNT_BANNED
     assert exc.value.detail == "Account is banned"
 
     recover.assert_awaited_once_with(session, auth_session.user)
@@ -615,12 +648,7 @@ def test_refresh_success(monkeypatch, refresh_authentication):
 
     monkeypatch.setattr(auth.supabase_auth, "refresh_session", refresh_session)
 
-    result = asyncio.run(
-        auth.refresh(
-            session,
-            RefreshTokenRequest(refresh_token="old-refresh-token"),
-        )
-    )
+    result = asyncio.run(auth.refresh(session, "old-refresh-token"))
 
     assert result.access_token == "new-access-token"
     assert result.refresh_token == "new-refresh-token"
@@ -641,16 +669,12 @@ def test_refresh_user_not_found(monkeypatch, refresh_authentication):
         AsyncMock(return_value=refresh_authentication),
     )
 
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            auth.refresh(
-                session,
-                RefreshTokenRequest(refresh_token="test-token"),
-            )
-        )
+    with pytest.raises(APIError) as exc:
+        asyncio.run(auth.refresh(session, "test-token"))
 
     assert exc.value.status_code == 403
-    assert exc.value.detail == ("Complete account verification before continuing")
+    assert exc.value.code == ErrorCode.ACCOUNT_VERIFICATION_REQUIRED
+    assert exc.value.detail == "Complete account verification before continuing"
 
 
 @pytest.mark.parametrize(
@@ -691,15 +715,15 @@ def test_refresh_restricted_account(
         AsyncMock(return_value=refresh_authentication),
     )
 
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            auth.refresh(
-                session,
-                RefreshTokenRequest(refresh_token="test-token"),
-            )
-        )
+    with pytest.raises(APIError) as exc:
+        asyncio.run(auth.refresh(session, "test-token"))
 
     assert exc.value.status_code == 403
+    assert exc.value.code == (
+        ErrorCode.ACCOUNT_BANNED
+        if account_status == UserStatus.BANNED
+        else ErrorCode.ACCOUNT_SUSPENDED
+    )
     assert exc.value.detail == expected_detail
 
 
@@ -721,12 +745,7 @@ def test_refresh_expired_suspension(monkeypatch, refresh_authentication):
         AsyncMock(return_value=refresh_authentication),
     )
 
-    result = asyncio.run(
-        auth.refresh(
-            session,
-            RefreshTokenRequest(refresh_token="test-token"),
-        )
-    )
+    result = asyncio.run(auth.refresh(session, "test-token"))
 
     assert result.access_token == "new-access-token"
     assert result.refresh_token == "new-refresh-token"
@@ -739,23 +758,15 @@ def test_refresh_invalid_token(monkeypatch):
     monkeypatch.setattr(
         auth.supabase_auth,
         "refresh_session",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=401,
-                detail="Invalid or expired refresh token",
-            )
-        ),
+        AsyncMock(side_effect=APIError(ErrorCode.INVALID_REFRESH_TOKEN)),
     )
 
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            auth.refresh(
-                session,
-                RefreshTokenRequest(refresh_token="invalid-token"),
-            )
-        )
+    with pytest.raises(APIError) as exc:
+        asyncio.run(auth.refresh(session, "invalid-token"))
 
     assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_REFRESH_TOKEN
+    assert exc.value.detail == "Invalid or expired refresh token"
     session.get.assert_not_awaited()
 
 
@@ -774,16 +785,66 @@ def test_logout_invalid_token(monkeypatch):
     monkeypatch.setattr(
         auth.supabase_auth,
         "sign_out",
-        AsyncMock(
-            side_effect=HTTPException(
-                status_code=401,
-                detail="Invalid or expired access token",
-            )
-        ),
+        AsyncMock(side_effect=APIError(ErrorCode.INVALID_ACCESS_TOKEN)),
     )
 
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(APIError) as exc:
         asyncio.run(auth.logout("invalid-token"))
 
     assert exc.value.status_code == 401
+    assert exc.value.code == ErrorCode.INVALID_ACCESS_TOKEN
     assert exc.value.detail == "Invalid or expired access token"
+
+
+def test_suspension_expiring_at_current_time(user, monkeypatch):
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+
+    user.status = UserStatus.SUSPENDED
+    user.suspended_until = now
+
+    clock = MagicMock(wraps=datetime)
+    clock.now.return_value = now
+    monkeypatch.setattr(auth, "datetime", clock)
+
+    auth.check_account_status(user)
+
+    clock.now.assert_called_once_with(timezone.utc)
+
+    assert user.status == UserStatus.SUSPENDED
+    assert user.suspended_until == now
+
+
+def test_verification_expiring_at_current_time(
+    session, pending, verify_request, monkeypatch
+):
+    now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
+
+    pending.expires_at = now
+    session.get.return_value = pending
+
+    clock = MagicMock(wraps=datetime)
+    clock.now.return_value = now
+    monkeypatch.setattr(auth, "datetime", clock)
+
+    verify = AsyncMock()
+    monkeypatch.setattr(auth.supabase_auth, "verify_email", verify)
+
+    with pytest.raises(APIError) as exc:
+        asyncio.run(auth.verify_email(session, verify_request))
+
+    assert exc.value.status_code == 400
+    assert exc.value.code == ErrorCode.INVALID_VERIFICATION_CODE
+    assert exc.value.detail == "Invalid or expired verification code"
+
+    clock.now.assert_called_once_with(timezone.utc)
+
+    session.get.assert_awaited_once_with(
+        PendingRegistration,
+        verify_request.email,
+        with_for_update=True,
+    )
+
+    verify.assert_not_awaited()
+    session.add_all.assert_not_called()
+    session.delete.assert_not_awaited()
+    session.commit.assert_not_awaited()

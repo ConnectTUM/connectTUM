@@ -1,9 +1,4 @@
 <section *transloco="let t" class="settings-page">
-  <div class="settings-page-heading">
-    <h1>{{ t('navigation.settings') }}</h1>
-    <p>{{ t('settings.description') }}</p>
-  </div>
-
   <section class="settings-card" aria-labelledby="appearance-heading">
     <div class="settings-card-heading">
       <h2 id="appearance-heading">
@@ -51,6 +46,24 @@
         [allowEmpty]="false"
         ariaLabelledBy="language-label"
       />
+    </div>
+  </section>
+  <section class="settings-card" aria-labelledby="account-heading">
+    <div class="settings-card-heading">
+      <h2 id="account-heading">{{ t('settings.account.title') }}</h2>
+      <p>{{ t('settings.account.description') }}</p>
+    </div>
+
+    <div class="settings-row">
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        (click)="logout()"
+      >
+        <i class="pi pi-sign-out" aria-hidden="true"></i>
+        <span>{{ t('common.logout') }}</span>
+      </button>
     </div>
   </section>
 </section>

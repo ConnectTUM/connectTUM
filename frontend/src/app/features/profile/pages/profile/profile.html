@@ -1,4 +1,99 @@
-<section *transloco="let t">
-  <h1>{{ t('navigation.profile') }}</h1>
-  <p>{{ t('pages.profile.description') }}</p>
+<section *transloco="let t" [attr.aria-label]="t('navigation.profile')">
+  @if (profile(); as p) {
+    <div class="profile-summary panel">
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <div class="identity">
+        <h1>{{ p.first_name }} {{ p.last_name }}</h1>
+        <p>{{ p.degree_program || t('profilePage.unspecified') }}</p>
+      </div>
+      @if (!editing()) {
+        <button pButton type="button" class="edit-action" [disabled]="saving()" (click)="beginEdit()">{{ t('profilePage.edit') }}</button>
+      }
+    </div>
+    @if (saved()) { <p role="status">{{ t('profilePage.saved') }}</p> }
+    @if (editing()) {
+      <form [formGroup]="form" (ngSubmit)="save()" class="panel edit-form">
+        <fieldset [disabled]="saving()">
+          <div class="profile-grid">
+            <section>
+              <h2>{{ t('profilePage.personal') }}</h2>
+              <label for="first-name">{{ t('profilePage.firstName') }}</label>
+              <input id="first-name" formControlName="first_name" maxlength="100" required>
+              <label for="last-name">{{ t('profilePage.lastName') }}</label>
+              <input id="last-name" formControlName="last_name" maxlength="100" required>
+              <label for="profile-email">{{ t('profilePage.email') }}</label>
+              <input id="profile-email" type="email" [value]="email()" readonly>
+              <label for="bio">{{ t('profilePage.bio') }}</label>
+              <textarea id="bio" formControlName="bio" rows="4"></textarea>
+            </section>
+            <section>
+              <h2>{{ t('profilePage.academic') }}</h2>
+              <label for="program">{{ t('onboarding.program') }}</label>
+              <input id="program" formControlName="degree_program" maxlength="150" required>
+              <label for="level">{{ t('onboarding.level') }}</label>
+              <select id="level" formControlName="degree_level" required>
+                @if (p.degree_level && !['Bachelor', 'Master', 'Doctorate', 'Other'].includes(p.degree_level)) {
+                  <option [value]="p.degree_level">{{ p.degree_level }}</option>
+                }
+                @for (level of ['Bachelor', 'Master', 'Doctorate', 'Other']; track level) {
+                  <option [value]="level">{{ t('onboarding.levels.' + level) }}</option>
+                }
+              </select>
+              <label for="semester">{{ t('onboarding.semester') }}</label>
+              <input id="semester" type="number" min="1" max="20" step="1" formControlName="semester" required>
+              <label for="goals">{{ t('profilePage.goals') }}</label>
+              <textarea id="goals" formControlName="academic_goals" maxlength="2000" rows="4"></textarea>
+            </section>
+          </div>
+          <section class="language-editor">
+            <h2>{{ t('profilePage.languages') }}</h2>
+            <label for="native-language">{{ t('onboarding.language') }}</label>
+            <input id="native-language" formControlName="native_language" maxlength="50" required>
+          </section>
+          @if (form.invalid && form.touched) { <p role="alert">{{ t('profilePage.invalid') }}</p> }
+          @if (failed()) { <p role="alert">{{ t('profilePage.saveError') }}</p> }
+          <div class="edit-actions">
+            <button pButton type="button" [outlined]="true" (click)="cancel()">{{ t('profilePage.cancel') }}</button>
+            <button pButton type="submit" [disabled]="saving()">{{ t('profilePage.save') }}</button>
+          </div>
+        </fieldset>
+      </form>
+    }
+    <div class="profile-grid">
+      @if (!editing()) {
+      <section class="panel">
+        <h2>{{ t('profilePage.personal') }}</h2>
+        <dl>
+          <dt>{{ t('profilePage.firstName') }}</dt><dd>{{ p.first_name }}</dd>
+          <dt>{{ t('profilePage.lastName') }}</dt><dd>{{ p.last_name }}</dd>
+          <dt>{{ t('profilePage.email') }}</dt><dd>{{ email() || t('profilePage.unspecified') }}</dd>
+          <dt>{{ t('profilePage.bio') }}</dt><dd>{{ p.bio || t('profilePage.unspecified') }}</dd>
+        </dl>
+      </section>
+      <section class="panel">
+        <h2>{{ t('profilePage.academic') }}</h2>
+        <dl>
+          <dt>{{ t('onboarding.program') }}</dt><dd>{{ p.degree_program || t('profilePage.unspecified') }}</dd>
+          <dt>{{ t('onboarding.level') }}</dt>
+          <dd>{{ p.degree_level ? (['Bachelor', 'Master', 'Doctorate', 'Other'].includes(p.degree_level) ? t('onboarding.levels.' + p.degree_level) : p.degree_level) : t('profilePage.unspecified') }}</dd>
+          <dt>{{ t('onboarding.semester') }}</dt><dd>{{ p.semester ?? t('profilePage.unspecified') }}</dd>
+          <dt>{{ t('profilePage.goals') }}</dt><dd>{{ p.academic_goals || t('profilePage.unspecified') }}</dd>
+        </dl>
+      </section>
+      <section class="panel languages">
+        <h2>{{ t('profilePage.languages') }}</h2>
+        <dl>
+          <dt>{{ t('onboarding.language') }}</dt><dd>{{ p.native_language || t('profilePage.unspecified') }}</dd>
+        </dl>
+      </section>
+      }
+    </div>
+  } @else if (state().status === 'missing' || state().status === 'unavailable') {
+    <div class="panel status" role="status">
+      <p>{{ t(state().status === 'missing' ? 'onboarding.missing' : 'onboarding.unavailable') }}</p>
+      <button pButton type="button" (click)="retry()">{{ t('onboarding.retry') }}</button>
+    </div>
+  } @else {
+    <div class="panel status" role="status">{{ t('profilePage.loading') }}</div>
+  }
 </section>

@@ -5,10 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, status, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import get_current_user
+from app.core.onboarding import require_complete_profile
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.group import (
+    GroupBrowse,
     GroupCreate,
     GroupResponse,
     LanguageGroupCreate,
@@ -22,7 +23,7 @@ router = APIRouter(
     tags=["Groups"],
 )
 
-CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentUser = Annotated[User, Depends(require_complete_profile)]
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
@@ -30,8 +31,12 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
     "",
     response_model=list[GroupResponse],
 )
-async def get_groups(current_user: CurrentUser):
-    raise HTTPException(status_code=501)
+async def get_groups(
+    params: Annotated[GroupBrowse, Query()],
+    current_user: CurrentUser,
+    session: DbSession,
+) -> list[GroupResponse]:
+    return await group_service.browse_groups(session, current_user.id, params)
 
 
 @router.post(
@@ -60,11 +65,21 @@ async def search_groups(
 
 
 @router.get(
+    "/me",
+    response_model=list[GroupResponse],
+)
+async def get_my_groups(
+    current_user: CurrentUser, session: DbSession
+) -> list[GroupResponse]:
+    return await group_service.get_my_groups(session, current_user.id)
+
+
+@router.get(
     "/{group_id}",
     response_model=GroupResponse,
 )
 async def get_group(group_id: UUID, current_user: CurrentUser, session: DbSession):
-    return await group_service.get_group(session, group_id)
+    return await group_service.get_group(session, group_id, current_user.id)
 
 
 @router.get(

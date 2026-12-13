@@ -1,0 +1,34 @@
+<section *transloco="let t" aria-labelledby="register-heading">
+  <h1 id="register-heading">{{ t('auth.register.title') }}</h1>
+  <p class="description">{{ t('auth.register.description') }}</p>
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label for="register-first_name">{{ t('auth.register.firstName') }}</label>
+      <input pInputText id="register-first_name" type="text" autocomplete="given-name" formControlName="first_name" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.first_name.touched && form.controls.first_name.invalid" aria-describedby="register-first_name-error" />
+      <small id="register-first_name-error" class="error" aria-live="polite">@if (form.controls.first_name.touched && form.controls.first_name.invalid) { {{ t('auth.register.invalidName') }} }</small>
+    </div>
+    <div class="field">
+      <label for="register-last_name">{{ t('auth.register.lastName') }}</label>
+      <input pInputText id="register-last_name" type="text" autocomplete="family-name" formControlName="last_name" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.last_name.touched && form.controls.last_name.invalid" aria-describedby="register-last_name-error" />
+      <small id="register-last_name-error" class="error" aria-live="polite">@if (form.controls.last_name.touched && form.controls.last_name.invalid) { {{ t('auth.register.invalidName') }} }</small>
+    </div>
+    <div class="field">
+      <label for="register-email">{{ t('auth.email') }}</label>
+      <input pInputText id="register-email" type="email" autocomplete="username" formControlName="email" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" aria-describedby="register-email-error" />
+      <small id="register-email-error" class="error" aria-live="polite">@if (form.controls.email.touched && form.controls.email.invalid) { {{ t('auth.invalidEmail') }} }</small>
+    </div>
+    <div class="field">
+      <label for="register-password">{{ t('auth.password') }}</label>
+      <div class="password-field"><input pInputText id="register-password" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" formControlName="password" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid" aria-describedby="register-password-error" /><button type="button" class="password-toggle" [attr.aria-label]="t(showPassword() ? 'auth.hidePassword' : 'auth.showPassword')" (click)="showPassword.set(!showPassword())"><i class="pi" [class.pi-eye]="!showPassword()" [class.pi-eye-slash]="showPassword()" aria-hidden="true"></i></button></div>
+      <small id="register-password-error" [class.error]="form.controls.password.touched && form.controls.password.invalid" [class.notice]="!(form.controls.password.touched && form.controls.password.invalid)" aria-live="polite">{{ t('auth.register.passwordRules') }}</small>
+    </div>
+    <div class="field">
+      <label for="register-confirmation">{{ t('auth.register.confirmation') }}</label>
+      <div class="password-field"><input pInputText id="register-confirmation" [type]="showConfirmation() ? 'text' : 'password'" autocomplete="new-password" formControlName="confirmation" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.confirmation.touched && (form.controls.confirmation.invalid || form.controls.confirmation.value !== form.controls.password.value)" aria-describedby="register-confirmation-error" /><button type="button" class="password-toggle" [attr.aria-label]="t(showConfirmation() ? 'auth.hidePassword' : 'auth.showPassword')" (click)="showConfirmation.set(!showConfirmation())"><i class="pi" [class.pi-eye]="!showConfirmation()" [class.pi-eye-slash]="showConfirmation()" aria-hidden="true"></i></button></div>
+      <small id="register-confirmation-error" class="error" aria-live="polite">@if (form.controls.confirmation.touched && (form.controls.confirmation.invalid || form.controls.confirmation.value !== form.controls.password.value)) { {{ t(form.controls.confirmation.hasError('required') ? 'auth.register.confirmationRequired' : 'auth.register.mismatch') }} }</small>
+    </div>
+    @if (errorKey(); as key) { <p class="error" role="alert">{{ t(key) }}</p> }
+    <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.register.submit') }}</button>
+  </form>
+  <nav class="auth-links"><a routerLink="/login" [queryParams]="{ returnUrl: returnUrl }">{{ t('auth.backToLogin') }}</a></nav>
+</section>

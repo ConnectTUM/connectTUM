@@ -14,26 +14,6 @@
   min-width: 0;
 }
 
-.settings-page-heading {
-  display: flex;
-  flex-direction: column;
-  gap: var(--app-space-2);
-
-  h1 {
-    margin: 0;
-    color: var(--app-color-text);
-    font-size: var(--app-font-size-3xl);
-    font-weight: var(--app-font-weight-bold);
-    line-height: var(--app-line-height-tight);
-  }
-
-  p {
-    margin: 0;
-    color: var(--app-color-text-secondary);
-    font-size: var(--app-font-size-base);
-  }
-}
-
 .settings-card {
   display: flex;
   flex-direction: column;

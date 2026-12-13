@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.schemas.group import StudyGroupSearch
+from app.schemas.group import GroupBrowse, StudyGroupSearch
 from app.enums.group import GroupType
 from app.schemas.group import (
     GroupCreate,
@@ -27,7 +27,10 @@ def test_valid_study_group():
         max_members=5,
         course_code="IN0001",
         course_name="Introduction to Computer Science",
-        academic_goal="good_grades",
+        study_objectives=["exam_preparation"],
+        academic_ambition="high_achievement",
+        collaboration_preference="peer_collaboration",
+        meeting_format="online",
     )
 
     assert group.type == GroupType.STUDY
@@ -58,7 +61,10 @@ def test_study_group_missing_course_name():
             end_time=STUDY_SLOT["end_time"],
             type=GroupType.STUDY,
             max_members=5,
-            academic_goal="good_grades",
+            study_objectives=["exam_preparation"],
+            academic_ambition="high_achievement",
+            collaboration_preference="peer_collaboration",
+            meeting_format="online",
         )
 
 
@@ -72,7 +78,10 @@ def test_invalid_group_capacity(max_members):
             type=GroupType.STUDY,
             max_members=max_members,
             course_name="Operating Systems",
-            academic_goal="good_grades",
+            study_objectives=["exam_preparation"],
+            academic_ambition="high_achievement",
+            collaboration_preference="peer_collaboration",
+            meeting_format="online",
         )
 
 
@@ -84,7 +93,10 @@ def test_study_group_optional_fields():
         type=GroupType.STUDY,
         max_members=5,
         course_name="Operating Systems",
-        academic_goal="good_grades",
+        study_objectives=["exam_preparation"],
+        academic_ambition="high_achievement",
+        collaboration_preference="peer_collaboration",
+        meeting_format="online",
     )
 
     assert group.description is None
@@ -100,7 +112,10 @@ def test_unexpected_group_attribute():
             type=GroupType.STUDY,
             max_members=5,
             course_name="Operating Systems",
-            academic_goal="good_grades",
+            study_objectives=["exam_preparation"],
+            academic_ambition="high_achievement",
+            collaboration_preference="peer_collaboration",
+            meeting_format="online",
             status="open",
         )
 
@@ -113,7 +128,10 @@ def test_group_create_study():
             "type": "study",
             "max_members": 5,
             "course_name": "Operating Systems",
-            "academic_goal": "good_grades",
+            "study_objectives": ["exam_preparation"],
+            "academic_ambition": "high_achievement",
+            "collaboration_preference": "peer_collaboration",
+            "meeting_format": "online",
             **STUDY_SLOT,
         }
     )
@@ -157,7 +175,10 @@ def test_group_create_missing_type():
             {
                 "max_members": 5,
                 "course_name": "Operating Systems",
-                "academic_goal": "good_grades",
+                "study_objectives": ["exam_preparation"],
+                "academic_ambition": "high_achievement",
+                "collaboration_preference": "peer_collaboration",
+                "meeting_format": "online",
             }
         )
 
@@ -171,7 +192,10 @@ def test_group_response():
         type=GroupType.STUDY,
         max_members=5,
         course_name="Operating Systems",
-        academic_goal="good_grades",
+        study_objectives=["exam_preparation"],
+        academic_ambition="high_achievement",
+        collaboration_preference="peer_collaboration",
+        meeting_format="online",
         created_at=now,
         updated_at=now,
     )
@@ -182,13 +206,16 @@ def test_group_response():
     assert group.created_at == now
 
 
-def test_study_group_rejects_unknown_goal():
+def test_study_group_rejects_unknown_objective():
     with pytest.raises(ValidationError):
         StudyGroupCreate(
             type=GroupType.STUDY,
             max_members=5,
             course_name="OS",
-            academic_goal="Exam preparation",
+            study_objectives=["Exam preparation"],
+            academic_ambition="balanced",
+            collaboration_preference="peer_collaboration",
+            meeting_format="online",
             **STUDY_SLOT,
         )
 
@@ -200,7 +227,10 @@ def test_study_group_rejects_bad_time_order(start, end):
             type=GroupType.STUDY,
             max_members=5,
             course_name="OS",
-            academic_goal="pass",
+            study_objectives=["exam_preparation"],
+            academic_ambition="high_achievement",
+            collaboration_preference="peer_collaboration",
+            meeting_format="online",
             weekday=2,
             start_time=start,
             end_time=end,
@@ -212,9 +242,45 @@ def test_search_rejects_bad_weekday(weekday):
     with pytest.raises(ValidationError) as exc:
         StudyGroupSearch(
             course="OS",
-            academic_goal="pass",
+            study_objectives=["exam_preparation"],
+            academic_ambition="high_achievement",
+            collaboration_preference="peer_collaboration",
+            meeting_format="online",
             weekday=weekday,
             available_from="17:00",
             available_until="19:00",
         )
     assert exc.value.errors()[0]["loc"] == ("weekday",)
+
+
+def test_browse_defaults():
+    params = GroupBrowse()
+    assert params.type == GroupType.STUDY
+    assert params.limit == 20
+    assert params.offset == 0
+    assert params.course is None
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"type": "language"},
+        {"course": "   "},
+        {"course": "x" * 151},
+        {"academic_ambition": "unknown"},
+        {"weekday": 8},
+        {"limit": 0},
+        {"limit": 101},
+        {"offset": -1},
+        {"offset": 2147483648},
+        {"available_from": "17:00"},
+        {"available_until": "19:00"},
+        {"available_from": "19:00", "available_until": "17:00"},
+        {"available_from": "17:00", "available_until": "17:00"},
+        {"available_from": "17:00Z", "available_until": "19:00Z"},
+        {"unknown": "value"},
+    ],
+)
+def test_browse_rejects_invalid_params(params):
+    with pytest.raises(ValidationError):
+        GroupBrowse(**params)

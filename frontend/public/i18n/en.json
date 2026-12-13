@@ -61,7 +61,25 @@
       "description": "Find language practice groups and improve your language skills together."
     },
     "myGroups": {
-      "description": "View and manage the groups you belong to."
+      "description": "View and manage the groups you belong to.",
+      "categories": "Group categories",
+      "all": "All groups",
+      "study": "Study groups",
+      "language": "Language groups",
+      "loading": "Loading your groups…",
+      "error": "Could not load your groups.",
+      "retry": "Retry",
+      "empty": "You have not joined any groups yet.",
+      "emptyCategory": "No joined groups in this category.",
+      "discoverStudy": "Discover study groups",
+      "discoverLanguage": "Discover language groups",
+      "offeredLevel": "Offered level",
+      "desiredLevel": "Desired level",
+      "leave": "Leave group",
+      "leaveConfirmation": "Leave this group? If you are the last member, the group will be deleted.",
+      "cancelLeave": "Cancel",
+      "leaveError": "Could not confirm whether you left the group. Your memberships have been refreshed or can be retried.",
+      "memberSummary": "Current members: {{count}}"
     },
     "profile": {
       "description": "View and manage your personal profile."
@@ -77,6 +95,7 @@
     "skipToMainContent": "Skip to main content"
   },
   "header": {
+    "accountMenu": "Account menu",
     "viewProfile": "View your profile",
     "administrationMenu": "Administration menu"
   },
@@ -93,6 +112,369 @@
     "language": {
       "description": "Choose your preferred application language.",
       "applicationLanguage": "Application language"
+    },
+    "account": {
+      "title": "Account",
+      "description": "Log out of your ConnectTUM account."
     }
+  },
+  "auth": {
+    "email": "TUM email address",
+    "password": "Password",
+    "invalidEmail": "Enter a valid @tum.de or @mytum.de email address.",
+    "requiredPassword": "Enter your password.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "login": {
+      "title": "Welcome back",
+      "description": "Log in to your account.",
+      "submit": "Log in",
+      "verificationLink": "Haven't verified your email yet?"
+    },
+    "errors": {
+      "REGISTRATION_FAILED": "Something went wrong. Please try again.",
+      "VERIFICATION_RESEND_FAILED": "Something went wrong. Please try again.",
+      "INVALID_VERIFICATION_CODE": "Invalid or expired verification code.",
+      "INVALID_CREDENTIALS": "Incorrect email or password.",
+      "MISSING_ACCESS_TOKEN": "Something went wrong. Please try again.",
+      "INVALID_ACCESS_TOKEN": "Something went wrong. Please try again.",
+      "MISSING_REFRESH_TOKEN": "Something went wrong. Please try again.",
+      "INVALID_REFRESH_TOKEN": "Something went wrong. Please try again.",
+      "ACCOUNT_VERIFICATION_REQUIRED": "Verify your email before logging in.",
+      "ACCOUNT_BANNED": "Your account is banned.",
+      "ACCOUNT_SUSPENDED": "Your account is suspended.",
+      "UNTRUSTED_ORIGIN": "Something went wrong. Please try again.",
+      "AUTH_RATE_LIMITED": "Too many attempts. Try again later.",
+      "DATABASE_ERROR": "Something went wrong. Please try again.",
+      "INVALID_AUTH_SERVICE_RESPONSE": "Something went wrong. Please try again.",
+      "AUTH_SERVICE_UNAVAILABLE": "Something went wrong. Please try again.",
+      "DATABASE_UNAVAILABLE": "Something went wrong. Please try again.",
+      "unexpected": "Something went wrong. Please try again.",
+      "connection": "Check your connection and try again."
+    },
+    "register": {
+      "title": "Create an account",
+      "description": "Register with your TUM email address.",
+      "submit": "Register",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "invalidName": "Enter a name of up to 100 characters.",
+      "passwordRules": "Use at least 8 characters, including a letter and a digit.",
+      "confirmation": "Confirm password",
+      "confirmationRequired": "Please confirm your password.",
+      "mismatch": "Passwords must match."
+    },
+    "verify": {
+      "title": "Verify your email",
+      "description": "Enter the six-digit verification code sent to your TUM email address, if received.",
+      "submit": "Verify email",
+      "code": "6-digit verification code",
+      "invalidCode": "Enter six digits.",
+      "resend": "Resend code",
+      "resent": "If eligible, a new code will be sent.",
+      "existingAccount": "If an account already exists with this email address, you will not receive a verification code. Please log in instead."
+    },
+    "backToLogin": "Back to login",
+    "session": {
+      "restoring": "Restoring your session…",
+      "title": "Session temporarily unavailable",
+      "description": "We could not restore your session. Check your connection or try again later.",
+      "retry": "Try again",
+      "retrying": "Trying again…",
+      "login": "Go to login",
+      "retryCooldown": "The service is temporarily limiting requests. Please wait before trying again.",
+      "retryBlocked": "Session recovery is blocked. Go to login or contact support if the problem persists."
+    }
+  },
+  "onboarding": {
+    "title": "Complete your profile",
+    "description": "Tell us a little about your studies to get started. All fields are required.",
+    "program": "Degree program",
+    "level": "Degree level",
+    "semester": "Semester",
+    "language": "Native language",
+    "choose": "Select an option",
+    "submit": "Continue",
+    "invalid": "Please complete all fields correctly.",
+    "incomplete": "Your profile is still incomplete.",
+    "error": "Unable to save or load your profile. Please try again.",
+    "cooldown": "Please wait before trying again.",
+    "offline": "You are offline. Reconnect and try again.",
+    "missing": "Your profile could not be found.",
+    "unavailable": "Your profile is temporarily unavailable.",
+    "retry": "Retry",
+    "logout": "Log out",
+    "levels": {
+      "Bachelor": "Bachelor",
+      "Master": "Master",
+      "Doctorate": "Doctorate",
+      "Other": "Other"
+    }
+  },
+  "studyGroups": {
+    "goal": "Academic goal",
+    "schedule": "Weekly schedule",
+    "members": "Members",
+    "full": "Full",
+    "details": "View details",
+    "unavailable": "Not specified",
+    "unnamedCourse": "Unnamed course",
+    "goals": {
+      "pass": "Pass",
+      "good_grades": "Good grades",
+      "get_help": "Get help",
+      "study_and_socialize": "Study and socialize"
+    },
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    },
+    "searchForm": {
+      "coursePlaceholder": "e.g. Linear Algebra or IN0001",
+      "title": "Find a study group",
+      "course": "Course name or code",
+      "chooseGoal": "Choose an academic goal",
+      "availability": "Weekly availability",
+      "hint": "Add alternative times to search for groups that accommodate any of them.",
+      "slot": "Time slot",
+      "day": "Weekday",
+      "from": "From",
+      "until": "Until",
+      "timeOrder": "End time must be later than start time.",
+      "remove": "Remove slot",
+      "add": "Add another time slot",
+      "invalid": "Enter a course, select at least one study objective and provide valid times for every slot.",
+      "submit": "Search study groups"
+    },
+    "results": {
+      "title": "Search results ({{count}})",
+      "empty": "No suitable study groups found. Try adjusting your search criteria.",
+      "error": "Unable to search study groups. Please try again.",
+      "retry": "Try again"
+    },
+    "browse": {
+      "title": "Browse groups",
+      "any": "Any",
+      "apply": "Apply filters",
+      "count": "Study groups ({{count}} shown)",
+      "empty": "No available groups found. Try changing the filters.",
+      "error": "Unable to load groups. Please try again.",
+      "more": "Load more",
+      "mode": "Discovery mode",
+      "filters": "Filters",
+      "placeholder": "Search by course name or code",
+      "clear": "Clear filters",
+      "available": "Study groups",
+      "shown": "{{count}} shown",
+      "noGroups": "There are no available study groups yet. You can create one."
+    },
+    "membership": {
+      "joined": "You joined the study group.",
+      "alreadyMember": "You are already a member of this group.",
+      "full": "This group is full.",
+      "error": "Unable to confirm membership. Refresh discovery before trying again.",
+      "detailsError": "Unable to load group details.",
+      "member": "Joined"
+    },
+    "creation": {
+      "title": "Create study group",
+      "courseName": "Course name",
+      "courseCode": "Course code (optional)",
+      "capacity": "Maximum participants",
+      "description": "Description (optional)",
+      "invalid": "Enter a course, goal, valid times and a whole-number capacity of at least two.",
+      "created": "Study group created. You are now a member.",
+      "rejected": "Unable to create the study group. Check your entries and try again.",
+      "uncertain": "We could not confirm whether your group was created. To avoid a duplicate, do not submit it again."
+    }
+  },
+  "studyPreferences": {
+    "objectivesLabel": "Study objectives",
+    "ambitionLabel": "Academic ambition",
+    "collaborationLabel": "Collaboration preference",
+    "meetingFormatLabel": "Meeting format",
+    "campusLabel": "Campus",
+    "chooseObjectives": "Select at least one study objective",
+    "chooseAmbition": "Select an academic ambition",
+    "chooseCollaboration": "Select a collaboration preference",
+    "chooseMeetingFormat": "Select a meeting format",
+    "chooseCampus": "Select a campus",
+    "campusRequired": "A campus is required for in-person and hybrid meetings.",
+    "assignmentHint": "Collaborate on assignments only where permitted by course rules.",
+    "objectives": {
+      "exam_preparation": "Exam preparation",
+      "lecture_review": "Lecture review",
+      "exercise_solving": "Exercise solving",
+      "assignment_collaboration": "Assignment collaboration",
+      "project_collaboration": "Project collaboration",
+      "conceptual_understanding": "Conceptual understanding"
+    },
+    "ambitions": {
+      "pass_oriented": "Pass-oriented",
+      "balanced": "Balanced",
+      "high_achievement": "High achievement"
+    },
+    "collaborationPreferences": {
+      "peer_collaboration": "Peer collaboration",
+      "seeking_support": "Seeking support",
+      "offering_support": "Offering support"
+    },
+    "meetingFormats": {
+      "in_person": "In person",
+      "online": "Online",
+      "hybrid": "Hybrid"
+    }
+  },
+  "matching": {
+    "page": {
+      "title": "Study partner matching",
+      "stop": "Stop matching",
+      "resume": "Resume matching",
+      "edit": "Edit preferences",
+      "refresh": "Refresh status",
+      "editWarning": "Changing preferences cancels the pending proposal.",
+      "status": {
+        "inactive": "Matching inactive",
+        "searching": "Searching for a partner",
+        "proposal_pending": "Match proposal available",
+        "suspended": "Matching suspended",
+        "completed": "Matching completed"
+      },
+      "description": {
+        "inactive": "Set your preferences to start matching.",
+        "searching": "We continue looking for a compatible partner even when you sign out.",
+        "proposal_pending": "A compatible partner has been found. Both partners must accept before a group is created.",
+        "suspended": "Your proposal expired without your acceptance. Resume matching when you’re ready.",
+        "completed": "Your study group has been created."
+      },
+      "errors": {
+        "load": "Could not load matching status. Refresh to try again.",
+        "mutation": "The outcome could not be confirmed. Refresh your status before trying another action."
+      },
+      "startNew": "Start new matching",
+      "lifecycle": {
+        "stopped": "You stopped matching. You can start a new search at any time.",
+        "declinedByYou": "You declined the proposal. We’ll continue searching for another compatible study partner.",
+        "match_declined": "Your proposed study partner declined the match. We’ll continue searching.",
+        "match_cancelled": "Your match proposal was cancelled. We’ll continue searching for another compatible study partner.",
+        "match_expired": "Your match proposal expired. We’ll continue searching."
+      }
+    },
+    "form": {
+      "title": "Matching preferences",
+      "formats": "Acceptable meeting formats",
+      "campuses": "Acceptable campuses",
+      "capacity": "Group capacity (people)",
+      "duration": "Session duration (minutes)",
+      "minimum": "Minimum",
+      "maximum": "Maximum",
+      "invalid": "Complete all preferences, select campuses for physical meetings, and check ranges and unique availability slots.",
+      "consent": "Matching continues after you sign out. You can stop matching at any time. A group is created only after both partners accept.",
+      "save": "Save preferences and match",
+      "start": "Start matching",
+      "errors": {
+        "course": "Enter a course name or code (up to 150 characters).",
+        "objectives": "Select at least one study objective.",
+        "ambition": "Select your academic ambition.",
+        "collaboration": "Select your collaboration preference.",
+        "formats": "Select at least one meeting format.",
+        "campuses": "Select at least one campus for in-person or hybrid meetings.",
+        "capacity": "Enter whole numbers of at least 2.",
+        "capacityOrder": "Maximum capacity must be at least the minimum capacity.",
+        "duration": "Enter whole minutes between 1 and 1440.",
+        "durationOrder": "Maximum duration must be at least the minimum duration.",
+        "time": "Enter a start and end time.",
+        "timeOrder": "End time must be later than start time.",
+        "duplicate": "This availability slot has already been added."
+      }
+    },
+    "campuses": {
+      "munich": "Munich",
+      "garching": "Garching",
+      "weihenstephan": "Weihenstephan",
+      "straubing": "Straubing",
+      "heilbronn": "Heilbronn"
+    },
+    "proposal": {
+      "title": "Study partner proposal",
+      "partner": "Study partner",
+      "course": "Course",
+      "deadline": "Response deadline (local time)",
+      "mine": "Your decision",
+      "theirs": "Partner decision",
+      "accept": "Accept",
+      "decline": "Decline",
+      "status": {
+        "pending": "Waiting for mutual acceptance.",
+        "completed": "Study group created.",
+        "declined": "Proposal declined.",
+        "expired": "Proposal expired.",
+        "cancelled": "Proposal cancelled."
+      },
+      "decision": {
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "declined": "Declined"
+      },
+      "waitingPartner": "You accepted the proposal. Waiting for your partner to respond.",
+      "partnerAccepted": "Your partner has accepted. Accept the proposal to create your study group."
+    },
+    "discovery": {
+      "action": "Find a study partner",
+      "invitation": "No suitable group? Opt in to matching to find compatible study partners."
+    }
+  },
+  "notifications": {
+    "bell": "Notifications",
+    "title": "Notifications",
+    "error": "Could not update notifications.",
+    "retry": "Retry",
+    "loading": "Loading notifications…",
+    "empty": "No notifications yet.",
+    "openMatching": "Open matching",
+    "openMyGroups": "View my groups",
+    "markRead": "Mark as read",
+    "more": "Load more",
+    "kinds": {
+      "match_proposed": "Study partner found",
+      "match_completed": "Study group formed",
+      "match_declined": "Your study partner declined the proposal",
+      "match_expired": "Match expired",
+      "match_cancelled": "Your match proposal was cancelled",
+      "matching_suspended": "Matching paused",
+      "unknown": "New notification"
+    }
+  },
+  "profilePage": {
+    "email": "University email",
+    "saved": "Profile saved successfully.",
+    "duplicateLanguages": "Each learning language can only be listed once.",
+    "personal": "Personal information",
+    "academic": "Academic information",
+    "languages": "Language information",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "bio": "Biography",
+    "goals": "Academic goals",
+    "unspecified": "Not specified",
+    "learning": "Learning languages",
+    "proficiency": "Proficiency",
+    "goal": "Learning goal",
+    "noLanguages": "No learning languages added.",
+    "loading": "Loading profile…",
+    "edit": "Edit profile",
+    "save": "Save changes",
+    "cancel": "Cancel",
+    "invalid": "Check the required fields and enter a semester between 1 and 20.",
+    "saveError": "Could not save your profile. Please try again.",
+    "languageName": "Language",
+    "chooseProficiency": "Choose proficiency",
+    "removeLanguage": "Remove language",
+    "addLanguage": "Add language"
   }
 }

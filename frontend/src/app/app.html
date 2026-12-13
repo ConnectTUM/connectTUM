@@ -1,6 +1,17 @@
 <app-offline-banner />
 <app-update-banner />
 
-<div class="app-viewport">
+@if (sessionStatus(); as status) {
+  <app-session-status
+    [status]="status"
+    [retrying]="retrying()"
+    [retryFeedback]="retryFeedback()"
+    [offline]="network.isOffline()"
+    (retry)="retrySession()"
+    (login)="goToLogin()"
+  />
+}
+
+<div class="app-viewport" [hidden]="sessionStatus() !== null || accessBlocked()">
   <router-outlet />
 </div>

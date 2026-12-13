@@ -34,17 +34,29 @@
       </div>
     }
 
-    <a
+    @if (!isAdmin()) {
+      <app-notification-center />
+    }
+
+    <p-menu
+      #accountMenu
+      [model]="accountMenuItems()"
+      [popup]="true"
+      appendTo="body"
+    />
+
+    <button
+      type="button"
       class="header-profile"
-      routerLink="/profile"
-      [attr.aria-label]="t('header.viewProfile')"
-      [pTooltip]="t('header.viewProfile')"
+      [attr.aria-label]="t('header.accountMenu')"
+      [pTooltip]="t('header.accountMenu')"
       tooltipPosition="bottom"
+      (click)="accountMenu.toggle($event)"
     >
       <i
         class="pi pi-user"
         aria-hidden="true"
       ></i>
-    </a>
+    </button>
   </div>
 </div>

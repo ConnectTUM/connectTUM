@@ -61,7 +61,25 @@
       "description": "Finde Sprachgruppen und verbessere gemeinsam mit anderen deine Sprachkenntnisse."
     },
     "myGroups": {
-      "description": "Sieh dir deine Gruppen an und verwalte sie."
+      "description": "Sieh dir deine Gruppen an und verwalte sie.",
+      "categories": "Gruppenkategorien",
+      "all": "Alle Gruppen",
+      "study": "Lerngruppen",
+      "language": "Sprachgruppen",
+      "loading": "Deine Gruppen werden geladen…",
+      "error": "Deine Gruppen konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "empty": "Du bist noch keiner Gruppe beigetreten.",
+      "emptyCategory": "Keine Gruppen in dieser Kategorie.",
+      "discoverStudy": "Lerngruppen entdecken",
+      "discoverLanguage": "Sprachgruppen entdecken",
+      "offeredLevel": "Angebotenes Niveau",
+      "desiredLevel": "Gewünschtes Niveau",
+      "leave": "Gruppe verlassen",
+      "leaveConfirmation": "Diese Gruppe verlassen? Wenn du das letzte Mitglied bist, wird die Gruppe gelöscht.",
+      "cancelLeave": "Abbrechen",
+      "leaveError": "Es konnte nicht bestätigt werden, ob du die Gruppe verlassen hast. Die Mitgliedschaften wurden aktualisiert oder können erneut geladen werden.",
+      "memberSummary": "Aktuelle Mitglieder: {{count}}"
     },
     "profile": {
       "description": "Sieh dir dein persönliches Profil an und bearbeite es."
@@ -77,6 +95,7 @@
     "skipToMainContent": "Zum Hauptinhalt springen"
   },
   "header": {
+    "accountMenu": "Kontomenü",
     "viewProfile": "Dein Profil ansehen",
     "administrationMenu": "Administrationsmenü"
   },
@@ -93,6 +112,369 @@
     "language": {
       "description": "Wähle deine bevorzugte Anwendungssprache.",
       "applicationLanguage": "Anwendungssprache"
+    },
+    "account": {
+      "title": "Konto",
+      "description": "Melde dich von deinem ConnectTUM-Konto ab."
     }
+  },
+  "auth": {
+    "email": "TUM-E-Mail-Adresse",
+    "password": "Passwort",
+    "invalidEmail": "Gib eine gültige @tum.de- oder @mytum.de-E-Mail-Adresse ein.",
+    "requiredPassword": "Gib dein Passwort ein.",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
+    "login": {
+      "title": "Willkommen zurück",
+      "description": "Melde dich bei deinem Konto an.",
+      "submit": "Anmelden",
+      "verificationLink": "E-Mail-Adresse noch nicht bestätigt?"
+    },
+    "errors": {
+      "REGISTRATION_FAILED": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "VERIFICATION_RESEND_FAILED": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_VERIFICATION_CODE": "Ungültiger oder abgelaufener Bestätigungscode.",
+      "INVALID_CREDENTIALS": "E-Mail-Adresse oder Passwort ist falsch.",
+      "MISSING_ACCESS_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_ACCESS_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "MISSING_REFRESH_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_REFRESH_TOKEN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "ACCOUNT_VERIFICATION_REQUIRED": "Bestätige deine E-Mail-Adresse vor der Anmeldung.",
+      "ACCOUNT_BANNED": "Dein Konto wurde gesperrt.",
+      "ACCOUNT_SUSPENDED": "Dein Konto ist vorübergehend gesperrt.",
+      "UNTRUSTED_ORIGIN": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "AUTH_RATE_LIMITED": "Zu viele Versuche. Versuche es später erneut.",
+      "DATABASE_ERROR": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "INVALID_AUTH_SERVICE_RESPONSE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "AUTH_SERVICE_UNAVAILABLE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "DATABASE_UNAVAILABLE": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+      "connection": "Prüfe deine Verbindung und versuche es erneut."
+    },
+    "register": {
+      "title": "Konto erstellen",
+      "description": "Registriere dich mit deiner TUM-E-Mail-Adresse.",
+      "submit": "Registrieren",
+      "firstName": "Vorname",
+      "lastName": "Nachname",
+      "invalidName": "Gib einen Namen mit höchstens 100 Zeichen ein.",
+      "passwordRules": "Verwende mindestens 8 Zeichen, darunter einen Buchstaben und eine Ziffer.",
+      "confirmation": "Passwort bestätigen",
+      "confirmationRequired": "Bitte bestätige dein Passwort.",
+      "mismatch": "Die Passwörter müssen übereinstimmen."
+    },
+    "verify": {
+      "title": "E-Mail bestätigen",
+      "description": "Gib den sechsstelligen Bestätigungscode ein, den du gegebenenfalls per E-Mail an deine TUM-Adresse erhalten hast.",
+      "submit": "E-Mail bestätigen",
+      "code": "6-stelliger Bestätigungscode",
+      "invalidCode": "Gib sechs Ziffern ein.",
+      "resend": "Code erneut senden",
+      "resent": "Wenn möglich, wird ein neuer Code gesendet.",
+      "existingAccount": "Wenn bereits ein Konto mit dieser E-Mail-Adresse existiert, erhältst du keinen Bestätigungscode. Melde dich in diesem Fall an."
+    },
+    "backToLogin": "Zur Anmeldung",
+    "session": {
+      "restoring": "Deine Sitzung wird wiederhergestellt…",
+      "title": "Sitzung vorübergehend nicht verfügbar",
+      "description": "Deine Sitzung konnte nicht wiederhergestellt werden. Prüfe deine Verbindung oder versuche es später erneut.",
+      "retry": "Erneut versuchen",
+      "retrying": "Wird erneut versucht…",
+      "login": "Zur Anmeldung",
+      "retryCooldown": "Der Dienst begrenzt vorübergehend die Anfragen. Bitte warte, bevor du es erneut versuchst.",
+      "retryBlocked": "Die Sitzungswiederherstellung ist blockiert. Gehe zur Anmeldung oder kontaktiere den Support, falls das Problem weiterhin besteht."
+    }
+  },
+  "onboarding": {
+    "title": "Vervollständige dein Profil",
+    "description": "Erzähl uns etwas über dein Studium. Alle Felder sind Pflichtfelder.",
+    "program": "Studiengang",
+    "level": "Abschlussart",
+    "semester": "Semester",
+    "language": "Muttersprache",
+    "choose": "Bitte auswählen",
+    "submit": "Weiter",
+    "invalid": "Bitte fülle alle Felder korrekt aus.",
+    "incomplete": "Dein Profil ist noch unvollständig.",
+    "error": "Dein Profil konnte nicht gespeichert oder geladen werden. Versuche es erneut.",
+    "cooldown": "Bitte warte, bevor du es erneut versuchst.",
+    "offline": "Du bist offline. Stelle die Verbindung wieder her.",
+    "missing": "Dein Profil wurde nicht gefunden.",
+    "unavailable": "Dein Profil ist vorübergehend nicht verfügbar.",
+    "retry": "Erneut versuchen",
+    "logout": "Abmelden",
+    "levels": {
+      "Bachelor": "Bachelor",
+      "Master": "Master",
+      "Doctorate": "Promotion",
+      "Other": "Sonstiges"
+    }
+  },
+  "studyGroups": {
+    "goal": "Lernziel",
+    "schedule": "Wöchentlicher Termin",
+    "members": "Mitglieder",
+    "full": "Voll",
+    "details": "Details ansehen",
+    "unavailable": "Nicht angegeben",
+    "unnamedCourse": "Unbenannter Kurs",
+    "goals": {
+      "pass": "Bestehen",
+      "good_grades": "Gute Noten",
+      "get_help": "Hilfe bekommen",
+      "study_and_socialize": "Lernen und Kontakte knüpfen"
+    },
+    "weekdays": {
+      "1": "Montag",
+      "2": "Dienstag",
+      "3": "Mittwoch",
+      "4": "Donnerstag",
+      "5": "Freitag",
+      "6": "Samstag",
+      "7": "Sonntag"
+    },
+    "searchForm": {
+      "coursePlaceholder": "z. B. Lineare Algebra oder IN0001",
+      "title": "Lerngruppe finden",
+      "course": "Kursname oder Kursnummer",
+      "chooseGoal": "Lernziel auswählen",
+      "availability": "Wöchentliche Verfügbarkeit",
+      "hint": "Füge alternative Zeiten hinzu, um Gruppen für mindestens einen dieser Zeiträume zu finden.",
+      "slot": "Zeitfenster",
+      "day": "Wochentag",
+      "from": "Von",
+      "until": "Bis",
+      "timeOrder": "Die Endzeit muss nach der Startzeit liegen.",
+      "remove": "Zeitfenster entfernen",
+      "add": "Weiteres Zeitfenster hinzufügen",
+      "invalid": "Gib einen Kurs, mindestens ein Lernziel und gültige Zeiten für alle Zeitfenster ein.",
+      "submit": "Lerngruppen suchen"
+    },
+    "results": {
+      "title": "Suchergebnisse ({{count}})",
+      "empty": "Keine passenden Lerngruppen gefunden. Passe deine Suchkriterien an.",
+      "error": "Die Suche ist fehlgeschlagen. Bitte versuche es erneut.",
+      "retry": "Erneut versuchen"
+    },
+    "browse": {
+      "title": "Gruppen entdecken",
+      "any": "Alle",
+      "apply": "Filter anwenden",
+      "count": "Lerngruppen ({{count}} angezeigt)",
+      "empty": "Keine verfügbaren Gruppen gefunden. Ändere die Filter.",
+      "error": "Gruppen konnten nicht geladen werden. Bitte versuche es erneut.",
+      "more": "Mehr laden",
+      "mode": "Suchmodus",
+      "filters": "Filter",
+      "placeholder": "Nach Kursname oder Kursnummer suchen",
+      "clear": "Filter zurücksetzen",
+      "available": "Lerngruppen",
+      "shown": "{{count}} angezeigt",
+      "noGroups": "Es gibt noch keine verfügbaren Lerngruppen. Du kannst eine erstellen."
+    },
+    "membership": {
+      "joined": "Du bist der Lerngruppe beigetreten.",
+      "alreadyMember": "Du bist bereits Mitglied dieser Gruppe.",
+      "full": "Diese Gruppe ist voll.",
+      "error": "Die Mitgliedschaft konnte nicht bestätigt werden. Aktualisiere die Suche vor einem erneuten Versuch.",
+      "detailsError": "Gruppendetails konnten nicht geladen werden.",
+      "member": "Beigetreten"
+    },
+    "creation": {
+      "title": "Lerngruppe erstellen",
+      "courseName": "Kursname",
+      "courseCode": "Kursnummer (optional)",
+      "capacity": "Maximale Teilnehmerzahl",
+      "description": "Beschreibung (optional)",
+      "invalid": "Gib einen Kurs, ein Lernziel, gültige Zeiten und eine ganze Teilnehmerzahl von mindestens zwei ein.",
+      "created": "Lerngruppe erstellt. Du bist jetzt Mitglied.",
+      "rejected": "Die Lerngruppe konnte nicht erstellt werden. Prüfe deine Eingaben und versuche es erneut.",
+      "uncertain": "Es konnte nicht bestätigt werden, ob deine Gruppe erstellt wurde. Sende das Formular nicht erneut ab, um ein Duplikat zu vermeiden."
+    }
+  },
+  "studyPreferences": {
+    "objectivesLabel": "Lernziele",
+    "ambitionLabel": "Leistungsorientierung",
+    "collaborationLabel": "Bevorzugte Zusammenarbeit",
+    "meetingFormatLabel": "Treffformat",
+    "campusLabel": "Campus",
+    "chooseObjectives": "Wähle mindestens ein Lernziel aus",
+    "chooseAmbition": "Wähle eine Leistungsorientierung aus",
+    "chooseCollaboration": "Wähle eine Form der Zusammenarbeit aus",
+    "chooseMeetingFormat": "Wähle ein Treffformat aus",
+    "chooseCampus": "Wähle einen Campus aus",
+    "campusRequired": "Für Treffen vor Ort und hybride Treffen ist ein Campus erforderlich.",
+    "assignmentHint": "Arbeite bei Abgaben nur zusammen, wenn die Kursregeln dies erlauben.",
+    "objectives": {
+      "exam_preparation": "Prüfungsvorbereitung",
+      "lecture_review": "Vorlesungsnachbereitung",
+      "exercise_solving": "Aufgabenbearbeitung",
+      "assignment_collaboration": "Zusammenarbeit bei Abgaben",
+      "project_collaboration": "Projektzusammenarbeit",
+      "conceptual_understanding": "Vertiefung des Verständnisses"
+    },
+    "ambitions": {
+      "pass_oriented": "Bestehensorientiert",
+      "balanced": "Ausgewogen",
+      "high_achievement": "Leistungsorientiert"
+    },
+    "collaborationPreferences": {
+      "peer_collaboration": "Gemeinsam lernen",
+      "seeking_support": "Unterstützung erhalten",
+      "offering_support": "Unterstützung anbieten"
+    },
+    "meetingFormats": {
+      "in_person": "Vor Ort",
+      "online": "Online",
+      "hybrid": "Hybrid"
+    }
+  },
+  "matching": {
+    "page": {
+      "title": "Lernpartner-Matching",
+      "stop": "Matching stoppen",
+      "resume": "Matching fortsetzen",
+      "edit": "Präferenzen bearbeiten",
+      "refresh": "Status aktualisieren",
+      "editWarning": "Geänderte Präferenzen führen zur Aufhebung des offenen Vorschlags.",
+      "status": {
+        "inactive": "Matching inaktiv",
+        "searching": "Lernpartnersuche läuft",
+        "proposal_pending": "Matching-Vorschlag verfügbar",
+        "suspended": "Matching pausiert",
+        "completed": "Matching abgeschlossen"
+      },
+      "description": {
+        "inactive": "Lege deine Präferenzen fest, um das Matching zu starten.",
+        "searching": "Wir suchen auch nach deiner Abmeldung weiter nach passenden Lernpartnern.",
+        "proposal_pending": "Ein passender Lernpartner wurde gefunden. Beide müssen zustimmen, bevor eine Gruppe erstellt wird.",
+        "suspended": "Dein Vorschlag ist ohne deine Zustimmung abgelaufen. Setze das Matching fort, wenn du bereit bist.",
+        "completed": "Deine Lerngruppe wurde erstellt."
+      },
+      "errors": {
+        "load": "Der Matching-Status konnte nicht geladen werden. Aktualisiere den Status.",
+        "mutation": "Das Ergebnis konnte nicht bestätigt werden. Aktualisiere den Status vor einer weiteren Aktion."
+      },
+      "startNew": "Neue Partnersuche starten",
+      "lifecycle": {
+        "stopped": "Du hast das Matching beendet. Du kannst jederzeit eine neue Suche starten.",
+        "declinedByYou": "Du hast den Vorschlag abgelehnt. Wir suchen weiter nach passenden Lernpartnern.",
+        "match_declined": "Dein vorgeschlagener Lernpartner hat abgelehnt. Wir suchen weiter.",
+        "match_cancelled": "Dein Matching-Vorschlag wurde aufgehoben. Wir suchen weiter nach passenden Lernpartnern.",
+        "match_expired": "Dein Matching-Vorschlag ist abgelaufen. Wir suchen weiter."
+      }
+    },
+    "form": {
+      "title": "Matching-Präferenzen",
+      "formats": "Akzeptierte Treffformate",
+      "campuses": "Akzeptierte Standorte",
+      "capacity": "Gruppengröße (Personen)",
+      "duration": "Treffdauer (Minuten)",
+      "minimum": "Minimum",
+      "maximum": "Maximum",
+      "invalid": "Vervollständige alle Präferenzen, wähle Standorte für Treffen vor Ort und prüfe die Bereiche und eindeutigen Zeitfenster.",
+      "consent": "Das Matching läuft nach der Abmeldung weiter. Du kannst es jederzeit beenden. Eine Gruppe wird erst erstellt, wenn beide Lernpartner zustimmen.",
+      "save": "Präferenzen speichern und Matching starten",
+      "start": "Matching starten",
+      "errors": {
+        "course": "Gib einen Kursnamen oder eine Kursnummer ein (höchstens 150 Zeichen).",
+        "objectives": "Wähle mindestens ein Lernziel aus.",
+        "ambition": "Wähle deine Leistungsorientierung aus.",
+        "collaboration": "Wähle deine bevorzugte Zusammenarbeit aus.",
+        "formats": "Wähle mindestens ein Treffformat aus.",
+        "campuses": "Wähle mindestens einen Standort für Treffen vor Ort oder hybride Treffen aus.",
+        "capacity": "Gib ganze Zahlen ab 2 ein.",
+        "capacityOrder": "Die maximale Gruppengröße darf nicht kleiner als die minimale sein.",
+        "duration": "Gib ganze Minuten zwischen 1 und 1440 ein.",
+        "durationOrder": "Die maximale Dauer darf nicht kürzer als die minimale sein.",
+        "time": "Gib eine Start- und Endzeit ein.",
+        "timeOrder": "Die Endzeit muss nach der Startzeit liegen.",
+        "duplicate": "Dieses Zeitfenster wurde bereits hinzugefügt."
+      }
+    },
+    "campuses": {
+      "munich": "München",
+      "garching": "Garching",
+      "weihenstephan": "Weihenstephan",
+      "straubing": "Straubing",
+      "heilbronn": "Heilbronn"
+    },
+    "proposal": {
+      "title": "Lernpartnervorschlag",
+      "partner": "Lernpartner",
+      "course": "Kurs",
+      "deadline": "Antwortfrist (Ortszeit)",
+      "mine": "Deine Entscheidung",
+      "theirs": "Entscheidung des Lernpartners",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "status": {
+        "pending": "Warte auf Zustimmung beider Partner.",
+        "completed": "Lerngruppe erstellt.",
+        "declined": "Vorschlag abgelehnt.",
+        "expired": "Vorschlag abgelaufen.",
+        "cancelled": "Vorschlag zurückgezogen."
+      },
+      "decision": {
+        "pending": "Ausstehend",
+        "accepted": "Angenommen",
+        "declined": "Abgelehnt"
+      },
+      "waitingPartner": "Du hast den Vorschlag angenommen. Wir warten auf die Antwort deines Lernpartners.",
+      "partnerAccepted": "Dein Lernpartner hat zugestimmt. Nimm den Vorschlag an, um eure Lerngruppe zu erstellen."
+    },
+    "discovery": {
+      "action": "Lernpartner finden",
+      "invitation": "Keine passende Gruppe? Aktiviere das Matching, um passende Lernpartner zu finden."
+    }
+  },
+  "notifications": {
+    "bell": "Benachrichtigungen",
+    "title": "Benachrichtigungen",
+    "error": "Benachrichtigungen konnten nicht aktualisiert werden.",
+    "retry": "Erneut versuchen",
+    "loading": "Benachrichtigungen werden geladen…",
+    "empty": "Noch keine Benachrichtigungen.",
+    "openMatching": "Matching öffnen",
+    "openMyGroups": "Meine Gruppen ansehen",
+    "markRead": "Als gelesen markieren",
+    "more": "Mehr laden",
+    "kinds": {
+      "match_proposed": "Lernpartner gefunden",
+      "match_completed": "Lerngruppe erstellt",
+      "match_declined": "Dein Lernpartner hat den Vorschlag abgelehnt",
+      "match_expired": "Vorschlag abgelaufen",
+      "match_cancelled": "Dein Matching-Vorschlag wurde aufgehoben",
+      "matching_suspended": "Matching pausiert",
+      "unknown": "Neue Benachrichtigung"
+    }
+  },
+  "profilePage": {
+    "email": "Universitäts-E-Mail",
+    "saved": "Profil erfolgreich gespeichert.",
+    "duplicateLanguages": "Jede Lernsprache darf nur einmal angegeben werden.",
+    "personal": "Persönliche Informationen",
+    "academic": "Studieninformationen",
+    "languages": "Sprachinformationen",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "bio": "Über mich",
+    "goals": "Akademische Ziele",
+    "unspecified": "Nicht angegeben",
+    "learning": "Lernsprachen",
+    "proficiency": "Sprachniveau",
+    "goal": "Lernziel",
+    "noLanguages": "Keine Lernsprachen hinzugefügt.",
+    "loading": "Profil wird geladen…",
+    "edit": "Profil bearbeiten",
+    "save": "Änderungen speichern",
+    "cancel": "Abbrechen",
+    "invalid": "Bitte Pflichtfelder prüfen und ein Semester zwischen 1 und 20 eingeben.",
+    "saveError": "Das Profil konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    "languageName": "Sprache",
+    "chooseProficiency": "Sprachniveau auswählen",
+    "removeLanguage": "Sprache entfernen",
+    "addLanguage": "Sprache hinzufügen"
   }
 }

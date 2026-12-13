@@ -1,0 +1,69 @@
+<section *transloco="let t" class="matching-page">
+  <h1>{{ t('matching.page.title') }}</h1>
+  @if (error(); as failure) {
+    <div role="alert" class="status-panel">
+      <p>{{ t('matching.page.errors.' + failure) }}</p>
+      <button pButton type="button" [disabled]="busy()" (click)="refresh()">{{ t('matching.page.refresh') }}</button>
+    </div>
+  }
+  @if (state(); as current) {
+    <section class="status-panel" aria-live="polite">
+      <h2>@if (current.status === 'completed') { <i class="pi pi-check-circle completion-icon" aria-hidden="true"></i> } {{ t('matching.page.status.' + current.status) }}</h2>
+      <p>{{ t('matching.page.description.' + current.status) }}</p>
+      @if (lifecycleMessage(); as message) {
+        <p class="lifecycle-feedback">{{ t('matching.page.lifecycle.' + message) }}</p>
+      }
+      @if (current.status !== 'inactive' && current.status !== 'proposal_pending' && current.preferences; as preferences) { <p>{{ preferences.course }}</p> }
+      <div class="actions">
+        @if (current.status === 'completed') {
+          <a pButton routerLink="/groups">{{ t('notifications.openMyGroups') }}</a>
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="editing.set(!editing())">{{ t(editing() ? 'common.cancel' : 'matching.page.startNew') }}</button>
+        }
+        @if (current.status === 'searching' || current.status === 'proposal_pending' || current.status === 'suspended') {
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy() || error() === 'mutation'" (click)="stop()">{{ t('matching.page.stop') }}</button>
+        }
+        @if (current.status === 'suspended') {
+          <button pButton type="button" [disabled]="busy() || error() === 'mutation'" (click)="resume()">{{ t('matching.page.resume') }}</button>
+        }
+        @if (current.status === 'searching' || current.status === 'suspended' || current.status === 'proposal_pending') {
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="editing.set(!editing())">{{ t(editing() ? 'common.cancel' : 'matching.page.edit') }}</button>
+        }
+        <button pButton type="button" severity="secondary" [text]="true" [disabled]="busy()" (click)="refresh()">{{ t('matching.page.refresh') }}</button>
+      </div>
+    </section>
+    @if (current.status === 'proposal_pending') {
+    @if (proposal(); as match) {
+      <section class="status-panel" aria-live="polite">
+        <h2>{{ t('matching.proposal.title') }}</h2>
+        <p>{{ t(match.my_decision === 'accepted' ? 'matching.proposal.waitingPartner' : match.partner_decision === 'accepted' ? 'matching.proposal.partnerAccepted' : 'matching.proposal.status.' + match.status) }}</p>
+        <dl class="proposal-details">
+          <dt>{{ t('matching.proposal.partner') }}</dt><dd>{{ match.partner_display_name }}</dd>
+          <dt>{{ t('matching.proposal.course') }}</dt><dd>{{ match.group.course_name }}</dd>
+          <dt>{{ t('studyGroups.schedule') }}</dt><dd>{{ t('studyGroups.weekdays.' + match.group.weekday) }} · {{ match.group.start_time.slice(0, 5) }}–{{ match.group.end_time.slice(0, 5) }}</dd>
+          <dt>{{ t('studyPreferences.objectivesLabel') }}</dt><dd>@for (objective of match.group.study_objectives; track objective) { <span>{{ t('studyPreferences.objectives.' + objective) }}</span> }</dd>
+          <dt>{{ t('studyPreferences.ambitionLabel') }}</dt><dd>{{ t('studyPreferences.ambitions.' + match.group.academic_ambition) }}</dd>
+          <dt>{{ t('studyPreferences.collaborationLabel') }}</dt><dd>{{ t('studyPreferences.collaborationPreferences.' + match.group.collaboration_preference) }}</dd>
+          <dt>{{ t('studyPreferences.meetingFormatLabel') }}</dt><dd>{{ t('studyPreferences.meetingFormats.' + match.group.meeting_format) }}</dd>
+          @if (match.group.campus; as campus) { <dt>{{ t('studyPreferences.campusLabel') }}</dt><dd>@if (campusLabelKey(campus); as key) { {{ t(key) }} } @else { {{ campus }} }</dd> }
+          <dt>{{ t('matching.form.capacity') }}</dt><dd>{{ match.group.max_members }}</dd>
+          <dt>{{ t('matching.proposal.deadline') }}</dt><dd>{{ match.expires_at | date:'dd.MM.yyyy HH:mm z' }}</dd>
+          <dt>{{ t('matching.proposal.mine') }}</dt><dd><span class="decision-badge" [class.accepted]="match.my_decision === 'accepted'" [class.pending]="match.my_decision === 'pending'">{{ t('matching.proposal.decision.' + match.my_decision) }}</span></dd>
+          <dt>{{ t('matching.proposal.theirs') }}</dt><dd><span class="decision-badge" [class.accepted]="match.partner_decision === 'accepted'" [class.pending]="match.partner_decision === 'pending'">{{ t('matching.proposal.decision.' + match.partner_decision) }}</span></dd>
+        </dl>
+        @if (match.status === 'pending' && match.my_decision === 'pending' && current.status === 'proposal_pending' && current.proposal_id === match.id) {
+          <div class="actions">
+            <button pButton type="button" [disabled]="busy() || editing() || expired() || error() === 'mutation'" (click)="decide(true)">{{ t('matching.proposal.accept') }}</button>
+            <button pButton type="button" severity="danger" [outlined]="true" [disabled]="busy() || editing() || expired() || error() === 'mutation'" (click)="decide(false)">{{ t('matching.proposal.decline') }}</button>
+          </div>
+        }
+      </section>
+    }
+    }
+    @if (editing() || current.status === 'inactive') {
+      @if (current.status === 'proposal_pending') { <p>{{ t('matching.page.editWarning') }}</p> }
+      <app-matching-preferences [initialPreferences]="current.preferences" [busy]="busy() || error() === 'mutation'" (preferencesSubmitted)="save($event)" />
+    }
+  } @else if (!error()) {
+    <p role="status">{{ t('common.loading') }}</p>
+  }
+</section>
