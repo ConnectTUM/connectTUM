@@ -237,6 +237,15 @@
       "empty": "No suitable study groups found. Try adjusting your search criteria.",
       "error": "Unable to search study groups. Please try again.",
       "retry": "Try again"
+    },
+    "browse": {
+      "title": "Browse groups",
+      "any": "Any",
+      "apply": "Apply filters",
+      "count": "Available groups ({{count}} shown)",
+      "empty": "No available groups found. Try changing the filters.",
+      "error": "Unable to load groups. Please try again.",
+      "more": "Load more"
     }
   }
 }

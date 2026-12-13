@@ -237,6 +237,15 @@
       "empty": "Keine passenden Lerngruppen gefunden. Passe deine Suchkriterien an.",
       "error": "Die Suche ist fehlgeschlagen. Bitte versuche es erneut.",
       "retry": "Erneut versuchen"
+    },
+    "browse": {
+      "title": "Gruppen entdecken",
+      "any": "Alle",
+      "apply": "Filter anwenden",
+      "count": "Verfügbare Gruppen ({{count}} angezeigt)",
+      "empty": "Keine verfügbaren Gruppen gefunden. Ändere die Filter.",
+      "error": "Gruppen konnten nicht geladen werden. Bitte versuche es erneut.",
+      "more": "Mehr laden"
     }
   }
 }

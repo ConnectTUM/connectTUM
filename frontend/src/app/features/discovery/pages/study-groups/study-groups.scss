@@ -8,3 +8,9 @@ header, .results { display: grid; gap: var(--app-space-3); }
   gap: var(--app-space-4);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 }
+
+.mode-actions { display: flex; flex-wrap: wrap; gap: var(--app-space-2); }
+.browse-filters { display: grid; gap: var(--app-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; }
+.browse-filters label { display: grid; gap: var(--app-space-2); min-width: 0; }
+.browse-filters input, .browse-filters select { width: 100%; min-width: 0; min-height: 2.75rem; }
+.browse-filters select { font: inherit; padding: var(--app-space-2); color: var(--app-color-text); background: var(--app-color-surface); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-md); }
