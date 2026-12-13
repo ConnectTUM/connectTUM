@@ -253,6 +253,17 @@
       "full": "This group is full.",
       "error": "Unable to confirm membership. Refresh discovery before trying again.",
       "detailsError": "Unable to load group details."
+    },
+    "creation": {
+      "title": "Create study group",
+      "courseName": "Course name",
+      "courseCode": "Course code (optional)",
+      "capacity": "Maximum participants",
+      "description": "Description (optional)",
+      "invalid": "Enter a course, goal, valid times and a whole-number capacity of at least two.",
+      "created": "Study group created. You are now a member.",
+      "rejected": "Unable to create the study group. Check your entries and try again.",
+      "uncertain": "We could not confirm whether your group was created. To avoid a duplicate, do not submit it again."
     }
   }
 }

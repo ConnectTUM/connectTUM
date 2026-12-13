@@ -253,6 +253,17 @@
       "full": "Diese Gruppe ist voll.",
       "error": "Die Mitgliedschaft konnte nicht bestätigt werden. Aktualisiere die Suche vor einem erneuten Versuch.",
       "detailsError": "Gruppendetails konnten nicht geladen werden."
+    },
+    "creation": {
+      "title": "Lerngruppe erstellen",
+      "courseName": "Kursname",
+      "courseCode": "Kursnummer (optional)",
+      "capacity": "Maximale Teilnehmerzahl",
+      "description": "Beschreibung (optional)",
+      "invalid": "Gib einen Kurs, ein Lernziel, gültige Zeiten und eine ganze Teilnehmerzahl von mindestens zwei ein.",
+      "created": "Lerngruppe erstellt. Du bist jetzt Mitglied.",
+      "rejected": "Die Lerngruppe konnte nicht erstellt werden. Prüfe deine Eingaben und versuche es erneut.",
+      "uncertain": "Es konnte nicht bestätigt werden, ob deine Gruppe erstellt wurde. Sende das Formular nicht erneut ab, um ein Duplikat zu vermeiden."
     }
   }
 }

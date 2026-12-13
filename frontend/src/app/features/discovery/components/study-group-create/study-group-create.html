@@ -1,0 +1,21 @@
+<form *transloco="let t" [formGroup]="form" [attr.aria-busy]="busy()" (ngSubmit)="submit()">
+  <fieldset [disabled]="busy() || blocked()">
+    <label>{{ t('studyGroups.creation.courseName') }}<input pInputText formControlName="course_name" maxlength="150" required /></label>
+    <label>{{ t('studyGroups.creation.courseCode') }}<input pInputText formControlName="course_code" maxlength="50" /></label>
+    <label>{{ t('studyGroups.goal') }}<select formControlName="academic_goal" required>
+      <option value="">{{ t('studyGroups.searchForm.chooseGoal') }}</option>
+      @for (goal of goals; track goal) { <option [value]="goal">{{ t('studyGroups.goals.' + goal) }}</option> }
+    </select></label>
+    <label>{{ t('studyGroups.searchForm.day') }}<select formControlName="weekday">
+      @for (day of weekdays; track day) { <option [ngValue]="day">{{ t('studyGroups.weekdays.' + day) }}</option> }
+    </select></label>
+    <div class="times">
+      <label>{{ t('studyGroups.searchForm.from') }}<input pInputText type="time" formControlName="start_time" required /></label>
+      <label>{{ t('studyGroups.searchForm.until') }}<input pInputText type="time" formControlName="end_time" required /></label>
+    </div>
+    <label>{{ t('studyGroups.creation.capacity') }}<input pInputText type="number" min="2" step="1" formControlName="max_members" required /></label>
+    <label>{{ t('studyGroups.creation.description') }}<textarea formControlName="description" rows="4"></textarea></label>
+    @if (invalidSubmission) { <p role="alert">{{ t('studyGroups.creation.invalid') }}</p> }
+    <button pButton type="submit" [disabled]="busy() || blocked()" [loading]="busy()">{{ t('studyGroups.creation.title') }}</button>
+  </fieldset>
+</form>

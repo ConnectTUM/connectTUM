@@ -8,18 +8,20 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
 import { Subscription } from 'rxjs';
-import { AcademicGoal, GroupBrowse, GroupResponse, Weekday } from '../../../groups/data-access/group.models';
+import { AcademicGoal, GroupBrowse, GroupResponse, StudyGroupCreate, Weekday } from '../../../groups/data-access/group.models';
 import { GroupApiService } from '../../../groups/data-access/group-api.service';
 import { StudyGroupCard } from '../../components/study-group-card/study-group-card';
 import { StudyGroupSearch } from '../../components/study-group-search/study-group-search';
 import { StudyGroupSearchService, StudySearchCriteria } from '../../data-access/study-group-search.service';
+
+import { StudyGroupCreateForm } from '../../components/study-group-create/study-group-create';
 
 type SearchState =
   | { status: 'idle' | 'loading' | 'error' }
   | { status: 'success'; groups: GroupResponse[] };
 
 @Component({
-  imports: [DialogModule, TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
+  imports: [StudyGroupCreateForm, DialogModule, TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
   selector: 'app-study-groups',
   styleUrl: './study-groups.scss',
   templateUrl: './study-groups.html',
@@ -42,6 +44,42 @@ export class StudyGroups implements OnInit {
     if (this.browsingEnabled) this.applyFilters();
   }
 
+  protected readonly createOpen = signal(false);
+  protected readonly creating = signal(false);
+  protected readonly createError = signal<'rejected' | 'uncertain' | null>(null);
+
+  protected openCreate(): void {
+    if (this.joiningId() || this.creating()) return;
+    this.closeDetails();
+    this.notice.set(null);
+    this.createError.set(null);
+    this.createOpen.set(true);
+  }
+
+  protected closeCreate(): void {
+    if (!this.creating()) this.createOpen.set(false);
+  }
+
+  protected createGroup(payload: StudyGroupCreate): void {
+    if (this.creating() || this.joiningId() || !this.createOpen() || this.createError() === 'uncertain') return;
+    this.creating.set(true);
+    this.createError.set(null);
+    this.injector.get(GroupApiService).createStudyGroup(payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.creating.set(false);
+          this.closeCreate();
+          this.notice.set({ key: 'studyGroups.creation.created', error: false });
+          this.refreshDiscovery();
+        },
+        error: (error: unknown) => {
+          this.creating.set(false);
+          this.createError.set(error instanceof HttpErrorResponse && error.status === 422 ? 'rejected' : 'uncertain');
+        },
+      });
+  }
+
   protected readonly selected = signal<GroupResponse | null>(null);
   protected readonly detailsOpen = signal(false);
   protected readonly detailsLoading = signal(false);
@@ -51,7 +89,7 @@ export class StudyGroups implements OnInit {
   private detailsRequest?: Subscription;
 
   protected openDetails(group: GroupResponse): void {
-    if (this.joiningId()) return;
+    if (this.joiningId() || this.creating()) return;
     this.detailsRequest?.unsubscribe();
     this.selected.set(group);
     this.detailsOpen.set(true);
@@ -79,31 +117,34 @@ export class StudyGroups implements OnInit {
   }
 
   protected join(id: string): void {
-    if (this.joiningId()) return;
+    if (this.joiningId() || this.creating()) return;
     this.joiningId.set(id);
     this.notice.set(null);
     this.injector.get(GroupApiService).joinGroup(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => this.finishJoin('joined', false, true),
+        next: () => this.finishJoin('joined', false),
         error: (error: unknown) => {
           const detail = error instanceof HttpErrorResponse ? error.error?.detail : undefined;
           if (error instanceof HttpErrorResponse && error.status === 409 && detail === 'Already a member of the group') {
-            this.finishJoin('alreadyMember', false, true);
+            this.finishJoin('alreadyMember', false);
           } else if (error instanceof HttpErrorResponse && error.status === 409 && detail === 'Group is full') {
-            this.finishJoin('full', true, true);
+            this.finishJoin('full', true);
           } else {
-            this.finishJoin('error', true, true);
+            this.finishJoin('error', true);
           }
         },
       });
   }
 
-  private finishJoin(key: string, error: boolean, refresh: boolean): void {
+  private finishJoin(key: string, error: boolean): void {
     this.joiningId.set(null);
     this.notice.set({ key: 'studyGroups.membership.' + key, error });
     this.closeDetails();
-    if (!refresh) return;
+    this.refreshDiscovery();
+  }
+
+  private refreshDiscovery(): void {
     if (this.mode() === 'browse') {
       this.offset = 0;
       this.accumulated = [];
@@ -115,7 +156,7 @@ export class StudyGroups implements OnInit {
   }
 
   protected selectMode(mode: 'browse' | 'search'): void {
-    if (this.joiningId() || mode === this.mode()) return;
+    if (this.joiningId() || this.creating() || mode === this.mode()) return;
     this.notice.set(null);
     this.closeDetails();
     this.request?.unsubscribe();
@@ -125,7 +166,7 @@ export class StudyGroups implements OnInit {
   }
 
   protected applyFilters(): void {
-    if (this.joiningId()) return;
+    if (this.joiningId() || this.creating()) return;
     this.notice.set(null);
     this.filters = { course: this.course.trim() || undefined, academic_goal: this.goal || undefined, weekday: this.weekday ?? undefined };
     this.offset = 0;
@@ -135,7 +176,7 @@ export class StudyGroups implements OnInit {
   }
 
   protected loadPage(): void {
-    if (this.joiningId()) return;
+    if (this.joiningId() || this.creating()) return;
     this.request?.unsubscribe();
     this.state.set({ status: 'loading' });
     this.request = this.injector.get(GroupApiService).browseGroups({ ...this.filters, limit: this.pageSize, offset: this.offset })
@@ -158,7 +199,7 @@ export class StudyGroups implements OnInit {
   protected readonly state = signal<SearchState>({ status: 'idle' });
 
   protected search(criteria: StudySearchCriteria): void {
-    if (this.joiningId()) return;
+    if (this.joiningId() || this.creating()) return;
     this.notice.set(null);
     this.runSearch(criteria);
   }
@@ -176,7 +217,7 @@ export class StudyGroups implements OnInit {
   }
 
   protected retry(): void {
-    if (this.joiningId()) return;
+    if (this.joiningId() || this.creating()) return;
     if (this.mode() === 'browse') this.loadPage();
     else if (this.lastCriteria) this.runSearch(this.lastCriteria);
   }

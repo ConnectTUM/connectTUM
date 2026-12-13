@@ -2,11 +2,12 @@
   <header>
     <h1>{{ t('navigation.studyGroups') }}</h1>
     <p>{{ t('pages.studyGroups.description') }}</p>
+    <div><button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="openCreate()">{{ t('studyGroups.creation.title') }}</button></div>
   </header>
   @if (browsingEnabled) {
     <div class="mode-actions">
-      <button pButton type="button" [disabled]="joiningId() !== null" [outlined]="mode() !== 'browse'" [attr.aria-pressed]="mode() === 'browse'" (click)="selectMode('browse')">{{ t('studyGroups.browse.title') }}</button>
-      <button pButton type="button" [disabled]="joiningId() !== null" [outlined]="mode() !== 'search'" [attr.aria-pressed]="mode() === 'search'" (click)="selectMode('search')">{{ t('studyGroups.searchForm.title') }}</button>
+      <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'browse'" [attr.aria-pressed]="mode() === 'browse'" (click)="selectMode('browse')">{{ t('studyGroups.browse.title') }}</button>
+      <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'search'" [attr.aria-pressed]="mode() === 'search'" (click)="selectMode('search')">{{ t('studyGroups.searchForm.title') }}</button>
     </div>
   }
   @if (mode() === 'browse') {
@@ -20,11 +21,11 @@
         <option [ngValue]="null">{{ t('studyGroups.browse.any') }}</option>
         @for (day of weekdays; track day) { <option [ngValue]="day">{{ t('studyGroups.weekdays.' + day) }}</option> }
       </select></label>
-      <button pButton type="submit" [disabled]="state().status === 'loading' || joiningId() !== null">{{ t('studyGroups.browse.apply') }}</button>
+      <button pButton type="submit" [disabled]="state().status === 'loading' || joiningId() !== null || creating()">{{ t('studyGroups.browse.apply') }}</button>
     </form>
   } @else {
   <app-study-group-search
-    [busy]="state().status === 'loading' || joiningId() !== null"
+    [busy]="state().status === 'loading' || joiningId() !== null || creating()"
     (searchRequested)="search($event)"
   />
   }
@@ -39,20 +40,21 @@
         }
         @case ('error') {
           <p role="alert">{{ t(mode() === 'browse' ? 'studyGroups.browse.error' : 'studyGroups.results.error') }}</p>
-          <button pButton type="button" (click)="retry()">{{ t('studyGroups.results.retry') }}</button>
+          <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="retry()">{{ t('studyGroups.results.retry') }}</button>
         }
         @case ('success') {
           <h2 role="status">{{ t(mode() === 'browse' ? 'studyGroups.browse.count' : 'studyGroups.results.title', { count: result.groups.length }) }}</h2>
           @if (result.groups.length === 0) {
             <p>{{ t(mode() === 'browse' ? 'studyGroups.browse.empty' : 'studyGroups.results.empty') }}</p>
+            <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="openCreate()">{{ t('studyGroups.creation.title') }}</button>
           } @else {
             <div class="group-grid">
               @for (group of result.groups; track group.id) {
-                <app-study-group-card [group]="group" [joining]="joiningId() === group.id" [joinDisabled]="joiningId() !== null" [detailsDisabled]="joiningId() !== null" (viewDetails)="openDetails(group)" (joinGroup)="join($event)" />
+                <app-study-group-card [group]="group" [joining]="joiningId() === group.id" [joinDisabled]="joiningId() !== null || creating()" [detailsDisabled]="joiningId() !== null || creating()" (viewDetails)="openDetails(group)" (joinGroup)="join($event)" />
               }
             </div>
             @if (mode() === 'browse' && more()) {
-              <button pButton type="button" [disabled]="joiningId() !== null" (click)="loadPage()">{{ t('studyGroups.browse.more') }}</button>
+              <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="loadPage()">{{ t('studyGroups.browse.more') }}</button>
             }
           }
         }
@@ -68,8 +70,16 @@
       <p role="alert">{{ t('studyGroups.membership.detailsError') }}</p>
     } @else if (selected(); as group) {
       <app-study-group-card [group]="group" [expanded]="true"
-        [joining]="joiningId() === group.id" [joinDisabled]="joiningId() !== null"
+        [joining]="joiningId() === group.id" [joinDisabled]="joiningId() !== null || creating()"
         (joinGroup)="join($event)" />
+    }
+  </p-dialog>
+  <p-dialog [header]="t('studyGroups.creation.title')" [visible]="createOpen()"
+    (visibleChange)="!$event && closeCreate()" [modal]="true" [closable]="!creating()"
+    [closeOnEscape]="!creating()" [dismissableMask]="false" [style]="{ width: 'min(36rem, 92vw)' }">
+    @if (createOpen()) {
+      @if (createError()) { <p role="alert">{{ t('studyGroups.creation.' + createError()) }}</p> }
+      <app-study-group-create [busy]="creating()" [blocked]="createError() === 'uncertain'" (createRequested)="createGroup($event)" />
     }
   </p-dialog>
 </section>

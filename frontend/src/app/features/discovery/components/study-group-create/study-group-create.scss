@@ -1,0 +1,6 @@
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--app-space-3); }
+label { display: grid; gap: var(--app-space-2); min-width: 0; }
+input, select, textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+select, textarea { font: inherit; color: var(--app-color-text); background: var(--app-color-surface); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-md); padding: var(--app-space-2); }
+.times { display: grid; gap: var(--app-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+p { margin: 0; }

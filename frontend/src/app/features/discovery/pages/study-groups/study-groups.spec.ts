@@ -180,3 +180,56 @@ describe('StudyGroups membership', () => {
     expect(fixture.nativeElement.textContent).toContain(message);
   });
 });
+
+describe('StudyGroups creation', () => {
+  const payload = { type: 'study', course_name: 'Algebra', academic_goal: 'pass', weekday: 1, start_time: '10:00', end_time: '12:00', max_members: 4 } as const;
+  const criteria: StudySearchCriteria = { course: 'Algebra', academic_goal: 'pass', slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
+  const group: GroupResponse = { ...payload, id: 'group-1', course_code: null, description: null, member_count: 1, created_by: null, language: null, offered_level: null, desired_level: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' };
+  const createStudyGroup = vi.fn<GroupApiService['createStudyGroup']>();
+  const search = vi.fn<StudyGroupSearchService['search']>();
+  let page: StudyGroups;
+  beforeEach(async () => {
+    createStudyGroup.mockReset().mockReturnValue(of(group));
+    search.mockReset().mockReturnValue(of([]));
+    await TestBed.configureTestingModule({ imports: [StudyGroups, getTranslocoTestingModule()], providers: [
+      { provide: GroupApiService, useValue: { createStudyGroup } },
+      { provide: StudyGroupSearchService, useValue: { search } },
+    ] }).compileComponents();
+    const fixture = TestBed.createComponent(StudyGroups);
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    page['search'](criteria);
+    page['openCreate']();
+  });
+  it('confirms creation and refreshes search', () => {
+    page['createGroup'](payload);
+    expect(createStudyGroup).toHaveBeenCalledExactlyOnceWith(payload);
+    expect(page['createOpen']()).toBe(false);
+    expect(page['notice']()?.key).toBe('studyGroups.creation.created');
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+  it('prevents duplicate requests and closure while pending', () => {
+    const pending = new Subject<GroupResponse>();
+    createStudyGroup.mockReturnValue(pending);
+    page['createGroup'](payload); page['createGroup'](payload); page['closeCreate']();
+    expect(createStudyGroup).toHaveBeenCalledTimes(1);
+    expect(page['createOpen']()).toBe(true);
+    pending.next(group); pending.complete();
+  });
+  it('allows correction after validation rejection', () => {
+    createStudyGroup.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 422 })));
+    page['createGroup'](payload);
+    expect(page['createError']()).toBe('rejected');
+    expect(page['createOpen']()).toBe(true);
+    page['createGroup'](payload);
+    expect(createStudyGroup).toHaveBeenCalledTimes(2);
+  });
+  it.each([0, 500])('blocks resubmission after uncertain HTTP %s', (status) => {
+    createStudyGroup.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+    page['createGroup'](payload); page['createGroup'](payload);
+    expect(page['createError']()).toBe('uncertain');
+    expect(page['createOpen']()).toBe(true);
+    expect(createStudyGroup).toHaveBeenCalledTimes(1);
+  });
+});
