@@ -133,6 +133,21 @@ def _filter_preferences(stmt, params: GroupBrowse | StudyGroupSearch):
     return stmt
 
 
+async def get_my_groups(session: AsyncSession, user_id: UUID) -> list[GroupResponse]:
+    """Return all joined groups, independently of discovery filters and capacity."""
+    member_count = _member_count_subquery()
+    membership = exists().where(
+        GroupMember.group_id == Group.id, GroupMember.user_id == user_id
+    )
+    stmt = (
+        select(Group, member_count.label("member_count"))
+        .where(membership)
+        .order_by(Group.created_at.desc(), Group.id.asc())
+    )
+    rows = (await session.execute(stmt)).all()
+    return [_to_response(group, count, True) for group, count in rows]
+
+
 async def browse_groups(
     session: AsyncSession, user_id: UUID, params: GroupBrowse
 ) -> list[GroupResponse]:

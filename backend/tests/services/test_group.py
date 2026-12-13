@@ -466,3 +466,29 @@ def test_leave_missing_group_rolls_back(session):
     session.rollback.assert_awaited_once()
     session.execute.assert_not_awaited()
     session.commit.assert_not_awaited()
+
+
+def test_my_groups_filters_only_by_membership(session, group):
+    user_id = uuid4()
+    group.created_at = group.updated_at = datetime.now(timezone.utc)
+    session.execute.return_value = MagicMock(all=lambda: [(group, group.max_members)])
+    [result] = asyncio.run(group_service.get_my_groups(session, user_id))
+    assert result.id == group.id
+    assert result.is_member is True
+    assert result.member_count == group.max_members
+    compiled = session.execute.call_args.args[0].compile(dialect=postgresql.dialect())
+    sql = str(compiled)
+    assert "WHERE EXISTS" in sql
+    assert "group_members.group_id = groups.id" in sql
+    assert "group_members.user_id =" in sql
+    assert user_id in compiled.params.values()
+    assert "groups.type =" not in sql
+    assert "< groups.max_members" not in sql
+    assert "LIMIT" not in sql
+    assert "ORDER BY groups.created_at DESC, groups.id ASC" in sql
+    session.commit.assert_not_awaited()
+
+
+def test_my_groups_empty(session):
+    session.execute.return_value = MagicMock(all=lambda: [])
+    assert asyncio.run(group_service.get_my_groups(session, uuid4())) == []

@@ -476,6 +476,7 @@ def test_search_requires_auth(client):
         ("GET", "/api/v1/groups", {}),
         ("POST", "/api/v1/groups", {"json": VALID}),
         ("GET", "/api/v1/groups/search", {"params": SEARCH}),
+        ("GET", "/api/v1/groups/me", {}),
         ("GET", "/api/v1/groups/{group_id}", {}),
         ("GET", "/api/v1/groups/{group_id}/members", {}),
         ("POST", "/api/v1/groups/{group_id}/members", {}),
@@ -575,3 +576,27 @@ def test_admin_can_browse_without_profile(client, session, db, user):
     response = client.get("/api/v1/groups", headers=HEADERS)
     assert response.status_code == 200, response.text
     assert response.json() == []
+
+
+def test_my_groups_returns_full_membership(client, session, group):
+    session.execute.return_value = MagicMock(all=lambda: [(group, group.max_members)])
+    response = client.get("/api/v1/groups/me", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    [result] = response.json()
+    assert result["id"] == str(group.id)
+    assert result["member_count"] == group.max_members
+    assert result["is_member"] is True
+    session.commit.assert_not_awaited()
+
+
+def test_my_groups_empty(client, session):
+    session.execute.return_value = MagicMock(all=lambda: [])
+    response = client.get("/api/v1/groups/me", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    assert response.json() == []
+
+
+def test_my_groups_requires_auth(client, session):
+    response = client.get("/api/v1/groups/me")
+    assert response.status_code == 401
+    session.execute.assert_not_awaited()

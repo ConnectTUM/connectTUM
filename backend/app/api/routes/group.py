@@ -65,6 +65,16 @@ async def search_groups(
 
 
 @router.get(
+    "/me",
+    response_model=list[GroupResponse],
+)
+async def get_my_groups(
+    current_user: CurrentUser, session: DbSession
+) -> list[GroupResponse]:
+    return await group_service.get_my_groups(session, current_user.id)
+
+
+@router.get(
     "/{group_id}",
     response_model=GroupResponse,
 )
