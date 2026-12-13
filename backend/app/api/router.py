@@ -6,7 +6,7 @@ from app.api.routes.matching import router as matching_router
 from app.api.routes.my_groups import router as my_groups_router
 from app.api.routes.notification import router as notification_router
 from app.api.routes.profile import router as profile_router
-from app.api.routes.push_subscriptions import router as push_subscription_router
+from app.api.routes.push_subscription import router as push_subscription_router
 from app.core.matching_config import matching_settings
 
 api_router = APIRouter(prefix="/api/v1")
