@@ -17,3 +17,4 @@ button { justify-self: start; min-height: 2.75rem; }
 button[type='submit'] { justify-self: end; }
 [role='alert'] { color: var(--app-color-warning-text); }
 @container (min-width: 48rem) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.field-error { color: var(--app-color-warning-text); }

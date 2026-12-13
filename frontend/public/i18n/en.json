@@ -349,12 +349,20 @@
         "inactive": "Set your preferences to start matching.",
         "searching": "We continue looking for a compatible partner even when you sign out.",
         "proposal_pending": "A compatible partner has been found. Both partners must accept before a group is created.",
-        "suspended": "Resume matching with your saved preferences or update them.",
-        "completed": "Your match is complete. You can start a new search."
+        "suspended": "Your proposal expired without your acceptance. Resume matching when you’re ready.",
+        "completed": "Your study group has been created."
       },
       "errors": {
         "load": "Could not load matching status. Refresh to try again.",
         "mutation": "The outcome could not be confirmed. Refresh your status before trying another action."
+      },
+      "startNew": "Start new matching",
+      "lifecycle": {
+        "stopped": "You stopped matching. You can start a new search at any time.",
+        "declinedByYou": "You declined the proposal. We’ll continue searching for another compatible study partner.",
+        "match_declined": "Your proposed study partner declined the match. We’ll continue searching.",
+        "match_cancelled": "Your match proposal was cancelled. We’ll continue searching for another compatible study partner.",
+        "match_expired": "Your match proposal expired. We’ll continue searching."
       }
     },
     "form": {
@@ -368,7 +376,22 @@
       "invalid": "Complete all preferences, select campuses for physical meetings, and check ranges and unique availability slots.",
       "consent": "Matching continues after you sign out. You can stop matching at any time. A group is created only after both partners accept.",
       "save": "Save preferences and match",
-      "start": "Start matching"
+      "start": "Start matching",
+      "errors": {
+        "course": "Enter a course name or code (up to 150 characters).",
+        "objectives": "Select at least one study objective.",
+        "ambition": "Select your academic ambition.",
+        "collaboration": "Select your collaboration preference.",
+        "formats": "Select at least one meeting format.",
+        "campuses": "Select at least one campus for in-person or hybrid meetings.",
+        "capacity": "Enter whole numbers of at least 2.",
+        "capacityOrder": "Maximum capacity must be at least the minimum capacity.",
+        "duration": "Enter whole minutes between 1 and 1440.",
+        "durationOrder": "Maximum duration must be at least the minimum duration.",
+        "time": "Enter a start and end time.",
+        "timeOrder": "End time must be later than start time.",
+        "duplicate": "This availability slot has already been added."
+      }
     },
     "campuses": {
       "munich": "Munich",
@@ -397,7 +420,9 @@
         "pending": "Pending",
         "accepted": "Accepted",
         "declined": "Declined"
-      }
+      },
+      "waitingPartner": "You accepted the proposal. Waiting for your partner to respond.",
+      "partnerAccepted": "Your partner has accepted. Accept the proposal to create your study group."
     },
     "discovery": {
       "action": "Find a study partner",
@@ -418,9 +443,9 @@
     "kinds": {
       "match_proposed": "Study partner found",
       "match_completed": "Study group formed",
-      "match_declined": "Match declined",
+      "match_declined": "Your study partner declined the proposal",
       "match_expired": "Match expired",
-      "match_cancelled": "Match cancelled",
+      "match_cancelled": "Your match proposal was cancelled",
       "matching_suspended": "Matching paused",
       "unknown": "New notification"
     }

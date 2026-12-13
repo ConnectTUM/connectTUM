@@ -189,6 +189,20 @@ describe('MatchingStateService', () => {
       service.decide(false);
       expect(api.declineProposal).toHaveBeenCalledExactlyOnceWith(proposal.id);
       expect(service.state()?.status).toBe('searching');
+      expect(service.lifecycleTransition()?.message).toBe('declinedByYou');
+    });
+
+    it('tracks a released proposal until a new state supersedes it', () => {
+      TestBed.tick();
+      api.getState.mockReturnValue(of(searching));
+      service.refresh();
+      expect(service.lifecycleTransition()).toEqual({ proposalId: proposal.id, message: null });
+      service.refresh();
+      expect(service.lifecycleTransition()?.proposalId).toBe(proposal.id);
+      service.stop();
+      expect(service.lifecycleTransition()?.message).toBe('stopped');
+      user.set(null);
+      expect(service.lifecycleTransition()).toBeNull();
     });
 
     it('blocks expired proposals', () => {

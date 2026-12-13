@@ -26,7 +26,7 @@
   font-weight: 600;
 }
 .notification-panel {
-  width: min(22rem, calc(100vw - 3rem));
+  width: min(24rem, calc(100vw - 3rem));
   color: var(--app-color-text);
 }
 h2 { margin: 0 0 0.75rem; font-size: var(--app-font-size-lg); }
@@ -37,10 +37,33 @@ h2 { margin: 0 0 0.75rem; font-size: var(--app-font-size-lg); }
   max-height: min(24rem, 55dvh);
   overflow-y: auto;
 }
-li { padding: 0.75rem; border-block-end: 1px solid var(--app-color-border); }
-li.unread { background: var(--app-color-surface-hover); border-inline-start: 3px solid var(--app-color-primary); }
+li { padding: 0.875rem; border: 1px solid var(--app-color-border); border-inline-start: 3px solid transparent; border-radius: var(--app-radius-md); margin-block-end: 0.5rem; overflow-wrap: anywhere; }
+li.unread { background: var(--app-color-info-surface); border-inline-start-color: var(--app-color-primary); }
 .notification-label { font-weight: 600; }
 time { display: block; color: var(--app-color-text-secondary); font-size: 0.8rem; margin-block: 0.25rem; }
 .notification-action { background: transparent; color: var(--app-color-text); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-md); padding: 0.4rem 0.6rem; cursor: pointer; }
 .notification-action:disabled { opacity: 0.55; cursor: default; }
 button:focus-visible { outline: 2px solid var(--app-color-primary); outline-offset: 2px; }
+
+.notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.notification-actions:not(:empty) { margin-block-start: 0.625rem; }
+.notification-action.primary {
+  background: var(--app-color-primary);
+  border-color: var(--app-color-primary);
+  color: var(--app-color-on-primary);
+}
+.notification-action.primary:hover:not(:disabled) {
+  background: var(--app-color-primary-hover);
+}
+.notification-action.secondary {
+  border-color: transparent;
+  color: var(--app-color-primary);
+}
+.notification-action.secondary:hover:not(:disabled) {
+  background: var(--app-color-surface-hover);
+}

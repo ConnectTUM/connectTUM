@@ -74,6 +74,28 @@ describe('StudyGroupCard', () => {
     expect(fixture.nativeElement.textContent).toContain('Not specified');
   });
 
+  it.each(['garching', 'Garching', ' GARCHING '])('renders a known campus label for %s', (campus) => {
+    fixture.componentRef.setInput('group', { ...group, campus, meeting_format: 'in_person' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Garching');
+  });
+
+  it('preserves custom campus names', () => {
+    fixture.componentRef.setInput('group', { ...group, campus: 'Custom Campus', meeting_format: 'in_person' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Custom Campus');
+  });
+
+  it('localizes Munich when the language changes', async () => {
+    fixture.componentRef.setInput('group', { ...group, campus: 'munich', meeting_format: 'in_person' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Munich');
+    TestBed.inject(TranslocoService).setActiveLang('de');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('München');
+  });
+
   it('updates translated labels when the language changes', async () => {
     TestBed.inject(TranslocoService).setActiveLang('de');
     fixture.detectChanges();
