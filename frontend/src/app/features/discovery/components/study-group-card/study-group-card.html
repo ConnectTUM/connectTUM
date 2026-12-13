@@ -6,7 +6,7 @@
       <p class="course-code">{{ code }}</p>
     }
     </div>
-    @if (group().is_member) {
+    @if (group().is_member && showMembershipBadge()) {
       <span class="membership-badge"><i class="pi pi-check" aria-hidden="true"></i> {{ t('studyGroups.membership.member') }}</span>
     }
   </header>

@@ -65,7 +65,7 @@
               <div class="empty-actions">
                 <a pButton routerLink="/discover/study/matching"><i class="pi pi-users" aria-hidden="true"></i>{{ t('matching.discovery.action') }}</a>
                 @if (mode() === 'browse' && activeFilterCount()) {
-                  <button pButton type="button" [outlined]="true" [disabled]="joiningId() !== null || creating()" (click)="clearFilters()">{{ t('studyGroups.browse.clear') }}</button>
+                  <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="clearFilters()">{{ t('studyGroups.browse.clear') }}</button>
                 }
                 <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="openCreate()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.creation.title') }}</button>
               </div>

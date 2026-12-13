@@ -38,10 +38,10 @@ describe('MyGroups', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('displays the page title and description', async () => {
+  it('displays category controls without a duplicate page heading', async () => {
     const element = await render();
-    expect(element.querySelector('h1')?.textContent?.trim()).toBe('My Groups');
-    expect(element.querySelector('header p')?.textContent?.trim()).toBe('View and manage the groups you belong to.');
+    expect(element.querySelector('h1')).toBeNull();
+    expect(element.querySelectorAll('.categories button')).toHaveLength(3);
   });
 
   it('shows discovery links when there are no memberships', async () => {

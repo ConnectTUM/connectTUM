@@ -1,9 +1,9 @@
 :host { display: block; }
 .my-groups { display: grid; gap: var(--app-space-4); }
-header h1, header p, .empty-state p { margin: 0; }
-header p { color: var(--app-color-text-secondary); }
+.empty-state p { margin: 0; }
 .categories, .actions { display: flex; flex-wrap: wrap; gap: var(--app-space-2); }
 .categories button, .actions a { min-height: 2.75rem; }
+.actions a { text-decoration: none; }
 .group-grid { display: grid; gap: var(--app-space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
 .empty-state { display: grid; justify-items: center; gap: var(--app-space-4); text-align: center; padding: var(--app-space-8) var(--app-space-4); background: var(--app-color-surface); border: 1px dashed var(--app-color-border); border-radius: var(--app-radius-lg); }
 .actions { justify-content: center; }
