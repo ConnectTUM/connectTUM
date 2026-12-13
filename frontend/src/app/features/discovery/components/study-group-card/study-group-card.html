@@ -1,0 +1,44 @@
+<article class="group-card" *transloco="let t">
+  <header>
+    <h2>{{ group().course_name || t('studyGroups.unnamedCourse') }}</h2>
+    @if (group().course_code; as code) {
+      <p class="course-code">{{ code }}</p>
+    }
+  </header>
+  <dl class="metadata">
+    <div>
+      <dt>{{ t('studyGroups.goal') }}</dt>
+      <dd>{{ t(goalKey()) }}</dd>
+    </div>
+    <div>
+      <dt>{{ t('studyGroups.schedule') }}</dt>
+      <dd>
+        @if (group().start_time; as start) {
+          @if (group().end_time; as end) {
+            {{ t(weekdayKey()) }}, {{ formatTime(start) }}–{{ formatTime(end) }}
+          } @else {
+            {{ t('studyGroups.unavailable') }}
+          }
+        } @else {
+          {{ t('studyGroups.unavailable') }}
+        }
+      </dd>
+    </div>
+    <div>
+      <dt>{{ t('studyGroups.members') }}</dt>
+      <dd>{{ group().member_count }} / {{ group().max_members }}
+        @if (full()) { · {{ t('studyGroups.full') }} }
+      </dd>
+    </div>
+  </dl>
+  @if (group().description; as description) {
+    <p class="description">{{ description }}</p>
+  }
+  <footer class="actions">
+    <button pButton type="button" severity="secondary" [outlined]="true"
+      (click)="viewDetails.emit(group().id)">{{ t('studyGroups.details') }}</button>
+    <button pButton type="button" [loading]="joining()"
+      [disabled]="full() || joinDisabled() || joining()"
+      (click)="requestJoin()">{{ t('groups.join') }}</button>
+  </footer>
+</article>

@@ -192,5 +192,29 @@
       "Doctorate": "Doctorate",
       "Other": "Other"
     }
+  },
+  "studyGroups": {
+    "goal": "Academic goal",
+    "schedule": "Weekly schedule",
+    "members": "Members",
+    "full": "Full",
+    "details": "View details",
+    "unavailable": "Not specified",
+    "unnamedCourse": "Unnamed course",
+    "goals": {
+      "pass": "Pass",
+      "good_grades": "Good grades",
+      "get_help": "Get help",
+      "study_and_socialize": "Study and socialize"
+    },
+    "weekdays": {
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday",
+      "7": "Sunday"
+    }
   }
 }

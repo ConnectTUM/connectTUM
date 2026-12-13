@@ -192,5 +192,29 @@
       "Doctorate": "Promotion",
       "Other": "Sonstiges"
     }
+  },
+  "studyGroups": {
+    "goal": "Lernziel",
+    "schedule": "Wöchentlicher Termin",
+    "members": "Mitglieder",
+    "full": "Voll",
+    "details": "Details ansehen",
+    "unavailable": "Nicht angegeben",
+    "unnamedCourse": "Unbenannter Kurs",
+    "goals": {
+      "pass": "Bestehen",
+      "good_grades": "Gute Noten",
+      "get_help": "Hilfe bekommen",
+      "study_and_socialize": "Lernen und Kontakte knüpfen"
+    },
+    "weekdays": {
+      "1": "Montag",
+      "2": "Dienstag",
+      "3": "Mittwoch",
+      "4": "Donnerstag",
+      "5": "Freitag",
+      "6": "Samstag",
+      "7": "Sonntag"
+    }
   }
 }
