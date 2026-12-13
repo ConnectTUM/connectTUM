@@ -1,0 +1,54 @@
+import { GroupMemberResponse, GroupResponse } from './group.models';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isUuid(value: unknown): boolean {
+  return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function isTimestamp(value: unknown): boolean {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
+}
+
+function isNullableString(value: unknown): boolean {
+  return value === null || typeof value === 'string';
+}
+
+function isInteger(value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): boolean {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+function isNullableTime(value: unknown): boolean {
+  return value === null || (typeof value === 'string' &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/.test(value));
+}
+
+export function isGroupResponse(value: unknown): value is GroupResponse {
+  if (!isRecord(value)) return false;
+
+  return isUuid(value['id']) &&
+    (value['type'] === 'study' || value['type'] === 'language') &&
+    isInteger(value['max_members'], 2) &&
+    isInteger(value['member_count'], 0) &&
+    ['description', 'course_code', 'course_name', 'academic_goal', 'language',
+      'offered_level', 'desired_level'].every((key) => isNullableString(value[key])) &&
+    (value['weekday'] === null || isInteger(value['weekday'], 1, 7)) &&
+    isNullableTime(value['start_time']) && isNullableTime(value['end_time']) &&
+    (value['created_by'] === null || isUuid(value['created_by'])) &&
+    isTimestamp(value['created_at']) && isTimestamp(value['updated_at']);
+}
+
+export function isGroupMemberResponse(value: unknown): value is GroupMemberResponse {
+  return isRecord(value) && isUuid(value['id']) && isUuid(value['group_id']) &&
+    isUuid(value['user_id']) && isTimestamp(value['joined_at']);
+}
+
+export function isGroupResponseList(value: unknown): value is GroupResponse[] {
+  return Array.isArray(value) && Array.from(value).every(isGroupResponse);
+}
+
+export function isGroupMemberResponseList(value: unknown): value is GroupMemberResponse[] {
+  return Array.isArray(value) && Array.from(value).every(isGroupMemberResponse);
+}
