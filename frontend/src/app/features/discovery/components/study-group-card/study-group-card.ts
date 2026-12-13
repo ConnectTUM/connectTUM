@@ -44,7 +44,7 @@ export class StudyGroupCard {
   }
 
   protected requestJoin(): void {
-    if (!this.full() && !this.joinDisabled() && !this.joining()) {
+    if (!this.group().is_member && !this.full() && !this.joinDisabled() && !this.joining()) {
       this.joinGroup.emit(this.group().id);
     }
   }

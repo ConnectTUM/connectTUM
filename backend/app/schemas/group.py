@@ -114,6 +114,7 @@ class GroupResponse(GroupBase):
     end_time: time | None = None
     created_by: UUID | None = None
     member_count: int = 0
+    is_member: bool = False
 
     language: str | None = None
     offered_level: str | None = None

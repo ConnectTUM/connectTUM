@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DialogModule } from 'primeng/dialog';
-import { Component, DestroyRef, Injector, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injector, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
@@ -41,6 +41,18 @@ export class StudyGroups implements OnInit {
   protected readonly more = signal(false);
   private readonly pageSize = 20;
   private filters: GroupBrowse = {};
+  protected readonly filtersOpen = signal(false);
+  private readonly appliedFilterCount = signal(0);
+  protected readonly activeFilterCount = computed(() => this.appliedFilterCount());
+
+  protected clearFilters(): void {
+    if (this.joiningId() || this.creating()) return;
+    this.course = '';
+    this.goal = '';
+    this.weekday = null;
+    this.applyFilters();
+  }
+
   private offset = 0;
   private accumulated: GroupResponse[] = [];
 
@@ -196,6 +208,7 @@ export class StudyGroups implements OnInit {
     if (this.joiningId() || this.creating()) return;
     this.notice.set(null);
     this.filters = { course: this.course.trim() || undefined, academic_goal: this.goal || undefined, weekday: this.weekday ?? undefined };
+    this.appliedFilterCount.set(Object.values(this.filters).filter(value => value !== undefined).length);
     this.offset = 0;
     this.accumulated = [];
     this.more.set(false);

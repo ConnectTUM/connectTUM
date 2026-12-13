@@ -150,6 +150,7 @@ def test_create_saves_group_and_creator_membership(session):
     session.commit.assert_awaited_once()
     assert result.id == group.id
     assert result.member_count == 1
+    assert result.is_member is True
     assert result.created_by == user_id
 
 
@@ -317,7 +318,7 @@ def test_leave_group_when_not_a_member_is_404(session):
 def test_browse_builds_filtered_query(session, group):
     user_id = uuid4()
     group.created_at = group.updated_at = datetime.now(timezone.utc)
-    session.execute.return_value = MagicMock(all=lambda: [(group, 2)])
+    session.execute.return_value = MagicMock(all=lambda: [(group, 2, False)])
     params = GroupBrowse(
         course=" Algebra%_ ",
         academic_goal="good_grades",
@@ -333,7 +334,8 @@ def test_browse_builds_filtered_query(session, group):
     stmt = session.execute.call_args.args[0]
     compiled = stmt.compile(dialect=postgresql.dialect())
     sql = str(compiled)
-    assert "NOT (EXISTS" in sql
+    assert "EXISTS" in sql
+    assert "NOT (EXISTS" not in sql
     assert "group_members.user_id =" in sql
     assert "< groups.max_members" in sql
     assert "groups.course_key LIKE" in sql
@@ -360,3 +362,16 @@ def test_browse_without_filters(session):
     assert "groups.course_key LIKE" not in sql
     assert "groups.weekday =" not in sql
     assert "groups.start_time <=" not in sql
+
+
+def test_browse_includes_full_joined_group(session, group):
+    group.created_at = datetime.now(timezone.utc)
+    group.updated_at = group.created_at
+    user_id = uuid4()
+    session.execute.return_value = MagicMock(
+        all=lambda: [(group, group.max_members, True)]
+    )
+    result = asyncio.run(group_service.browse_groups(session, user_id, GroupBrowse()))[
+        0
+    ]
+    assert result.is_member is True

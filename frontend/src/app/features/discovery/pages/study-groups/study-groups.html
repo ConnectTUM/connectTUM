@@ -1,18 +1,19 @@
 <section class="discovery" *transloco="let t">
-  <header>
-    <h1>{{ t('navigation.studyGroups') }}</h1>
-    <p>{{ t('pages.studyGroups.description') }}</p>
-    <div><button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="openCreate()">{{ t('studyGroups.creation.title') }}</button></div>
+  <header class="discovery-header">
+    <h1 class="app-visually-hidden">{{ t('navigation.studyGroups') }}</h1>
+    @if (browsingEnabled()) {
+      <div class="mode-actions" role="group" [attr.aria-label]="t('studyGroups.browse.mode')">
+        <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'browse'" [attr.aria-pressed]="mode() === 'browse'" (click)="selectMode('browse')">{{ t('studyGroups.browse.title') }}</button>
+        <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'search'" [attr.aria-pressed]="mode() === 'search'" (click)="selectMode('search')">{{ t('studyGroups.searchForm.title') }}</button>
+      </div>
+    }
+    <div class="header-action"><button pButton type="button" [outlined]="true" [disabled]="joiningId() !== null || creating()" (click)="openCreate()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.creation.title') }}</button></div>
   </header>
-  @if (browsingEnabled()) {
-    <div class="mode-actions">
-      <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'browse'" [attr.aria-pressed]="mode() === 'browse'" (click)="selectMode('browse')">{{ t('studyGroups.browse.title') }}</button>
-      <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'search'" [attr.aria-pressed]="mode() === 'search'" (click)="selectMode('search')">{{ t('studyGroups.searchForm.title') }}</button>
-    </div>
-  }
   @if (mode() === 'browse') {
     <form class="browse-filters" (ngSubmit)="applyFilters()">
-      <label>{{ t('studyGroups.searchForm.course') }}<input pInputText name="course" [(ngModel)]="course" maxlength="150" /></label>
+      <button class="filter-toggle" pButton type="button" [outlined]="true" [attr.aria-expanded]="filtersOpen()" aria-controls="browse-filter-fields" (click)="filtersOpen.set(!filtersOpen())"><i class="pi pi-filter" aria-hidden="true"></i>{{ t('studyGroups.browse.filters') }} ({{ activeFilterCount() }})</button>
+      <div id="browse-filter-fields" class="filter-fields" [class.filters-open]="filtersOpen()">
+      <label>{{ t('studyGroups.searchForm.course') }}<input pInputText name="course" [(ngModel)]="course" maxlength="150" [placeholder]="t('studyGroups.browse.placeholder')" /></label>
       <label>{{ t('studyGroups.goal') }}<select name="goal" [(ngModel)]="goal">
         <option value="">{{ t('studyGroups.browse.any') }}</option>
         @for (item of goals; track item) { <option [value]="item">{{ t('studyGroups.goals.' + item) }}</option> }
@@ -21,7 +22,8 @@
         <option [ngValue]="null">{{ t('studyGroups.browse.any') }}</option>
         @for (day of weekdays; track day) { <option [ngValue]="day">{{ t('studyGroups.weekdays.' + day) }}</option> }
       </select></label>
-      <button pButton type="submit" [disabled]="state().status === 'loading' || joiningId() !== null || creating()">{{ t('studyGroups.browse.apply') }}</button>
+      <div class="filter-actions"><button pButton type="button" [text]="true" [disabled]="state().status === 'loading' || joiningId() !== null || creating()" (click)="clearFilters()">{{ t('studyGroups.browse.clear') }}</button><button pButton type="submit" [disabled]="state().status === 'loading' || joiningId() !== null || creating()">{{ t('studyGroups.browse.apply') }}</button></div>
+      </div>
     </form>
   } @else {
   <app-study-group-search
@@ -43,10 +45,22 @@
           <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="retry()">{{ t('studyGroups.results.retry') }}</button>
         }
         @case ('success') {
-          <h2 role="status">{{ t(mode() === 'browse' ? 'studyGroups.browse.count' : 'studyGroups.results.title', { count: result.groups.length }) }}</h2>
+          @if (mode() === 'browse') {
+            <div class="results-heading"><h2>{{ t('studyGroups.browse.available') }}</h2><span role="status">{{ t('studyGroups.browse.shown', { count: result.groups.length }) }}</span></div>
+          } @else {
+            <h2 role="status">{{ t('studyGroups.results.title', { count: result.groups.length }) }}</h2>
+          }
           @if (result.groups.length === 0) {
-            <p>{{ t(mode() === 'browse' ? 'studyGroups.browse.empty' : 'studyGroups.results.empty') }}</p>
-            <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="openCreate()">{{ t('studyGroups.creation.title') }}</button>
+            <div class="empty-state">
+              <span class="empty-icon" aria-hidden="true"><i class="pi pi-search"></i></span>
+              <p>{{ t(mode() === 'browse' ? (activeFilterCount() ? 'studyGroups.browse.empty' : 'studyGroups.browse.noGroups') : 'studyGroups.results.empty') }}</p>
+              <div class="empty-actions">
+                @if (mode() === 'browse' && activeFilterCount()) {
+                  <button pButton type="button" [outlined]="true" [disabled]="joiningId() !== null || creating()" (click)="clearFilters()">{{ t('studyGroups.browse.clear') }}</button>
+                }
+                <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="openCreate()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.creation.title') }}</button>
+              </div>
+            </div>
           } @else {
             <div class="group-grid">
               @for (group of result.groups; track group.id) {
@@ -63,7 +77,7 @@
   }
   <p-dialog [header]="t('studyGroups.details')" [visible]="detailsOpen()"
     (visibleChange)="!$event && closeDetails()" [modal]="true"
-    [style]="{ width: 'min(32rem, 92vw)' }">
+    [style]="{ width: 'min(32rem, 92vw)', maxHeight: '90dvh' }">
     @if (detailsLoading()) {
       <p role="status">{{ t('common.loading') }}</p>
     } @else if (detailsError()) {
@@ -76,9 +90,9 @@
   </p-dialog>
   <p-dialog [header]="t('studyGroups.creation.title')" [visible]="createOpen()"
     (visibleChange)="!$event && closeCreate()" [modal]="true" [closable]="!creating()"
-    [closeOnEscape]="!creating()" [dismissableMask]="false" [style]="{ width: 'min(36rem, 92vw)' }">
+    [closeOnEscape]="!creating()" [dismissableMask]="false" [style]="{ width: 'min(40rem, 92vw)', maxHeight: '90dvh' }">
     @if (createOpen()) {
-      @if (createError()) { <p role="alert">{{ t('studyGroups.creation.' + createError()) }}</p> }
+      @if (createError()) { <p class="dialog-error" role="alert">{{ t('studyGroups.creation.' + createError()) }}</p> }
       <app-study-group-create [busy]="creating()" [blocked]="createError() === 'uncertain'" (createRequested)="createGroup($event)" />
     }
   </p-dialog>

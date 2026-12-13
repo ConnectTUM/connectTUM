@@ -32,6 +32,7 @@ export function isGroupResponse(value: unknown): value is GroupResponse {
     (value['type'] === 'study' || value['type'] === 'language') &&
     isInteger(value['max_members'], 2) &&
     isInteger(value['member_count'], 0) &&
+    typeof value['is_member'] === 'boolean' &&
     ['description', 'course_code', 'course_name', 'academic_goal', 'language',
       'offered_level', 'desired_level'].every((key) => isNullableString(value[key])) &&
     (value['weekday'] === null || isInteger(value['weekday'], 1, 7)) &&

@@ -5,7 +5,7 @@ import { isGroupResponse, isGroupResponseList, isGroupMemberResponse, isGroupMem
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const timestamp = '2026-12-01T10:00:00Z';
 const group: GroupResponse = {
-  id, type: 'study', description: null, max_members: 4, member_count: 1,
+  id, type: 'study', description: null, max_members: 4, member_count: 1, is_member: false,
   course_code: null, course_name: 'Algorithms', academic_goal: 'pass', weekday: 1,
   start_time: '16:00:00', end_time: '19:00:00', created_by: id,
   language: null, offered_level: null, desired_level: null,
@@ -22,7 +22,7 @@ describe('group response validation', () => {
   });
 
   it.each([null, [], {}, { ...group, id: 'invalid' }, { ...group, type: 'other' },
-    { ...group, max_members: 1 }, { ...group, member_count: -1 },
+    { ...group, is_member: undefined }, { ...group, max_members: 1 }, { ...group, member_count: -1 },
     { ...group, weekday: 8 }, { ...group, start_time: '25:00:00' },
     { ...group, description: undefined }, { ...group, updated_at: 'invalid' },
   ])('rejects invalid group %j', (value) => {

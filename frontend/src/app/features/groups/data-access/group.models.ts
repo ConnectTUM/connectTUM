@@ -37,6 +37,7 @@ export interface GroupResponse {
   description: string | null;
   max_members: number;
   member_count: number;
+  is_member: boolean;
   course_code: string | null;
   course_name: string | null;
   academic_goal: string | null;

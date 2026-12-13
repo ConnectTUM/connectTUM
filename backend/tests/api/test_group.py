@@ -154,6 +154,7 @@ def test_create_study_group(client, session, user):
     assert data["end_time"] == "19:00:00"
     assert data["max_members"] == 5
     assert data["member_count"] == 1
+    assert data["is_member"] is True
     assert data["created_by"] == str(user.id)
 
     added = [c.args[0] for c in session.add.call_args_list]
@@ -368,12 +369,13 @@ def test_leave_group_not_member(client, session, group):
 
 
 def test_get_group_includes_member_count(client, session, group):
-    session.scalar.return_value = 2
+    session.scalar.side_effect = [True, 2]
 
     response = client.get(f"/api/v1/groups/{group.id}", headers=HEADERS)
 
     assert response.status_code == 200, response.text
     assert response.json()["member_count"] == 2
+    assert response.json()["is_member"] is True
 
 
 def test_get_unknown_group(client):
@@ -390,7 +392,7 @@ def test_search_route_is_not_swallowed_by_group_id(client, session):
 
 
 def test_search_returns_groups_with_member_count(client, session, group):
-    session.execute = AsyncMock(return_value=MagicMock(all=lambda: [(group, 2)]))
+    session.execute = AsyncMock(return_value=MagicMock(all=lambda: [(group, 2, False)]))
 
     response = client.get("/api/v1/groups/search", params=SEARCH, headers=HEADERS)
 
@@ -499,7 +501,7 @@ def test_group_onboarding_does_not_replace_authentication(client, session, db, u
 
 
 def test_browse_returns_groups(client, session, group):
-    session.execute.return_value = MagicMock(all=lambda: [(group, 2)])
+    session.execute.return_value = MagicMock(all=lambda: [(group, 2, False)])
     response = client.get("/api/v1/groups", headers=HEADERS)
     assert response.status_code == 200, response.text
     [result] = response.json()

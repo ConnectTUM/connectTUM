@@ -69,7 +69,7 @@ async def search_groups(
     response_model=GroupResponse,
 )
 async def get_group(group_id: UUID, current_user: CurrentUser, session: DbSession):
-    return await group_service.get_group(session, group_id)
+    return await group_service.get_group(session, group_id, current_user.id)
 
 
 @router.get(

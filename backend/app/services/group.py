@@ -36,9 +36,12 @@ def slot_covers(
     return group_start <= wanted_start and group_end >= wanted_end
 
 
-def _to_response(group: Group, member_count: int) -> GroupResponse:
+def _to_response(group: Group, member_count: int, is_member: bool) -> GroupResponse:
     return GroupResponse.model_validate(group).model_copy(
-        update={"member_count": member_count}
+        update={
+            "member_count": member_count,
+            "is_member": is_member,
+        }
     )
 
 
@@ -84,7 +87,7 @@ async def create_study_group(
     )  # adds creator to group
     await session.commit()  # writes to DB, irreversible
     await session.refresh(group)
-    return _to_response(group, member_count=1)
+    return _to_response(group, 1, True)
 
 
 async def browse_groups(
@@ -94,10 +97,11 @@ async def browse_groups(
     already_member = exists().where(
         GroupMember.group_id == Group.id, GroupMember.user_id == user_id
     )
-    stmt = select(Group, member_count.label("member_count")).where(
+    stmt = select(
+        Group, member_count.label("member_count"), already_member.label("is_member")
+    ).where(
         Group.type == params.type,
-        member_count < Group.max_members,
-        ~already_member,
+        or_(member_count < Group.max_members, already_member),
     )
     if params.course is not None:
         key = normalize_course(params.course)
@@ -124,7 +128,7 @@ async def browse_groups(
         .offset(params.offset)
     )
     rows = (await session.execute(stmt)).all()
-    return [_to_response(group, count) for group, count in rows]
+    return [_to_response(group, count, member) for group, count, member in rows]
 
 
 async def search_study_groups(
@@ -138,7 +142,9 @@ async def search_study_groups(
     slot_length = Group.end_time - Group.start_time
     free_seats = Group.max_members - member_count
     stmt = (
-        select(Group, member_count.label("member_count"))
+        select(
+            Group, member_count.label("member_count"), already_member.label("is_member")
+        )
         .where(
             Group.type == GroupType.STUDY,
             or_(
@@ -149,23 +155,31 @@ async def search_study_groups(
             Group.weekday == int(params.weekday),
             Group.start_time <= params.available_from,
             Group.end_time >= params.available_until,
-            member_count < Group.max_members,
-            ~already_member,
+            or_(member_count < Group.max_members, already_member),
         )
         .order_by(slot_length.asc(), free_seats.asc(), Group.created_at.desc())
         .limit(MAX_SEARCH_RESULTS)
     )
     rows = (await session.execute(stmt)).all()
-    return [_to_response(group, count) for group, count in rows]
+    return [_to_response(group, count, member) for group, count, member in rows]
 
 
-async def get_group(session: AsyncSession, group_id: UUID) -> GroupResponse:
+async def get_group(
+    session: AsyncSession, group_id: UUID, user_id: UUID
+) -> GroupResponse:
     group = await session.get(Group, group_id)
     if group is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Group not found"
         )
-    return _to_response(group, await _count_members(session, group_id))
+    member = await session.scalar(
+        select(
+            exists().where(
+                GroupMember.group_id == group_id, GroupMember.user_id == user_id
+            )
+        )
+    )
+    return _to_response(group, await _count_members(session, group_id), bool(member))
 
 
 async def get_group_members(session: AsyncSession, group_id: UUID) -> list[GroupMember]:

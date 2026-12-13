@@ -8,7 +8,7 @@ import { StudyGroupCard } from './study-group-card';
 const group: GroupResponse = {
   id: 'group-1', type: 'study', course_name: 'Linear Algebra', course_code: 'MA1001',
   academic_goal: 'good_grades', weekday: 1, start_time: '16:00:00', end_time: '18:00:00',
-  member_count: 2, max_members: 5, description: 'Weekly exercises', created_by: null,
+  member_count: 2, is_member: false, max_members: 5, description: 'Weekly exercises', created_by: null,
   language: null, offered_level: null, desired_level: null,
   created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z'
 };
@@ -56,6 +56,13 @@ describe('StudyGroupCard', () => {
     fixture.detectChanges();
     expect(buttons()[1].disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Full');
+  });
+
+  it.each([null, 'creator-id'])('keeps details but hides join for members (created by: %s)', (created_by) => {
+    fixture.componentRef.setInput('group', { ...group, is_member: true, created_by });
+    fixture.detectChanges();
+    expect(buttons().length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.membership-badge').textContent).toContain('Joined');
   });
 
   it('handles missing optional information', () => {

@@ -1,6 +1,23 @@
-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--app-space-3); }
-label { display: grid; gap: var(--app-space-2); min-width: 0; }
-input, select, textarea { width: 100%; min-width: 0; box-sizing: border-box; }
-select, textarea { font: inherit; color: var(--app-color-text); background: var(--app-color-surface); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-md); padding: var(--app-space-2); }
-.times { display: grid; gap: var(--app-space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
-p { margin: 0; }
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--app-space-4);
+}
+label { display: grid; gap: var(--app-space-2); min-width: 0; align-content: start; font-weight: var(--app-font-weight-medium); }
+input, select, textarea { width: 100%; min-width: 0; box-sizing: border-box; font-weight: normal; }
+input, select, button { min-height: 2.75rem; }
+select, textarea { font: inherit; font-weight: normal; color: var(--app-color-text); background: var(--app-color-surface); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-md); padding: var(--app-space-2); }
+textarea { resize: vertical; }
+select:focus-visible, textarea:focus-visible { outline: 2px solid var(--app-color-primary); outline-offset: 2px; }
+.wide, .times, p, button { grid-column: 1 / -1; }
+.times { display: grid; gap: var(--app-space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+p { margin: 0; color: var(--app-color-warning-text); background: var(--app-color-warning-surface); padding: var(--app-space-3); border-radius: var(--app-radius-md); }
+button { justify-self: end; }
+@media (max-width: 639px) {
+  fieldset { grid-template-columns: minmax(0, 1fr); gap: var(--app-space-3); }
+  button { width: 100%; }
+}

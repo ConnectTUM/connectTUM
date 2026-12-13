@@ -6,7 +6,7 @@ import { GroupResponse } from '../../groups/data-access/group.models';
 import { StudyGroupSearchService, StudySearchCriteria } from './study-group-search.service';
 
 const group: GroupResponse = {
-  id: 'group-1', type: 'study', description: null, max_members: 5, member_count: 2,
+  id: 'group-1', type: 'study', description: null, max_members: 5, member_count: 2, is_member: false,
   course_code: null, course_name: 'Algebra', academic_goal: 'pass', weekday: 1,
   start_time: '10:00:00', end_time: '12:00:00', created_by: null, language: null,
   offered_level: null, desired_level: null, created_at: '2026-12-01T00:00:00Z',

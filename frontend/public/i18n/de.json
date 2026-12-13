@@ -217,6 +217,7 @@
       "7": "Sonntag"
     },
     "searchForm": {
+      "coursePlaceholder": "z. B. Lineare Algebra oder IN0001",
       "title": "Lerngruppe finden",
       "course": "Kursname oder Kursnummer",
       "chooseGoal": "Lernziel auswählen",
@@ -242,17 +243,25 @@
       "title": "Gruppen entdecken",
       "any": "Alle",
       "apply": "Filter anwenden",
-      "count": "Verfügbare Gruppen ({{count}} angezeigt)",
+      "count": "Lerngruppen ({{count}} angezeigt)",
       "empty": "Keine verfügbaren Gruppen gefunden. Ändere die Filter.",
       "error": "Gruppen konnten nicht geladen werden. Bitte versuche es erneut.",
-      "more": "Mehr laden"
+      "more": "Mehr laden",
+      "mode": "Suchmodus",
+      "filters": "Filter",
+      "placeholder": "Nach Kursname oder Kursnummer suchen",
+      "clear": "Filter zurücksetzen",
+      "available": "Lerngruppen",
+      "shown": "{{count}} angezeigt",
+      "noGroups": "Es gibt noch keine verfügbaren Lerngruppen. Du kannst eine erstellen."
     },
     "membership": {
       "joined": "Du bist der Lerngruppe beigetreten.",
       "alreadyMember": "Du bist bereits Mitglied dieser Gruppe.",
       "full": "Diese Gruppe ist voll.",
       "error": "Die Mitgliedschaft konnte nicht bestätigt werden. Aktualisiere die Suche vor einem erneuten Versuch.",
-      "detailsError": "Gruppendetails konnten nicht geladen werden."
+      "detailsError": "Gruppendetails konnten nicht geladen werden.",
+      "member": "Beigetreten"
     },
     "creation": {
       "title": "Lerngruppe erstellen",

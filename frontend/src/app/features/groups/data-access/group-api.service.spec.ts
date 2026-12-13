@@ -15,7 +15,7 @@ const create: StudyGroupCreate = {
   start_time: '16:00:00', end_time: '19:00:00', max_members: 4,
 };
 const group: GroupResponse = {
-  ...create, id, description: null, course_code: null, member_count: 1,
+  ...create, id, description: null, course_code: null, member_count: 1, is_member: false,
   created_by: id, language: null, offered_level: null, desired_level: null,
   created_at: timestamp, updated_at: timestamp,
 };

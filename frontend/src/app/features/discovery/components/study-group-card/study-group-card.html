@@ -1,17 +1,22 @@
-<article class="group-card" *transloco="let t">
-  <header>
+<article class="group-card" [class.detail-card]="expanded()" *transloco="let t">
+  <header class="card-header">
+    <div class="card-title">
     <h2>{{ group().course_name || t('studyGroups.unnamedCourse') }}</h2>
     @if (group().course_code; as code) {
       <p class="course-code">{{ code }}</p>
+    }
+    </div>
+    @if (group().is_member) {
+      <span class="membership-badge"><i class="pi pi-check" aria-hidden="true"></i> {{ t('studyGroups.membership.member') }}</span>
     }
   </header>
   <dl class="metadata">
     <div>
       <dt>{{ t('studyGroups.goal') }}</dt>
-      <dd>{{ t(goalKey()) }}</dd>
+      <dd><span class="goal-badge">{{ t(goalKey()) }}</span></dd>
     </div>
     <div>
-      <dt>{{ t('studyGroups.schedule') }}</dt>
+      <dt><i class="pi pi-calendar" aria-hidden="true"></i> {{ t('studyGroups.schedule') }}</dt>
       <dd>
         @if (group().start_time; as start) {
           @if (group().end_time; as end) {
@@ -25,10 +30,11 @@
       </dd>
     </div>
     <div>
-      <dt>{{ t('studyGroups.members') }}</dt>
+      <dt><i class="pi pi-users" aria-hidden="true"></i> {{ t('studyGroups.members') }}</dt>
       <dd>{{ group().member_count }} / {{ group().max_members }}
         @if (full()) { · {{ t('studyGroups.full') }} }
       </dd>
+      <div class="capacity-track" aria-hidden="true"><span [style.width.%]="full() ? 100 : group().member_count / group().max_members * 100"></span></div>
     </div>
   </dl>
   @if (group().description; as description) {
@@ -39,8 +45,10 @@
     <button pButton type="button" severity="secondary" [outlined]="true"
       [disabled]="detailsDisabled()" (click)="viewDetails.emit(group().id)">{{ t('studyGroups.details') }}</button>
     }
+    @if (!group().is_member) {
     <button pButton type="button" [loading]="joining()"
       [disabled]="full() || joinDisabled() || joining()"
       (click)="requestJoin()">{{ t('groups.join') }}</button>
+    }
   </footer>
 </article>

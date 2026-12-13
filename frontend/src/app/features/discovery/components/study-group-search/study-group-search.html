@@ -1,10 +1,11 @@
 <section class="search-panel" *transloco="let t">
-  <h2>{{ t('studyGroups.searchForm.title') }}</h2>
+  <h2><i class="pi pi-search" aria-hidden="true"></i>{{ t('studyGroups.searchForm.title') }}</h2>
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <fieldset [disabled]="busy()">
+      <div class="criteria-fields">
       <div class="field">
         <label for="study-search-course">{{ t('studyGroups.searchForm.course') }}</label>
-        <input pInputText id="study-search-course" formControlName="course" maxlength="150" required />
+        <input pInputText id="study-search-course" formControlName="course" maxlength="150" [placeholder]="t('studyGroups.searchForm.coursePlaceholder')" required />
       </div>
       <div class="field">
         <label for="study-search-goal">{{ t('studyGroups.goal') }}</label>
@@ -15,9 +16,10 @@
           }
         </select>
       </div>
+      </div>
       <fieldset formArrayName="slots" class="slots">
         <legend>{{ t('studyGroups.searchForm.availability') }}</legend>
-        <p>{{ t('studyGroups.searchForm.hint') }}</p>
+        <div class="slot-list" #slotList>
         @for (slot of form.controls.slots.controls; track slot; let i = $index) {
           <fieldset [formGroupName]="i" class="slot">
             <legend>{{ t('studyGroups.searchForm.slot') }} {{ i + 1 }}</legend>
@@ -47,12 +49,13 @@
             }
           </fieldset>
         }
-        <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="form.controls.slots.length >= maxSlots || busy()" (click)="addSlot()">{{ t('studyGroups.searchForm.add') }}</button>
+        </div>
+        <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="form.controls.slots.length >= maxSlots || busy()" (click)="addSlot()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.searchForm.add') }}</button>
       </fieldset>
     </fieldset>
     @if (form.touched && form.invalid) {
       <p role="alert">{{ t('studyGroups.searchForm.invalid') }}</p>
     }
-    <button pButton type="submit" [disabled]="busy()" [attr.aria-busy]="busy()">{{ t(busy() ? 'common.loading' : 'studyGroups.searchForm.submit') }}</button>
+    <button pButton type="submit" [disabled]="busy()" [attr.aria-busy]="busy()"><i class="pi pi-search" aria-hidden="true"></i>{{ t(busy() ? 'common.loading' : 'studyGroups.searchForm.submit') }}</button>
   </form>
 </section>

@@ -217,6 +217,7 @@
       "7": "Sunday"
     },
     "searchForm": {
+      "coursePlaceholder": "e.g. Linear Algebra or IN0001",
       "title": "Find a study group",
       "course": "Course name or code",
       "chooseGoal": "Choose an academic goal",
@@ -242,17 +243,25 @@
       "title": "Browse groups",
       "any": "Any",
       "apply": "Apply filters",
-      "count": "Available groups ({{count}} shown)",
+      "count": "Study groups ({{count}} shown)",
       "empty": "No available groups found. Try changing the filters.",
       "error": "Unable to load groups. Please try again.",
-      "more": "Load more"
+      "more": "Load more",
+      "mode": "Discovery mode",
+      "filters": "Filters",
+      "placeholder": "Search by course name or code",
+      "clear": "Clear filters",
+      "available": "Study groups",
+      "shown": "{{count}} shown",
+      "noGroups": "There are no available study groups yet. You can create one."
     },
     "membership": {
       "joined": "You joined the study group.",
       "alreadyMember": "You are already a member of this group.",
       "full": "This group is full.",
       "error": "Unable to confirm membership. Refresh discovery before trying again.",
-      "detailsError": "Unable to load group details."
+      "detailsError": "Unable to load group details.",
+      "member": "Joined"
     },
     "creation": {
       "title": "Create study group",

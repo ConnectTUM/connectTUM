@@ -44,16 +44,15 @@ describe('StudyGroups', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display the page title and description', () => {
+  it('should retain the accessible page title and creation action', () => {
     const element: HTMLElement = fixture.nativeElement;
 
     expect(element.querySelector('h1')?.textContent?.trim())
       .toBe('Study Groups');
 
-    expect(element.querySelector('p')?.textContent?.trim())
-      .toBe(
-        'Discover study groups and learn together with fellow TUM students.'
-      );
+    expect(element.querySelector('.header-action button')?.textContent?.trim())
+      .toBe('Create study group');
+    expect(element.querySelector('.discovery-header p')).toBeNull();
   });
 
   function requestSearch(): void {
@@ -108,7 +107,7 @@ describe('StudyGroups browsing variant', () => {
     fixture.detectChanges();
     expect(browseGroups).toHaveBeenCalledExactlyOnceWith({ course: undefined, academic_goal: undefined, weekday: undefined, limit: 20, offset: 0 });
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.textContent).toContain('No available groups found');
+    expect(root.textContent).toContain('There are no available study groups yet');
     root.querySelectorAll<HTMLButtonElement>('.mode-actions button')[1].click();
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.directive(StudyGroupSearch))).not.toBeNull();
@@ -125,7 +124,7 @@ describe('StudyGroups membership', () => {
   const group: GroupResponse = {
     id: 'group-1', type: 'study', course_name: 'Algebra', course_code: null,
     academic_goal: 'pass', weekday: 1, start_time: '10:00:00', end_time: '12:00:00',
-    member_count: 1, max_members: 5, description: 'Exercises', created_by: null,
+    member_count: 1, is_member: false, max_members: 5, description: 'Exercises', created_by: null,
     language: null, offered_level: null, desired_level: null,
     created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
   };
@@ -195,7 +194,7 @@ describe('StudyGroups membership', () => {
 describe('StudyGroups creation', () => {
   const payload = { type: 'study', course_name: 'Algebra', academic_goal: 'pass', weekday: 1, start_time: '10:00', end_time: '12:00', max_members: 4 } as const;
   const criteria: StudySearchCriteria = { course: 'Algebra', academic_goal: 'pass', slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
-  const group: GroupResponse = { ...payload, id: 'group-1', course_code: null, description: null, member_count: 1, created_by: null, language: null, offered_level: null, desired_level: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' };
+  const group: GroupResponse = { ...payload, id: 'group-1', course_code: null, description: null, member_count: 1, is_member: false, created_by: null, language: null, offered_level: null, desired_level: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' };
   const createStudyGroup = vi.fn<GroupApiService['createStudyGroup']>();
   const search = vi.fn<StudyGroupSearchService['search']>();
   let page: StudyGroups;
