@@ -311,5 +311,53 @@
       "online": "Online",
       "hybrid": "Hybrid"
     }
+  },
+  "matching": {
+    "page": {
+      "title": "Lernpartner-Matching",
+      "stop": "Matching stoppen",
+      "resume": "Matching fortsetzen",
+      "edit": "Präferenzen bearbeiten",
+      "refresh": "Status aktualisieren",
+      "editWarning": "Geänderte Präferenzen führen zur Aufhebung des offenen Vorschlags.",
+      "status": {
+        "inactive": "Matching inaktiv",
+        "searching": "Lernpartnersuche läuft",
+        "proposal_pending": "Matching-Vorschlag verfügbar",
+        "suspended": "Matching pausiert",
+        "completed": "Matching abgeschlossen"
+      },
+      "description": {
+        "inactive": "Lege deine Präferenzen fest, um das Matching zu starten.",
+        "searching": "Wir suchen auch nach deiner Abmeldung weiter nach passenden Lernpartnern.",
+        "proposal_pending": "Ein passender Lernpartner wurde gefunden. Beide müssen zustimmen, bevor eine Gruppe erstellt wird.",
+        "suspended": "Setze das Matching mit deinen gespeicherten Präferenzen fort oder ändere sie.",
+        "completed": "Dein Matching ist abgeschlossen. Du kannst eine neue Suche starten."
+      },
+      "errors": {
+        "load": "Der Matching-Status konnte nicht geladen werden. Aktualisiere den Status.",
+        "mutation": "Das Ergebnis konnte nicht bestätigt werden. Aktualisiere den Status vor einer weiteren Aktion."
+      }
+    },
+    "form": {
+      "title": "Matching-Präferenzen",
+      "formats": "Akzeptierte Treffformate",
+      "campuses": "Akzeptierte Standorte",
+      "capacity": "Gruppengröße (Personen)",
+      "duration": "Treffdauer (Minuten)",
+      "minimum": "Minimum",
+      "maximum": "Maximum",
+      "invalid": "Vervollständige alle Präferenzen, wähle Standorte für Treffen vor Ort und prüfe die Bereiche und eindeutigen Zeitfenster.",
+      "consent": "Das Matching läuft nach der Abmeldung weiter. Du kannst es jederzeit beenden. Eine Gruppe wird erst erstellt, wenn beide Lernpartner zustimmen.",
+      "save": "Präferenzen speichern und Matching starten",
+      "start": "Matching starten"
+    },
+    "campuses": {
+      "munich": "München",
+      "garching": "Garching",
+      "weihenstephan": "Weihenstephan",
+      "straubing": "Straubing",
+      "heilbronn": "Heilbronn"
+    }
   }
 }

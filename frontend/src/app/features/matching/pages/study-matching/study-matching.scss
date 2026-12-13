@@ -1,0 +1,6 @@
+:host { display: block; min-width: 0; }
+.matching-page { display: grid; gap: var(--app-space-4); }
+h1, h2, p { margin: 0; }
+.status-panel { display: grid; gap: var(--app-space-3); padding: var(--app-space-5); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-xl); background: var(--app-color-surface); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--app-space-2); }
+button { min-height: 2.75rem; justify-self: start; }

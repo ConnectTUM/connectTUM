@@ -58,6 +58,12 @@ export const routes: Routes = [
         .then(m => m.AppShell),
     children: [
       {
+        path: 'discover/study/matching',
+        canActivate: [authGuard, profileRequiredGuard],
+        data: { access: 'authenticated', profileRequired: true, titleKey: 'matching.page.title' },
+        loadComponent: () => import('./features/matching/pages/study-matching/study-matching').then(m => m.StudyMatching)
+      },
+      {
         path: 'discover/study',
         canActivate: [authGuard, profileRequiredGuard],
         data: {

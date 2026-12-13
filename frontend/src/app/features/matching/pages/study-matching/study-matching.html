@@ -1,0 +1,33 @@
+<section *transloco="let t" class="matching-page">
+  <h1>{{ t('matching.page.title') }}</h1>
+  @if (error(); as failure) {
+    <div role="alert" class="status-panel">
+      <p>{{ t('matching.page.errors.' + failure) }}</p>
+      <button pButton type="button" [disabled]="busy()" (click)="refresh()">{{ t('matching.page.refresh') }}</button>
+    </div>
+  } @else if (state(); as current) {
+    <section class="status-panel" aria-live="polite">
+      <h2>{{ t('matching.page.status.' + current.status) }}</h2>
+      <p>{{ t('matching.page.description.' + current.status) }}</p>
+      @if (current.preferences; as preferences) { <p>{{ preferences.course }}</p> }
+      <div class="actions">
+        @if (current.status === 'searching' || current.status === 'proposal_pending' || current.status === 'suspended') {
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="stop()">{{ t('matching.page.stop') }}</button>
+        }
+        @if (current.status === 'suspended') {
+          <button pButton type="button" [disabled]="busy()" (click)="resume()">{{ t('matching.page.resume') }}</button>
+        }
+        @if (current.status === 'searching' || current.status === 'suspended' || current.status === 'proposal_pending') {
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="editing.set(!editing())">{{ t(editing() ? 'common.cancel' : 'matching.page.edit') }}</button>
+        }
+        <button pButton type="button" severity="secondary" [text]="true" [disabled]="busy()" (click)="refresh()">{{ t('matching.page.refresh') }}</button>
+      </div>
+    </section>
+    @if (editing() || current.status === 'inactive' || current.status === 'completed') {
+      @if (current.status === 'proposal_pending') { <p>{{ t('matching.page.editWarning') }}</p> }
+      <app-matching-preferences [initialPreferences]="current.preferences" [busy]="busy()" (preferencesSubmitted)="save($event)" />
+    }
+  } @else {
+    <p role="status">{{ t('common.loading') }}</p>
+  }
+</section>

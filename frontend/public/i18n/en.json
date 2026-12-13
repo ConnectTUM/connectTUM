@@ -311,5 +311,53 @@
       "online": "Online",
       "hybrid": "Hybrid"
     }
+  },
+  "matching": {
+    "page": {
+      "title": "Study partner matching",
+      "stop": "Stop matching",
+      "resume": "Resume matching",
+      "edit": "Edit preferences",
+      "refresh": "Refresh status",
+      "editWarning": "Changing preferences cancels the pending proposal.",
+      "status": {
+        "inactive": "Matching inactive",
+        "searching": "Searching for a partner",
+        "proposal_pending": "Match proposal available",
+        "suspended": "Matching suspended",
+        "completed": "Matching completed"
+      },
+      "description": {
+        "inactive": "Set your preferences to start matching.",
+        "searching": "We continue looking for a compatible partner even when you sign out.",
+        "proposal_pending": "A compatible partner has been found. Both partners must accept before a group is created.",
+        "suspended": "Resume matching with your saved preferences or update them.",
+        "completed": "Your match is complete. You can start a new search."
+      },
+      "errors": {
+        "load": "Could not load matching status. Refresh to try again.",
+        "mutation": "The outcome could not be confirmed. Refresh your status before trying another action."
+      }
+    },
+    "form": {
+      "title": "Matching preferences",
+      "formats": "Acceptable meeting formats",
+      "campuses": "Acceptable campuses",
+      "capacity": "Group capacity (people)",
+      "duration": "Session duration (minutes)",
+      "minimum": "Minimum",
+      "maximum": "Maximum",
+      "invalid": "Complete all preferences, select campuses for physical meetings, and check ranges and unique availability slots.",
+      "consent": "Matching continues after you sign out. You can stop matching at any time. A group is created only after both partners accept.",
+      "save": "Save preferences and match",
+      "start": "Start matching"
+    },
+    "campuses": {
+      "munich": "Munich",
+      "garching": "Garching",
+      "weihenstephan": "Weihenstephan",
+      "straubing": "Straubing",
+      "heilbronn": "Heilbronn"
+    }
   }
 }
