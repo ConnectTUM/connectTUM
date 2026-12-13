@@ -14,6 +14,7 @@ import { StudyGroupCard } from '../../components/study-group-card/study-group-ca
 import { StudyGroupSearch } from '../../components/study-group-search/study-group-search';
 import { StudyGroupSearchService, StudySearchCriteria } from '../../data-access/study-group-search.service';
 
+import { StudyDiscoveryVariantService } from '../../data-access/study-discovery-variant.service';
 import { StudyGroupCreateForm } from '../../components/study-group-create/study-group-create';
 
 type SearchState =
@@ -27,8 +28,11 @@ type SearchState =
   templateUrl: './study-groups.html',
 })
 export class StudyGroups implements OnInit {
-  protected readonly browsingEnabled = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('variant') === 'browse-and-search';
-  protected readonly mode = signal<'browse' | 'search'>(this.browsingEnabled ? 'browse' : 'search');
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly variants = inject(StudyDiscoveryVariantService);
+  protected readonly browsingEnabled = signal(this.variants.resolve(this.route?.snapshot.queryParamMap.get('variant')) === 'browse-and-search');
+  protected readonly mode = signal<'browse' | 'search'>(this.browsingEnabled() ? 'browse' : 'search');
+  private pendingVariant?: boolean;
   protected readonly goals: readonly AcademicGoal[] = ['pass', 'good_grades', 'get_help', 'study_and_socialize'];
   protected readonly weekdays: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
   protected course = '';
@@ -41,7 +45,27 @@ export class StudyGroups implements OnInit {
   private accumulated: GroupResponse[] = [];
 
   ngOnInit(): void {
-    if (this.browsingEnabled) this.applyFilters();
+    if (this.browsingEnabled()) this.applyFilters();
+    this.route?.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.pendingVariant = this.variants.resolve(params.get('variant')) === 'browse-and-search';
+      this.applyPendingVariant();
+    });
+  }
+
+  private applyPendingVariant(): void {
+    if (this.pendingVariant === undefined || this.joiningId() || this.creating()) return;
+    const enabled = this.pendingVariant;
+    this.pendingVariant = undefined;
+    if (enabled === this.browsingEnabled()) return;
+    this.browsingEnabled.set(enabled);
+    this.closeCreate();
+    this.closeDetails();
+    this.request?.unsubscribe();
+    this.lastCriteria = undefined;
+    this.notice.set(null);
+    this.mode.set(enabled ? 'browse' : 'search');
+    this.state.set({ status: 'idle' });
+    if (enabled) this.applyFilters();
   }
 
   protected readonly createOpen = signal(false);
@@ -72,10 +96,12 @@ export class StudyGroups implements OnInit {
           this.closeCreate();
           this.notice.set({ key: 'studyGroups.creation.created', error: false });
           this.refreshDiscovery();
+          this.applyPendingVariant();
         },
         error: (error: unknown) => {
           this.creating.set(false);
           this.createError.set(error instanceof HttpErrorResponse && error.status === 422 ? 'rejected' : 'uncertain');
+          this.applyPendingVariant();
         },
       });
   }
@@ -142,6 +168,7 @@ export class StudyGroups implements OnInit {
     this.notice.set({ key: 'studyGroups.membership.' + key, error });
     this.closeDetails();
     this.refreshDiscovery();
+    this.applyPendingVariant();
   }
 
   private refreshDiscovery(): void {

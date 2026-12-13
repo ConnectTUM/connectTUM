@@ -3,14 +3,18 @@ import { StudyGroupCard } from "../../components/study-group-card/study-group-ca
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { GroupApiService } from '../../../groups/data-access/group-api.service';
 import { By } from '@angular/platform-browser';
-import { of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { StudyGroupSearch } from '../../components/study-group-search/study-group-search';
 import { StudyGroupSearchService, StudySearchCriteria } from '../../data-access/study-group-search.service';
 import { GroupResponse } from '../../../groups/data-access/group.models';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StudyGroups } from './study-groups';
 import { getTranslocoTestingModule } from '../../../../shared/testing/transloco-testing';
+
+const variantKey = 'connecttum.study-discovery-variant';
+beforeEach(() => sessionStorage.removeItem(variantKey));
+afterEach(() => sessionStorage.removeItem(variantKey));
 
 describe('StudyGroups', () => {
   const search = vi.fn<StudyGroupSearchService['search']>();
@@ -90,10 +94,11 @@ describe('StudyGroups', () => {
 describe('StudyGroups browsing variant', () => {
   it('loads available groups immediately and allows guided search', async () => {
     const browseGroups = vi.fn().mockReturnValue(of([]));
+    const params = new BehaviorSubject(convertToParamMap({ variant: 'browse-and-search' }));
     await TestBed.configureTestingModule({
       imports: [StudyGroups, getTranslocoTestingModule()],
       providers: [
-        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap({ variant: 'browse-and-search' }) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: params.value }, queryParamMap: params } },
         { provide: GroupApiService, useValue: { browseGroups } },
       ],
     }).compileComponents();
@@ -107,6 +112,12 @@ describe('StudyGroups browsing variant', () => {
     root.querySelectorAll<HTMLButtonElement>('.mode-actions button')[1].click();
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.directive(StudyGroupSearch))).not.toBeNull();
+    params.next(convertToParamMap({ variant: 'guided-search' }));
+    fixture.detectChanges();
+    expect(root.querySelector('.mode-actions')).toBeNull();
+    params.next(convertToParamMap({ variant: 'browse-and-search' }));
+    fixture.detectChanges();
+    expect(browseGroups).toHaveBeenCalledTimes(2);
   });
 });
 

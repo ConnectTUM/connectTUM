@@ -4,7 +4,7 @@
     <p>{{ t('pages.studyGroups.description') }}</p>
     <div><button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="openCreate()">{{ t('studyGroups.creation.title') }}</button></div>
   </header>
-  @if (browsingEnabled) {
+  @if (browsingEnabled()) {
     <div class="mode-actions">
       <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'browse'" [attr.aria-pressed]="mode() === 'browse'" (click)="selectMode('browse')">{{ t('studyGroups.browse.title') }}</button>
       <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'search'" [attr.aria-pressed]="mode() === 'search'" (click)="selectMode('search')">{{ t('studyGroups.searchForm.title') }}</button>
