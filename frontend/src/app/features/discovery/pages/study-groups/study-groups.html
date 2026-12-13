@@ -7,7 +7,7 @@
         <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'search'" [attr.aria-pressed]="mode() === 'search'" (click)="selectMode('search')">{{ t('studyGroups.searchForm.title') }}</button>
       </div>
     }
-    <div class="header-action"><button pButton type="button" [outlined]="true" [disabled]="joiningId() !== null || creating()" (click)="openCreate()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.creation.title') }}</button></div>
+    <div class="header-action" style="display: flex; flex-wrap: wrap; gap: var(--app-space-2)"><a pButton [outlined]="true" routerLink="/discover/study/matching"><i class="pi pi-users" aria-hidden="true"></i>{{ t('matching.discovery.action') }}</a><button pButton type="button" [outlined]="true" [disabled]="joiningId() !== null || creating()" (click)="openCreate()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.creation.title') }}</button></div>
   </header>
   @if (mode() === 'browse') {
     <form class="browse-filters" (ngSubmit)="applyFilters()">
@@ -61,7 +61,9 @@
             <div class="empty-state">
               <span class="empty-icon" aria-hidden="true"><i class="pi pi-search"></i></span>
               <p>{{ t(mode() === 'browse' ? (activeFilterCount() ? 'studyGroups.browse.empty' : 'studyGroups.browse.noGroups') : 'studyGroups.results.empty') }}</p>
+              <p>{{ t('matching.discovery.invitation') }}</p>
               <div class="empty-actions">
+                <a pButton routerLink="/discover/study/matching"><i class="pi pi-users" aria-hidden="true"></i>{{ t('matching.discovery.action') }}</a>
                 @if (mode() === 'browse' && activeFilterCount()) {
                   <button pButton type="button" [outlined]="true" [disabled]="joiningId() !== null || creating()" (click)="clearFilters()">{{ t('studyGroups.browse.clear') }}</button>
                 }

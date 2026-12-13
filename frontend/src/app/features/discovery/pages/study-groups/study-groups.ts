@@ -3,7 +3,7 @@ import { StudyGroupCreate, GroupBrowse, GroupResponse, Weekday } from '../../../
 import { HttpErrorResponse } from '@angular/common/http';
 import { DialogModule } from 'primeng/dialog';
 import { Component, DestroyRef, Injector, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { InputTextModule } from 'primeng/inputtext';
@@ -24,7 +24,7 @@ type SearchState =
   | { status: 'success'; groups: GroupResponse[] };
 
 @Component({
-  imports: [MultiSelectModule, StudyGroupCreateForm, DialogModule, TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
+  imports: [RouterLink, MultiSelectModule, StudyGroupCreateForm, DialogModule, TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
   selector: 'app-study-groups',
   styleUrl: './study-groups.scss',
   templateUrl: './study-groups.html',

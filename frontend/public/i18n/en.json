@@ -358,6 +358,32 @@
       "weihenstephan": "Weihenstephan",
       "straubing": "Straubing",
       "heilbronn": "Heilbronn"
+    },
+    "proposal": {
+      "title": "Study partner proposal",
+      "partner": "Study partner",
+      "course": "Course",
+      "deadline": "Response deadline (local time)",
+      "mine": "Your decision",
+      "theirs": "Partner decision",
+      "accept": "Accept",
+      "decline": "Decline",
+      "status": {
+        "pending": "Waiting for mutual acceptance.",
+        "completed": "Study group created.",
+        "declined": "Proposal declined.",
+        "expired": "Proposal expired.",
+        "cancelled": "Proposal cancelled."
+      },
+      "decision": {
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "declined": "Declined"
+      }
+    },
+    "discovery": {
+      "action": "Find a study partner",
+      "invitation": "No suitable group? Opt in to matching to find compatible study partners."
     }
   }
 }

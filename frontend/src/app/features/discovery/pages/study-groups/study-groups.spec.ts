@@ -1,3 +1,4 @@
+import { provideRouter } from "@angular/router";
 import { GroupResponse, StudyGroupCreate } from '../../../groups/data-access/group.models';
 import { HttpErrorResponse } from "@angular/common/http";
 import { StudyGroupCard } from "../../components/study-group-card/study-group-card";
@@ -26,7 +27,7 @@ describe('StudyGroups', () => {
     search.mockReset();
     search.mockReturnValue(of([]));
     await TestBed.configureTestingModule({
-      providers: [{ provide: StudyGroupSearchService, useValue: { search } }],
+      providers: [provideRouter([]), { provide: StudyGroupSearchService, useValue: { search } }],
       imports: [
         StudyGroups,
         getTranslocoTestingModule()
@@ -96,7 +97,7 @@ describe('StudyGroups browsing variant', () => {
     const params = new BehaviorSubject(convertToParamMap({ variant: 'browse-and-search' }));
     await TestBed.configureTestingModule({
       imports: [StudyGroups, getTranslocoTestingModule()],
-      providers: [
+      providers: [provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: params.value }, queryParamMap: params } },
         { provide: GroupApiService, useValue: { browseGroups } },
       ],
@@ -141,7 +142,7 @@ describe('StudyGroups membership', () => {
     getGroup.mockReset().mockReturnValue(of(group));
     await TestBed.configureTestingModule({
       imports: [StudyGroups, getTranslocoTestingModule()],
-      providers: [
+      providers: [provideRouter([]),
         { provide: GroupApiService, useValue: { joinGroup, getGroup } },
         { provide: StudyGroupSearchService, useValue: { search } },
       ],
@@ -201,7 +202,7 @@ describe('StudyGroups creation', () => {
   beforeEach(async () => {
     createStudyGroup.mockReset().mockReturnValue(of(group));
     search.mockReset().mockReturnValue(of([]));
-    await TestBed.configureTestingModule({ imports: [StudyGroups, getTranslocoTestingModule()], providers: [
+    await TestBed.configureTestingModule({ imports: [StudyGroups, getTranslocoTestingModule()], providers: [provideRouter([]),
       { provide: GroupApiService, useValue: { createStudyGroup } },
       { provide: StudyGroupSearchService, useValue: { search } },
     ] }).compileComponents();

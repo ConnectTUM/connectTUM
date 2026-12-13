@@ -358,6 +358,32 @@
       "weihenstephan": "Weihenstephan",
       "straubing": "Straubing",
       "heilbronn": "Heilbronn"
+    },
+    "proposal": {
+      "title": "Lernpartnervorschlag",
+      "partner": "Lernpartner",
+      "course": "Kurs",
+      "deadline": "Antwortfrist (Ortszeit)",
+      "mine": "Deine Entscheidung",
+      "theirs": "Entscheidung des Lernpartners",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "status": {
+        "pending": "Warte auf Zustimmung beider Partner.",
+        "completed": "Lerngruppe erstellt.",
+        "declined": "Vorschlag abgelehnt.",
+        "expired": "Vorschlag abgelaufen.",
+        "cancelled": "Vorschlag zurückgezogen."
+      },
+      "decision": {
+        "pending": "Ausstehend",
+        "accepted": "Angenommen",
+        "declined": "Abgelehnt"
+      }
+    },
+    "discovery": {
+      "action": "Lernpartner finden",
+      "invitation": "Keine passende Gruppe? Aktiviere das Matching, um passende Lernpartner zu finden."
     }
   }
 }
