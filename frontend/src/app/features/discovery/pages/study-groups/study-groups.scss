@@ -1,3 +1,10 @@
-:host {
-  display: block;
+:host { display: block; }
+.discovery { display: grid; gap: var(--app-space-6); }
+header h1, header p, .results h2, .results p { margin: 0; }
+header, .results { display: grid; gap: var(--app-space-3); }
+.results button { justify-self: start; }
+.group-grid {
+  display: grid;
+  gap: var(--app-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 }

@@ -231,6 +231,12 @@
       "add": "Weiteres Zeitfenster hinzufügen",
       "invalid": "Gib einen Kurs, ein Lernziel und gültige Zeiten für alle Zeitfenster ein.",
       "submit": "Lerngruppen suchen"
+    },
+    "results": {
+      "title": "Suchergebnisse ({{count}})",
+      "empty": "Keine passenden Lerngruppen gefunden. Passe deine Suchkriterien an.",
+      "error": "Die Suche ist fehlgeschlagen. Bitte versuche es erneut.",
+      "retry": "Erneut versuchen"
     }
   }
 }

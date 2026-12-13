@@ -14,6 +14,7 @@ export class StudyGroupCard {
   readonly group = input.required<GroupResponse>();
   readonly joining = input(false);
   readonly joinDisabled = input(false);
+  readonly detailsDisabled = input(false);
   readonly viewDetails = output<string>();
   readonly joinGroup = output<string>();
 
