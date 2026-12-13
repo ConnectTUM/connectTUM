@@ -2,7 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { defer, forkJoin, map, Observable } from 'rxjs';
 
 import { GroupApiService } from '../../groups/data-access/group-api.service';
-import { AcademicGoal, GroupResponse, Weekday } from '../../groups/data-access/group.models';
+import { Weekday, GroupResponse, StudyPreferenceFilters } from '../../groups/data-access/group.models';
+
+import { STUDY_OBJECTIVES, StudyObjective } from '../../groups/data-access/study-preferences.models';
 
 export interface StudySearchSlot {
   weekday: Weekday;
@@ -10,14 +12,13 @@ export interface StudySearchSlot {
   available_until: string;
 }
 
-export interface StudySearchCriteria {
+export interface StudySearchCriteria extends StudyPreferenceFilters {
   course: string;
-  academic_goal: AcademicGoal;
+  study_objectives: StudyObjective[];
   slots: readonly StudySearchSlot[];
 }
 
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const goals: readonly AcademicGoal[] = ['pass', 'good_grades', 'get_help', 'study_and_socialize'];
 
 @Injectable({ providedIn: 'root' })
 export class StudyGroupSearchService {
@@ -26,7 +27,7 @@ export class StudyGroupSearchService {
   search(criteria: StudySearchCriteria): Observable<GroupResponse[]> {
     return defer(() => {
       const course = criteria.course.trim();
-      if (!course || course.length > 150 || !goals.includes(criteria.academic_goal) || !criteria.slots.length) {
+      if (!course || course.length > 150 || !criteria.study_objectives.length || criteria.study_objectives.some(item => !STUDY_OBJECTIVES.includes(item)) || new Set(criteria.study_objectives).size !== criteria.study_objectives.length || !criteria.slots.length) {
         throw new Error('Invalid study search criteria');
       }
       const slots = new Map<string, StudySearchSlot>();
@@ -40,7 +41,11 @@ export class StudyGroupSearchService {
       }
       return forkJoin([...slots.values()].map(slot => this.api.searchStudyGroups({
         course,
-        academic_goal: criteria.academic_goal,
+        study_objectives: criteria.study_objectives,
+        ...(criteria.academic_ambition ? { academic_ambition: criteria.academic_ambition } : {}),
+        ...(criteria.collaboration_preference ? { collaboration_preference: criteria.collaboration_preference } : {}),
+        ...(criteria.meeting_format ? { meeting_format: criteria.meeting_format } : {}),
+        ...(criteria.campus && criteria.meeting_format !== 'online' ? { campus: criteria.campus } : {}),
         weekday: slot.weekday,
         available_from: slot.available_from,
         available_until: slot.available_until,

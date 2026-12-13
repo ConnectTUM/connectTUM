@@ -46,3 +46,20 @@ app-study-group-search { width: 100%; min-width: 0; }
 .empty-actions button { min-height: 2.75rem; }
 
 .dialog-error { margin: 0 0 var(--app-space-4); padding: var(--app-space-3); border-radius: var(--app-radius-md); background: var(--app-color-warning-surface); color: var(--app-color-warning-text); }
+
+
+
+p-multiselect { display: flex; width: 100%; min-width: 0; --p-multiselect-padding-y: 0.65rem; --p-multiselect-dropdown-color: var(--app-color-text); --p-multiselect-dropdown-width: 1.5rem; --p-multiselect-placeholder-color: var(--app-color-text); }
+.objective-chip { display: inline-block; max-width: 100%; white-space: normal; font-size: var(--app-font-size-sm); padding: 0.15rem 0.4rem; border-radius: var(--app-radius-md); background: var(--app-color-background); }
+
+.objective-field { display: grid; gap: var(--app-space-2); min-width: 0; }
+.filter-fields { align-items: start; }
+
+/* Match the objective selector to the adjacent native dropdowns. */
+:host ::ng-deep p-multiselect .p-multiselect-label,
+:host ::ng-deep p-multiselect .p-multiselect-label.p-placeholder,
+:host ::ng-deep p-multiselect .p-multiselect-dropdown,
+:host ::ng-deep p-multiselect .p-multiselect-dropdown svg {
+  color: var(--app-color-text);
+  opacity: 1;
+}

@@ -1,10 +1,25 @@
+import type {
+  AcademicAmbition,
+  CollaborationPreference,
+  MeetingFormat,
+  StudyObjective,
+  StudyPreferences,
+} from './study-preferences.models';
+
+export interface StudyPreferenceFilters {
+  study_objectives?: StudyObjective[];
+  academic_ambition?: AcademicAmbition;
+  collaboration_preference?: CollaborationPreference;
+  meeting_format?: MeetingFormat;
+  campus?: string;
+}
+
 export type GroupType = 'study' | 'language';
-export type AcademicGoal = 'pass' | 'good_grades' | 'get_help' | 'study_and_socialize';
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
-export interface StudyGroupSearch {
+export interface StudyGroupSearch extends StudyPreferenceFilters {
   course: string;
-  academic_goal: AcademicGoal;
+  study_objectives: StudyObjective[];
   weekday: Weekday;
   available_from: string;
   available_until: string;
@@ -19,17 +34,19 @@ export type GroupBrowse = Partial<Omit<StudyGroupSearch, 'available_from' | 'ava
   | { available_from?: never; available_until?: never }
 );
 
-export interface StudyGroupCreate {
+export type StudyGroupCreate = StudyPreferences & {
   type: 'study';
   course_name: string;
   course_code?: string | null;
-  academic_goal: AcademicGoal;
   weekday: Weekday;
   start_time: string;
   end_time: string;
   max_members: number;
   description?: string | null;
-}
+} & (
+  | { meeting_format: 'online'; campus?: null }
+  | { meeting_format: 'in_person' | 'hybrid'; campus: string }
+);
 
 export interface GroupResponse {
   id: string;
@@ -40,7 +57,11 @@ export interface GroupResponse {
   is_member: boolean;
   course_code: string | null;
   course_name: string | null;
-  academic_goal: string | null;
+  study_objectives: string[] | null;
+  academic_ambition: string | null;
+  collaboration_preference: string | null;
+  meeting_format: string | null;
+  campus: string | null;
   weekday: number | null;
   start_time: string | null;
   end_time: string | null;

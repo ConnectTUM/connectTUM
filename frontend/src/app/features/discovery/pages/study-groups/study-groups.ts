@@ -1,14 +1,16 @@
+import { StudyObjective, STUDY_OBJECTIVES, AcademicAmbition, ACADEMIC_AMBITIONS, CollaborationPreference, COLLABORATION_PREFERENCES, MeetingFormat, MEETING_FORMATS } from '../../../groups/data-access/study-preferences.models';
+import { StudyGroupCreate, GroupBrowse, GroupResponse, Weekday } from '../../../groups/data-access/group.models';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DialogModule } from 'primeng/dialog';
 import { Component, DestroyRef, Injector, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { InputTextModule } from 'primeng/inputtext';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
 import { Subscription } from 'rxjs';
-import { AcademicGoal, GroupBrowse, GroupResponse, StudyGroupCreate, Weekday } from '../../../groups/data-access/group.models';
 import { GroupApiService } from '../../../groups/data-access/group-api.service';
 import { StudyGroupCard } from '../../components/study-group-card/study-group-card';
 import { StudyGroupSearch } from '../../components/study-group-search/study-group-search';
@@ -22,7 +24,7 @@ type SearchState =
   | { status: 'success'; groups: GroupResponse[] };
 
 @Component({
-  imports: [StudyGroupCreateForm, DialogModule, TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
+  imports: [MultiSelectModule, StudyGroupCreateForm, DialogModule, TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
   selector: 'app-study-groups',
   styleUrl: './study-groups.scss',
   templateUrl: './study-groups.html',
@@ -33,10 +35,18 @@ export class StudyGroups implements OnInit {
   protected readonly browsingEnabled = signal(this.variants.resolve(this.route?.snapshot.queryParamMap.get('variant')) === 'browse-and-search');
   protected readonly mode = signal<'browse' | 'search'>(this.browsingEnabled() ? 'browse' : 'search');
   private pendingVariant?: boolean;
-  protected readonly goals: readonly AcademicGoal[] = ['pass', 'good_grades', 'get_help', 'study_and_socialize'];
+  protected readonly objectives = [...STUDY_OBJECTIVES];
+  protected readonly ACADEMIC_AMBITIONS = ACADEMIC_AMBITIONS;
+  protected readonly COLLABORATION_PREFERENCES = COLLABORATION_PREFERENCES;
+  protected readonly MEETING_FORMATS = MEETING_FORMATS;
+
   protected readonly weekdays: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
   protected course = '';
-  protected goal: AcademicGoal | '' = '';
+  protected objectivesSelected: StudyObjective[] = [];
+  protected academic_ambition: AcademicAmbition | '' = '';
+  protected collaboration_preference: CollaborationPreference | '' = '';
+  protected meeting_format: MeetingFormat | '' = '';
+  protected campus = '';
   protected weekday: Weekday | null = null;
   protected readonly more = signal(false);
   private readonly pageSize = 20;
@@ -48,7 +58,11 @@ export class StudyGroups implements OnInit {
   protected clearFilters(): void {
     if (this.joiningId() || this.creating()) return;
     this.course = '';
-    this.goal = '';
+    this.objectivesSelected = [];
+    this.academic_ambition = '';
+    this.collaboration_preference = '';
+    this.meeting_format = '';
+    this.campus = '';
     this.weekday = null;
     this.applyFilters();
   }
@@ -207,7 +221,7 @@ export class StudyGroups implements OnInit {
   protected applyFilters(): void {
     if (this.joiningId() || this.creating()) return;
     this.notice.set(null);
-    this.filters = { course: this.course.trim() || undefined, academic_goal: this.goal || undefined, weekday: this.weekday ?? undefined };
+    this.filters = { course: this.course.trim() || undefined, study_objectives: this.objectivesSelected.length ? [...this.objectivesSelected] : undefined, academic_ambition: this.academic_ambition || undefined, collaboration_preference: this.collaboration_preference || undefined, meeting_format: this.meeting_format || undefined, campus: this.meeting_format !== 'online' ? this.campus.trim() || undefined : undefined, weekday: this.weekday ?? undefined };
     this.appliedFilterCount.set(Object.values(this.filters).filter(value => value !== undefined).length);
     this.offset = 0;
     this.accumulated = [];

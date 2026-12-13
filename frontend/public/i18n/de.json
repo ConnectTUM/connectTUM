@@ -230,7 +230,7 @@
       "timeOrder": "Die Endzeit muss nach der Startzeit liegen.",
       "remove": "Zeitfenster entfernen",
       "add": "Weiteres Zeitfenster hinzufügen",
-      "invalid": "Gib einen Kurs, ein Lernziel und gültige Zeiten für alle Zeitfenster ein.",
+      "invalid": "Gib einen Kurs, mindestens ein Lernziel und gültige Zeiten für alle Zeitfenster ein.",
       "submit": "Lerngruppen suchen"
     },
     "results": {
@@ -273,6 +273,43 @@
       "created": "Lerngruppe erstellt. Du bist jetzt Mitglied.",
       "rejected": "Die Lerngruppe konnte nicht erstellt werden. Prüfe deine Eingaben und versuche es erneut.",
       "uncertain": "Es konnte nicht bestätigt werden, ob deine Gruppe erstellt wurde. Sende das Formular nicht erneut ab, um ein Duplikat zu vermeiden."
+    }
+  },
+  "studyPreferences": {
+    "objectivesLabel": "Lernziele",
+    "ambitionLabel": "Leistungsorientierung",
+    "collaborationLabel": "Bevorzugte Zusammenarbeit",
+    "meetingFormatLabel": "Treffformat",
+    "campusLabel": "Campus",
+    "chooseObjectives": "Wähle mindestens ein Lernziel aus",
+    "chooseAmbition": "Wähle eine Leistungsorientierung aus",
+    "chooseCollaboration": "Wähle eine Form der Zusammenarbeit aus",
+    "chooseMeetingFormat": "Wähle ein Treffformat aus",
+    "chooseCampus": "Wähle einen Campus aus",
+    "campusRequired": "Für Treffen vor Ort und hybride Treffen ist ein Campus erforderlich.",
+    "assignmentHint": "Arbeite bei Abgaben nur zusammen, wenn die Kursregeln dies erlauben.",
+    "objectives": {
+      "exam_preparation": "Prüfungsvorbereitung",
+      "lecture_review": "Vorlesungsnachbereitung",
+      "exercise_solving": "Aufgabenbearbeitung",
+      "assignment_collaboration": "Zusammenarbeit bei Abgaben",
+      "project_collaboration": "Projektzusammenarbeit",
+      "conceptual_understanding": "Vertiefung des Verständnisses"
+    },
+    "ambitions": {
+      "pass_oriented": "Bestehensorientiert",
+      "balanced": "Ausgewogen",
+      "high_achievement": "Leistungsorientiert"
+    },
+    "collaborationPreferences": {
+      "peer_collaboration": "Gemeinsam lernen",
+      "seeking_support": "Unterstützung erhalten",
+      "offering_support": "Unterstützung anbieten"
+    },
+    "meetingFormats": {
+      "in_person": "Vor Ort",
+      "online": "Online",
+      "hybrid": "Hybrid"
     }
   }
 }

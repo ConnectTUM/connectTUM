@@ -7,17 +7,20 @@
         <label for="study-search-course">{{ t('studyGroups.searchForm.course') }}</label>
         <input pInputText id="study-search-course" formControlName="course" maxlength="150" [placeholder]="t('studyGroups.searchForm.coursePlaceholder')" required />
       </div>
-      <div class="field">
-        <label for="study-search-goal">{{ t('studyGroups.goal') }}</label>
-        <select id="study-search-goal" formControlName="academic_goal" required>
-          <option value="">{{ t('studyGroups.searchForm.chooseGoal') }}</option>
-          @for (goal of goals; track goal) {
-            <option [value]="goal">{{ t('studyGroups.goals.' + goal) }}</option>
-          }
-        </select>
+      <div class="field"><label for="study-search-objectives">{{ t('studyPreferences.objectivesLabel') }}</label>
+        <p-multiselect inputId="study-search-objectives" formControlName="study_objectives" [options]="objectives" [placeholder]="t('studyGroups.browse.any')" display="chip" [maxSelectedLabels]="2" [filter]="false" [showToggleAll]="false" styleClass="w-full">
+          <ng-template #item let-item>{{ t('studyPreferences.objectives.' + item) }}</ng-template>
+          <ng-template #selecteditems let-items>
+            @if (items?.length) { @for (item of items; track item) { <span class="objective-chip">{{ t('studyPreferences.objectives.' + item) }}</span> } }
+          </ng-template>
+        </p-multiselect></div>
+<label>{{ t('studyPreferences.ambitionLabel') }}<select formControlName="academic_ambition"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of ACADEMIC_AMBITIONS; track item) { <option [value]="item">{{ t('studyPreferences.ambitions.' + item) }}</option> }</select></label>
+<label>{{ t('studyPreferences.collaborationLabel') }}<select formControlName="collaboration_preference"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of COLLABORATION_PREFERENCES; track item) { <option [value]="item">{{ t('studyPreferences.collaborationPreferences.' + item) }}</option> }</select></label>
+<label>{{ t('studyPreferences.meetingFormatLabel') }}<select formControlName="meeting_format"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of MEETING_FORMATS; track item) { <option [value]="item">{{ t('studyPreferences.meetingFormats.' + item) }}</option> }</select></label>
       </div>
-      </div>
-      <fieldset formArrayName="slots" class="slots">
+      <div class="availability-fields">
+@if (form.controls.meeting_format.value !== 'online') { <label>{{ t('studyPreferences.campusLabel') }}<input pInputText formControlName="campus" maxlength="50" /></label> }
+            <fieldset formArrayName="slots" class="slots">
         <legend>{{ t('studyGroups.searchForm.availability') }}</legend>
         <div class="slot-list" #slotList>
         @for (slot of form.controls.slots.controls; track slot; let i = $index) {
@@ -52,8 +55,9 @@
         </div>
         <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="form.controls.slots.length >= maxSlots || busy()" (click)="addSlot()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.searchForm.add') }}</button>
       </fieldset>
+      </div>
     </fieldset>
-    @if (form.touched && form.invalid) {
+    @if (submitted && form.invalid) {
       <p role="alert">{{ t('studyGroups.searchForm.invalid') }}</p>
     }
     <button pButton type="submit" [disabled]="busy()" [attr.aria-busy]="busy()"><i class="pi pi-search" aria-hidden="true"></i>{{ t(busy() ? 'common.loading' : 'studyGroups.searchForm.submit') }}</button>

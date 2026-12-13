@@ -7,7 +7,7 @@ import { StudyGroupCard } from './study-group-card';
 
 const group: GroupResponse = {
   id: 'group-1', type: 'study', course_name: 'Linear Algebra', course_code: 'MA1001',
-  academic_goal: 'good_grades', weekday: 1, start_time: '16:00:00', end_time: '18:00:00',
+  study_objectives: ['exam_preparation'], academic_ambition: 'balanced', collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null, weekday: 1, start_time: '16:00:00', end_time: '18:00:00',
   member_count: 2, is_member: false, max_members: 5, description: 'Weekly exercises', created_by: null,
   language: null, offered_level: null, desired_level: null,
   created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z'
@@ -28,7 +28,7 @@ describe('StudyGroupCard', () => {
 
   it('renders group information', () => {
     const text = fixture.nativeElement.textContent;
-    for (const value of ['Linear Algebra', 'MA1001', 'Good grades', 'Monday', '16:00–18:00', '2 / 5', 'Weekly exercises']) {
+    for (const value of ['Linear Algebra', 'MA1001', 'Exam preparation', 'Monday', '16:00–18:00', '2 / 5', 'Weekly exercises']) {
       expect(text).toContain(value);
     }
   });
@@ -67,7 +67,7 @@ describe('StudyGroupCard', () => {
 
   it('handles missing optional information', () => {
     fixture.componentRef.setInput('group', { ...group, course_name: null, course_code: null,
-      description: null, academic_goal: null, weekday: null, start_time: null, end_time: null });
+      description: null, study_objectives: null, weekday: null, start_time: null, end_time: null });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.description')).toBeNull();
     expect(fixture.nativeElement.querySelector('.course-code')).toBeNull();
@@ -79,6 +79,6 @@ describe('StudyGroupCard', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('Montag');
-    expect(fixture.nativeElement.textContent).toContain('Gute Noten');
+    expect(fixture.nativeElement.textContent).toContain('Prüfungsvorbereitung');
   });
 });

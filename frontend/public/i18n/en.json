@@ -230,7 +230,7 @@
       "timeOrder": "End time must be later than start time.",
       "remove": "Remove slot",
       "add": "Add another time slot",
-      "invalid": "Enter a course, goal and valid times for every slot.",
+      "invalid": "Enter a course, select at least one study objective and provide valid times for every slot.",
       "submit": "Search study groups"
     },
     "results": {
@@ -273,6 +273,43 @@
       "created": "Study group created. You are now a member.",
       "rejected": "Unable to create the study group. Check your entries and try again.",
       "uncertain": "We could not confirm whether your group was created. To avoid a duplicate, do not submit it again."
+    }
+  },
+  "studyPreferences": {
+    "objectivesLabel": "Study objectives",
+    "ambitionLabel": "Academic ambition",
+    "collaborationLabel": "Collaboration preference",
+    "meetingFormatLabel": "Meeting format",
+    "campusLabel": "Campus",
+    "chooseObjectives": "Select at least one study objective",
+    "chooseAmbition": "Select an academic ambition",
+    "chooseCollaboration": "Select a collaboration preference",
+    "chooseMeetingFormat": "Select a meeting format",
+    "chooseCampus": "Select a campus",
+    "campusRequired": "A campus is required for in-person and hybrid meetings.",
+    "assignmentHint": "Collaborate on assignments only where permitted by course rules.",
+    "objectives": {
+      "exam_preparation": "Exam preparation",
+      "lecture_review": "Lecture review",
+      "exercise_solving": "Exercise solving",
+      "assignment_collaboration": "Assignment collaboration",
+      "project_collaboration": "Project collaboration",
+      "conceptual_understanding": "Conceptual understanding"
+    },
+    "ambitions": {
+      "pass_oriented": "Pass-oriented",
+      "balanced": "Balanced",
+      "high_achievement": "High achievement"
+    },
+    "collaborationPreferences": {
+      "peer_collaboration": "Peer collaboration",
+      "seeking_support": "Seeking support",
+      "offering_support": "Offering support"
+    },
+    "meetingFormats": {
+      "in_person": "In person",
+      "online": "Online",
+      "hybrid": "Hybrid"
     }
   }
 }

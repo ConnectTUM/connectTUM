@@ -1,3 +1,4 @@
+import { GroupResponse, StudyGroupCreate } from '../../../groups/data-access/group.models';
 import { HttpErrorResponse } from "@angular/common/http";
 import { StudyGroupCard } from "../../components/study-group-card/study-group-card";
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
@@ -6,7 +7,6 @@ import { By } from '@angular/platform-browser';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { StudyGroupSearch } from '../../components/study-group-search/study-group-search';
 import { StudyGroupSearchService, StudySearchCriteria } from '../../data-access/study-group-search.service';
-import { GroupResponse } from '../../../groups/data-access/group.models';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { StudyGroups } from './study-groups';
@@ -18,7 +18,7 @@ afterEach(() => sessionStorage.removeItem(variantKey));
 
 describe('StudyGroups', () => {
   const search = vi.fn<StudyGroupSearchService['search']>();
-  const criteria: StudySearchCriteria = { course: 'Algebra', academic_goal: 'pass', slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
+  const criteria: StudySearchCriteria = { course: 'Algebra', study_objectives: ['exam_preparation'], slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
   let component: StudyGroups;
   let fixture: ComponentFixture<StudyGroups>;
 
@@ -105,7 +105,7 @@ describe('StudyGroups browsing variant', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(browseGroups).toHaveBeenCalledExactlyOnceWith({ course: undefined, academic_goal: undefined, weekday: undefined, limit: 20, offset: 0 });
+    expect(browseGroups).toHaveBeenCalledExactlyOnceWith({ course: undefined, study_objectives: undefined, academic_ambition: undefined, collaboration_preference: undefined, meeting_format: undefined, campus: undefined, weekday: undefined, limit: 20, offset: 0 });
     const root: HTMLElement = fixture.nativeElement;
     expect(root.textContent).toContain('There are no available study groups yet');
     root.querySelectorAll<HTMLButtonElement>('.mode-actions button')[1].click();
@@ -123,12 +123,12 @@ describe('StudyGroups browsing variant', () => {
 describe('StudyGroups membership', () => {
   const group: GroupResponse = {
     id: 'group-1', type: 'study', course_name: 'Algebra', course_code: null,
-    academic_goal: 'pass', weekday: 1, start_time: '10:00:00', end_time: '12:00:00',
+    study_objectives: ['exam_preparation'], academic_ambition: 'balanced', collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null, weekday: 1, start_time: '10:00:00', end_time: '12:00:00',
     member_count: 1, is_member: false, max_members: 5, description: 'Exercises', created_by: null,
     language: null, offered_level: null, desired_level: null,
     created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
   };
-  const criteria: StudySearchCriteria = { course: 'Algebra', academic_goal: 'pass', slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
+  const criteria: StudySearchCriteria = { course: 'Algebra', study_objectives: ['exam_preparation'], slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
   const member = { id: 'member-1', group_id: group.id, user_id: 'user-1', joined_at: group.created_at };
   const search = vi.fn<StudyGroupSearchService['search']>();
   const joinGroup = vi.fn<GroupApiService['joinGroup']>();
@@ -192,9 +192,9 @@ describe('StudyGroups membership', () => {
 });
 
 describe('StudyGroups creation', () => {
-  const payload = { type: 'study', course_name: 'Algebra', academic_goal: 'pass', weekday: 1, start_time: '10:00', end_time: '12:00', max_members: 4 } as const;
-  const criteria: StudySearchCriteria = { course: 'Algebra', academic_goal: 'pass', slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
-  const group: GroupResponse = { ...payload, id: 'group-1', course_code: null, description: null, member_count: 1, is_member: false, created_by: null, language: null, offered_level: null, desired_level: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' };
+  const payload: StudyGroupCreate = { type: 'study', course_name: 'Algebra', study_objectives: ['exam_preparation'], academic_ambition: 'pass_oriented', collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null, weekday: 1, start_time: '10:00', end_time: '12:00', max_members: 4 };
+  const criteria: StudySearchCriteria = { course: 'Algebra', study_objectives: ['exam_preparation'], slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
+  const group: GroupResponse = { ...payload, campus: null, id: 'group-1', course_code: null, description: null, member_count: 1, is_member: false, created_by: null, language: null, offered_level: null, desired_level: null, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z' };
   const createStudyGroup = vi.fn<GroupApiService['createStudyGroup']>();
   const search = vi.fn<StudyGroupSearchService['search']>();
   let page: StudyGroups;

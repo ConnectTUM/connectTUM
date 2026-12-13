@@ -13,7 +13,13 @@ describe('StudyGroupCreateForm', () => {
   }
   function valid(): void {
     set('course_name', ' Algebra ');
-    set('academic_goal', 'pass');
+    const objective = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    objective.checked = true;
+    objective.dispatchEvent(new Event('change'));
+    set('academic_ambition', 'pass_oriented');
+    set('collaboration_preference', 'peer_collaboration');
+    set('meeting_format', 'online');
+    fixture.detectChanges();
     set('start_time', '10:00');
     set('end_time', '12:00');
   }
@@ -36,7 +42,7 @@ describe('StudyGroupCreateForm', () => {
   });
   it('emits normalized payload', () => {
     valid(); set('course_code', ' MA1001 '); submit();
-    expect(emitted).toHaveBeenCalledExactlyOnceWith({ type: 'study', course_name: 'Algebra', course_code: 'MA1001', academic_goal: 'pass', weekday: 1, start_time: '10:00', end_time: '12:00', max_members: 4, description: null });
+    expect(emitted).toHaveBeenCalledExactlyOnceWith({ type: 'study', course_name: 'Algebra', course_code: 'MA1001', study_objectives: ['exam_preparation'], academic_ambition: 'pass_oriented', collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null, weekday: 1, start_time: '10:00', end_time: '12:00', max_members: 4, description: null });
   });
   it.each(['busy', 'blocked'])('prevents submission when %s', (input) => {
     valid(); fixture.componentRef.setInput(input, true); fixture.detectChanges(); submit(); expect(emitted).not.toHaveBeenCalled();

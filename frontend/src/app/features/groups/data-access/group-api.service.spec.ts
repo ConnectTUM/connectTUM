@@ -11,17 +11,19 @@ const url = '/api/v1/groups';
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const timestamp = '2026-12-01T10:00:00Z';
 const create: StudyGroupCreate = {
-  type: 'study', course_name: 'Algorithms', academic_goal: 'pass', weekday: 1,
+  type: 'study', course_name: 'Algorithms', weekday: 1,
+  study_objectives: ['exam_preparation'], academic_ambition: 'balanced',
+  collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null,
   start_time: '16:00:00', end_time: '19:00:00', max_members: 4,
 };
 const group: GroupResponse = {
-  ...create, id, description: null, course_code: null, member_count: 1, is_member: false,
+  ...create, campus: null, id, description: null, course_code: null, member_count: 1, is_member: false,
   created_by: id, language: null, offered_level: null, desired_level: null,
   created_at: timestamp, updated_at: timestamp,
 };
 const member = { id, group_id: id, user_id: id, joined_at: timestamp };
 const search: StudyGroupSearch = {
-  course: 'Algorithms & Data', academic_goal: 'pass', weekday: 1,
+  course: 'Algorithms & Data', study_objectives: ['exam_preparation'], weekday: 1,
   available_from: '17:00:00', available_until: '18:00:00',
 };
 
@@ -114,6 +116,57 @@ describe('GroupApiService', () => {
     service.browseGroups().subscribe({ next, error });
     http.expectOne(url).flush([{}]);
     expect(next).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.any(Error));
+  });
+
+  it('serializes multiple objectives as repeated query parameters', () => {
+    service.searchStudyGroups({
+      course: search.course, weekday: 1,
+      available_from: search.available_from, available_until: search.available_until,
+      study_objectives: ['exam_preparation', 'exercise_solving'],
+    }).subscribe();
+    const req = http.expectOne((r) => r.url === `${url}/search`);
+    expect(req.request.params.getAll('study_objectives')).toEqual(['exam_preparation', 'exercise_solving']);
+    expect(req.request.params.has('academic_goal')).toBe(false);
+    expect(req.request.context.get(AUTH_MODE)).toBe('required');
+    req.flush([]);
+  });
+
+  it('omits empty objective filters in browsing', () => {
+    service.browseGroups({ study_objectives: [], offset: 0 }).subscribe();
+    const req = http.expectOne((r) => r.url === url);
+    expect(req.request.params.has('study_objectives')).toBe(false);
+    expect(req.request.params.get('offset')).toBe('0');
+    req.flush([]);
+  });
+
+  it('creates and retrieves redesigned groups without a legacy goal', () => {
+    const payload: StudyGroupCreate = {
+      type: 'study', course_name: 'Algorithms', weekday: 1,
+      start_time: '16:00:00', end_time: '19:00:00', max_members: 4,
+      study_objectives: ['exam_preparation'], academic_ambition: 'balanced',
+      collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null,
+    };
+    const response = {
+      ...payload, id, description: null, course_code: null, member_count: 1,
+      is_member: true, created_by: id, language: null, offered_level: null,
+      desired_level: null, created_at: timestamp, updated_at: timestamp,
+    };
+    const next = vi.fn();
+    service.createStudyGroup(payload).subscribe({ next });
+    const req = http.expectOne({ method: 'POST', url });
+    expect(req.request.body).toEqual(payload);
+    req.flush(response);
+    expect(next).toHaveBeenCalledExactlyOnceWith(response);
+    service.getGroup(id).subscribe({ next });
+    http.expectOne(`${url}/${id}`).flush(response);
+    expect(next).toHaveBeenLastCalledWith(response);
+  });
+
+  it('rejects legacy responses on the redesigned endpoints', () => {
+    const error = vi.fn();
+    service.browseGroups().subscribe({ error });
+    http.expectOne(url).flush([{ ...group, study_objectives: undefined, academic_goal: 'pass' }]);
     expect(error).toHaveBeenCalledWith(expect.any(Error));
   });
 

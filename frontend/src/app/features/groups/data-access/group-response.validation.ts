@@ -28,12 +28,15 @@ function isNullableTime(value: unknown): boolean {
 export function isGroupResponse(value: unknown): value is GroupResponse {
   if (!isRecord(value)) return false;
 
-  return isUuid(value['id']) &&
+  const objectives = value['study_objectives'];
+  return (objectives === null || (Array.isArray(objectives) &&
+    Array.from(objectives).every((objective: unknown) => typeof objective === 'string'))) &&
+    isUuid(value['id']) &&
     (value['type'] === 'study' || value['type'] === 'language') &&
     isInteger(value['max_members'], 2) &&
     isInteger(value['member_count'], 0) &&
     typeof value['is_member'] === 'boolean' &&
-    ['description', 'course_code', 'course_name', 'academic_goal', 'language',
+    ['description', 'course_code', 'course_name', 'academic_ambition', 'collaboration_preference', 'meeting_format', 'campus', 'language',
       'offered_level', 'desired_level'].every((key) => isNullableString(value[key])) &&
     (value['weekday'] === null || isInteger(value['weekday'], 1, 7)) &&
     isNullableTime(value['start_time']) && isNullableTime(value['end_time']) &&

@@ -20,18 +20,6 @@ export class StudyGroupCard {
   readonly joinGroup = output<string>();
 
   protected readonly full = computed(() => this.group().member_count >= this.group().max_members);
-  protected readonly goalKey = computed(() => {
-    const goal = this.group().academic_goal;
-    switch (goal) {
-      case 'pass':
-      case 'good_grades':
-      case 'get_help':
-      case 'study_and_socialize':
-        return `studyGroups.goals.${goal}`;
-      default:
-        return 'studyGroups.unavailable';
-    }
-  });
   protected readonly weekdayKey = computed(() => {
     const day = this.group().weekday;
     return day !== null && Number.isInteger(day) && day >= 1 && day <= 7

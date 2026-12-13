@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { NgControl } from '@angular/forms';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { getTranslocoTestingModule } from '../../../../shared/testing/transloco-testing';
 import { StudyGroupSearch } from './study-group-search';
@@ -44,10 +46,9 @@ describe('StudyGroupSearch', () => {
       element.value = value;
       element.dispatchEvent(new Event('input'));
     }
-    const goal = root.querySelector<HTMLSelectElement>('#study-search-goal')!;
-    goal.value = 'good_grades';
-    goal.dispatchEvent(new Event('change'));
+    const objectives = fixture.debugElement.query(By.css('p-multiselect')).injector.get(NgControl);
+    objectives.control?.setValue(['exam_preparation']);
     submit();
-    expect(listener).toHaveBeenCalledExactlyOnceWith({ course: 'Linear Algebra', academic_goal: 'good_grades', slots: [{ weekday: 1, available_from: '14:00', available_until: '16:00' }] });
+    expect(listener).toHaveBeenCalledExactlyOnceWith({ course: 'Linear Algebra', study_objectives: ['exam_preparation'], slots: [{ weekday: 1, available_from: '14:00', available_until: '16:00' }] });
   });
 });

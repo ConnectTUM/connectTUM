@@ -14,10 +14,17 @@
       <button class="filter-toggle" pButton type="button" [outlined]="true" [attr.aria-expanded]="filtersOpen()" aria-controls="browse-filter-fields" (click)="filtersOpen.set(!filtersOpen())"><i class="pi pi-filter" aria-hidden="true"></i>{{ t('studyGroups.browse.filters') }} ({{ activeFilterCount() }})</button>
       <div id="browse-filter-fields" class="filter-fields" [class.filters-open]="filtersOpen()">
       <label>{{ t('studyGroups.searchForm.course') }}<input pInputText name="course" [(ngModel)]="course" maxlength="150" [placeholder]="t('studyGroups.browse.placeholder')" /></label>
-      <label>{{ t('studyGroups.goal') }}<select name="goal" [(ngModel)]="goal">
-        <option value="">{{ t('studyGroups.browse.any') }}</option>
-        @for (item of goals; track item) { <option [value]="item">{{ t('studyGroups.goals.' + item) }}</option> }
-      </select></label>
+      <div class="objective-field"><label for="browse-objectives">{{ t('studyPreferences.objectivesLabel') }}</label>
+        <p-multiselect inputId="browse-objectives" name="objectives" [(ngModel)]="objectivesSelected" [options]="objectives" [placeholder]="t('studyGroups.browse.any')" display="chip" [filter]="false" [showToggleAll]="false">
+          <ng-template #item let-item>{{ t('studyPreferences.objectives.' + item) }}</ng-template>
+          <ng-template #selecteditems let-items>
+            @if (items?.length) { @for (item of items; track item) { <span class="objective-chip">{{ t('studyPreferences.objectives.' + item) }}</span> } }
+          </ng-template>
+        </p-multiselect></div>
+<label>{{ t('studyPreferences.ambitionLabel') }}<select name="academic_ambition" [(ngModel)]="academic_ambition"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of ACADEMIC_AMBITIONS; track item) { <option [value]="item">{{ t('studyPreferences.ambitions.' + item) }}</option> }</select></label>
+<label>{{ t('studyPreferences.collaborationLabel') }}<select name="collaboration_preference" [(ngModel)]="collaboration_preference"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of COLLABORATION_PREFERENCES; track item) { <option [value]="item">{{ t('studyPreferences.collaborationPreferences.' + item) }}</option> }</select></label>
+<label>{{ t('studyPreferences.meetingFormatLabel') }}<select name="meeting_format" [(ngModel)]="meeting_format"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of MEETING_FORMATS; track item) { <option [value]="item">{{ t('studyPreferences.meetingFormats.' + item) }}</option> }</select></label>
+@if (meeting_format !== 'online') { <label>{{ t('studyPreferences.campusLabel') }}<input pInputText name="campus" [(ngModel)]="campus" maxlength="50" /></label> }
       <label>{{ t('studyGroups.searchForm.day') }}<select name="weekday" [(ngModel)]="weekday">
         <option [ngValue]="null">{{ t('studyGroups.browse.any') }}</option>
         @for (day of weekdays; track day) { <option [ngValue]="day">{{ t('studyGroups.weekdays.' + day) }}</option> }

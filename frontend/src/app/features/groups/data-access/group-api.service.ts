@@ -7,6 +7,7 @@ import { AUTH_MODE } from '../../../core/api/api-context';
 import { GroupBrowse, GroupMemberResponse, GroupResponse, StudyGroupCreate, StudyGroupSearch } from './group.models';
 import { isGroupMemberResponse, isGroupMemberResponseList, isGroupResponse, isGroupResponseList } from './group-response.validation';
 
+
 function validated<T>(guard: (value: unknown) => value is T): (value: unknown) => T {
   return (value) => {
     if (!guard(value)) throw new Error('Invalid group API response');
@@ -62,7 +63,11 @@ export class GroupApiService {
   private requestOptions(query: object = {}): { context: HttpContext; timeout: number; params: HttpParams } {
     let params = new HttpParams();
     for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined && value !== null) params = params.set(key, String(value));
+      if (Array.isArray(value)) {
+        for (const item of value) params = params.append(key, String(item));
+      } else if (value !== undefined && value !== null) {
+        params = params.set(key, String(value));
+      }
     }
     return {
       context: new HttpContext().set(AUTH_MODE, 'required'),

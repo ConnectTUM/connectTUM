@@ -2,10 +2,30 @@
   <fieldset [disabled]="busy() || blocked()">
     <label class="wide">{{ t('studyGroups.creation.courseName') }}<input pInputText formControlName="course_name" maxlength="150" required /></label>
     <label>{{ t('studyGroups.creation.courseCode') }}<input pInputText formControlName="course_code" maxlength="50" /></label>
-    <label>{{ t('studyGroups.goal') }}<select formControlName="academic_goal" required>
-      <option value="">{{ t('studyGroups.searchForm.chooseGoal') }}</option>
-      @for (goal of goals; track goal) { <option [value]="goal">{{ t('studyGroups.goals.' + goal) }}</option> }
+    <fieldset class="wide objectives">
+      <legend>{{ t('studyPreferences.objectivesLabel') }}</legend>
+      @for (objective of objectives; track objective) {
+        <label class="objective"><input type="checkbox" [checked]="form.controls.study_objectives.value.includes(objective)" (change)="toggleObjective(objective, $event)" />{{ t('studyPreferences.objectives.' + objective) }}</label>
+      }
+      @if (form.controls.study_objectives.value.includes('assignment_collaboration')) {
+        <small class="wide">{{ t('studyPreferences.assignmentHint') }}</small>
+      }
+    </fieldset>
+    <label>{{ t('studyPreferences.ambitionLabel') }}<select formControlName="academic_ambition" required>
+      <option value="">{{ t('studyPreferences.chooseAmbition') }}</option>
+      @for (option of ambitions; track option) { <option [value]="option">{{ t('studyPreferences.ambitions.' + option) }}</option> }
     </select></label>
+    <label>{{ t('studyPreferences.collaborationLabel') }}<select formControlName="collaboration_preference" required>
+      <option value="">{{ t('studyPreferences.chooseCollaboration') }}</option>
+      @for (option of collaborations; track option) { <option [value]="option">{{ t('studyPreferences.collaborationPreferences.' + option) }}</option> }
+    </select></label>
+    <label>{{ t('studyPreferences.meetingFormatLabel') }}<select formControlName="meeting_format" required>
+      <option value="">{{ t('studyPreferences.chooseMeetingFormat') }}</option>
+      @for (option of formats; track option) { <option [value]="option">{{ t('studyPreferences.meetingFormats.' + option) }}</option> }
+    </select></label>
+    @if (form.controls.meeting_format.value && form.controls.meeting_format.value !== 'online') {
+      <label>{{ t('studyPreferences.campusLabel') }}<input pInputText formControlName="campus" maxlength="50" required /></label>
+    }
     <label>{{ t('studyGroups.searchForm.day') }}<select formControlName="weekday">
       @for (day of weekdays; track day) { <option [ngValue]="day">{{ t('studyGroups.weekdays.' + day) }}</option> }
     </select></label>

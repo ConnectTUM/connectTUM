@@ -7,13 +7,13 @@ import { StudyGroupSearchService, StudySearchCriteria } from './study-group-sear
 
 const group: GroupResponse = {
   id: 'group-1', type: 'study', description: null, max_members: 5, member_count: 2, is_member: false,
-  course_code: null, course_name: 'Algebra', academic_goal: 'pass', weekday: 1,
+  course_code: null, course_name: 'Algebra', study_objectives: ['exam_preparation'], academic_ambition: 'balanced', collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null, weekday: 1,
   start_time: '10:00:00', end_time: '12:00:00', created_by: null, language: null,
   offered_level: null, desired_level: null, created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
 };
 const criteria: StudySearchCriteria = {
-  course: ' Algebra ', academic_goal: 'pass',
+  course: ' Algebra ', study_objectives: ['exam_preparation'],
   slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }],
 };
 
@@ -32,7 +32,7 @@ describe('StudyGroupSearchService', () => {
     const result = service.search(criteria);
     expect(search).not.toHaveBeenCalled();
     expect(await firstValueFrom(result)).toEqual([group]);
-    expect(search).toHaveBeenCalledExactlyOnceWith({ course: 'Algebra', academic_goal: 'pass', ...criteria.slots[0] });
+    expect(search).toHaveBeenCalledExactlyOnceWith({ course: 'Algebra', study_objectives: ['exam_preparation'], ...criteria.slots[0] });
   });
 
   it('deduplicates slots and combines distinct groups in slot order', async () => {
