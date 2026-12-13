@@ -12,6 +12,9 @@
       <p>{{ t('matching.page.description.' + current.status) }}</p>
       @if (current.preferences; as preferences) { <p>{{ preferences.course }}</p> }
       <div class="actions">
+        @if (current.status === 'completed') {
+          <a pButton routerLink="/groups">{{ t('notifications.openMyGroups') }}</a>
+        }
         @if (current.status === 'searching' || current.status === 'proposal_pending' || current.status === 'suspended') {
           <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy() || error() === 'mutation'" (click)="stop()">{{ t('matching.page.stop') }}</button>
         }

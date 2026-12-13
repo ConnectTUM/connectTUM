@@ -61,7 +61,25 @@
       "description": "Finde Sprachgruppen und verbessere gemeinsam mit anderen deine Sprachkenntnisse."
     },
     "myGroups": {
-      "description": "Sieh dir deine Gruppen an und verwalte sie."
+      "description": "Sieh dir deine Gruppen an und verwalte sie.",
+      "categories": "Gruppenkategorien",
+      "all": "Alle Gruppen",
+      "study": "Lerngruppen",
+      "language": "Sprachgruppen",
+      "loading": "Deine Gruppen werden geladen…",
+      "error": "Deine Gruppen konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "empty": "Du bist noch keiner Gruppe beigetreten.",
+      "emptyCategory": "Keine Gruppen in dieser Kategorie.",
+      "discoverStudy": "Lerngruppen entdecken",
+      "discoverLanguage": "Sprachgruppen entdecken",
+      "offeredLevel": "Angebotenes Niveau",
+      "desiredLevel": "Gewünschtes Niveau",
+      "leave": "Gruppe verlassen",
+      "leaveConfirmation": "Diese Gruppe verlassen? Wenn du das letzte Mitglied bist, wird die Gruppe gelöscht.",
+      "cancelLeave": "Abbrechen",
+      "leaveError": "Es konnte nicht bestätigt werden, ob du die Gruppe verlassen hast. Die Mitgliedschaften wurden aktualisiert oder können erneut geladen werden.",
+      "memberSummary": "Aktuelle Mitglieder: {{count}}"
     },
     "profile": {
       "description": "Sieh dir dein persönliches Profil an und bearbeite es."
@@ -394,6 +412,7 @@
     "loading": "Benachrichtigungen werden geladen…",
     "empty": "Noch keine Benachrichtigungen.",
     "openMatching": "Matching öffnen",
+    "openMyGroups": "Meine Gruppen ansehen",
     "markRead": "Als gelesen markieren",
     "more": "Mehr laden",
     "kinds": {

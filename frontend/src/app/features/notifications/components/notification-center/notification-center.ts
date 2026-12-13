@@ -28,7 +28,9 @@ export class NotificationCenter {
     if (item.read_at === null) this.state.markAsRead(item.id);
     panel.hide();
     try {
-      if (await this.router.navigate(['/discover/study/matching'])) this.matching.refresh();
+      const completed = item.kind === 'match_completed';
+      const navigated = await this.router.navigate([completed ? '/groups' : '/discover/study/matching']);
+      if (navigated && !completed) this.matching.refresh();
     } catch {
       // Navigation errors are handled by the application router.
     }

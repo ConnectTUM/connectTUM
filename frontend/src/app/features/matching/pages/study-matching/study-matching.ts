@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { ButtonModule } from 'primeng/button';
@@ -9,7 +10,7 @@ import { MatchingStateService } from '../../data-access/matching-state.service';
 
 @Component({
   selector: 'app-study-matching',
-  imports: [DatePipe, TranslocoDirective, ButtonModule, MatchingPreferences],
+  imports: [DatePipe, TranslocoDirective, ButtonModule, MatchingPreferences, RouterLink],
   templateUrl: './study-matching.html',
   styleUrl: './study-matching.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

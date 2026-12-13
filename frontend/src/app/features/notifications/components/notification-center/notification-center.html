@@ -26,7 +26,7 @@
             <div class="notification-label">{{ t(labelKey(item.kind)) }}</div>
             <time [attr.datetime]="item.created_at">{{ item.created_at | date:'medium' }}</time>
             @if (isActionable(item.kind)) {
-              <button type="button" class="notification-action" [disabled]="state.busy()" (click)="openNotification(item, panel)">{{ t('notifications.openMatching') }}</button>
+              <button type="button" class="notification-action" [disabled]="state.busy()" (click)="openNotification(item, panel)">{{ t(item.kind === 'match_completed' ? 'notifications.openMyGroups' : 'notifications.openMatching') }}</button>
             }
             @if (item.read_at === null) {
               <button type="button" class="notification-action" [disabled]="state.busy()" (click)="state.markAsRead(item.id)">{{ t('notifications.markRead') }}</button>

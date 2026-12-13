@@ -61,7 +61,25 @@
       "description": "Find language practice groups and improve your language skills together."
     },
     "myGroups": {
-      "description": "View and manage the groups you belong to."
+      "description": "View and manage the groups you belong to.",
+      "categories": "Group categories",
+      "all": "All groups",
+      "study": "Study groups",
+      "language": "Language groups",
+      "loading": "Loading your groups…",
+      "error": "Could not load your groups.",
+      "retry": "Retry",
+      "empty": "You have not joined any groups yet.",
+      "emptyCategory": "No joined groups in this category.",
+      "discoverStudy": "Discover study groups",
+      "discoverLanguage": "Discover language groups",
+      "offeredLevel": "Offered level",
+      "desiredLevel": "Desired level",
+      "leave": "Leave group",
+      "leaveConfirmation": "Leave this group? If you are the last member, the group will be deleted.",
+      "cancelLeave": "Cancel",
+      "leaveError": "Could not confirm whether you left the group. Your memberships have been refreshed or can be retried.",
+      "memberSummary": "Current members: {{count}}"
     },
     "profile": {
       "description": "View and manage your personal profile."
@@ -394,6 +412,7 @@
     "loading": "Loading notifications…",
     "empty": "No notifications yet.",
     "openMatching": "Open matching",
+    "openMyGroups": "View my groups",
     "markRead": "Mark as read",
     "more": "Load more",
     "kinds": {

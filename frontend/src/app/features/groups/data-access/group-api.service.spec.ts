@@ -46,6 +46,32 @@ describe('GroupApiService', () => {
     expect(next).toHaveBeenCalledExactlyOnceWith([group]);
   });
 
+  it('retrieves joined groups including full groups without discovery filters', () => {
+    const joined = { ...group, is_member: true, member_count: group.max_members };
+    const next = vi.fn();
+    service.getMyGroups().subscribe({ next });
+    const req = http.expectOne({ method: 'GET', url: `${url}/me` });
+    expect(req.request.params.keys()).toEqual([]);
+    req.flush([joined]);
+    expect(next).toHaveBeenCalledExactlyOnceWith([joined]);
+  });
+
+  it('accepts an empty joined groups list', () => {
+    const next = vi.fn();
+    service.getMyGroups().subscribe({ next });
+    http.expectOne({ method: 'GET', url: `${url}/me` }).flush([]);
+    expect(next).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
+  it('rejects malformed joined groups responses', () => {
+    const next = vi.fn();
+    const error = vi.fn();
+    service.getMyGroups().subscribe({ next, error });
+    http.expectOne({ method: 'GET', url: `${url}/me` }).flush([{}]);
+    expect(next).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.any(Error));
+  });
+
   it('serializes optional filters and zero offset', () => {
     service.browseGroups({ ...search, limit: 20, offset: 0 }).subscribe();
     const req = http.expectOne((r) => r.url === url && r.method === 'GET');
@@ -98,7 +124,7 @@ describe('GroupApiService', () => {
 
   it('requires authentication and sets a timeout on every endpoint', () => {
     const calls: Observable<unknown>[] = [
-      service.browseGroups(), service.searchStudyGroups(search),
+      service.browseGroups(), service.getMyGroups(), service.searchStudyGroups(search),
       service.createStudyGroup(create), service.getGroup(id), service.getGroupMembers(id),
       service.joinGroup(id), service.leaveGroup(id)];
     for (const call of calls) {

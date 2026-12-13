@@ -84,6 +84,14 @@ describe('NotificationCenter', () => {
     expect(refresh).toHaveBeenCalledOnce();
   });
 
+  it('opens My Groups for completed matches without refreshing matching', async () => {
+    await open({ ...unread, kind: 'match_completed' });
+    expect(markAsRead).toHaveBeenCalledExactlyOnceWith(unread.id);
+    expect(hide).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/groups']);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
   it('does not mark an already read notification again', async () => {
     await open({ ...unread, read_at: unread.created_at });
     expect(markAsRead).not.toHaveBeenCalled();

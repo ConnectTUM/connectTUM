@@ -26,6 +26,11 @@ export class GroupApiService {
       .pipe(map(validated(isGroupResponseList)));
   }
 
+  getMyGroups(): Observable<GroupResponse[]> {
+    return this.http.get<unknown>(`${this.url}/me`, this.requestOptions())
+      .pipe(map(validated(isGroupResponseList)));
+  }
+
   searchStudyGroups(query: StudyGroupSearch): Observable<GroupResponse[]> {
     return this.http.get<unknown>(`${this.url}/search`, this.requestOptions(query))
       .pipe(map(validated(isGroupResponseList)));
