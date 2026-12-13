@@ -1,0 +1,139 @@
+
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import Awaitable, Callable
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.core.matching_config import MatchingSettings, matching_settings
+from app.services import notification_delivery
+from app.services.matching import engine, reconciliation
+from app.services.matching import repository as repo
+from app.services.matching.transactions import utc_now
+
+logger = logging.getLogger(__name__)
+
+_current_worker: MatchingWorker | None = None
+
+
+def set_matching_worker(worker: MatchingWorker | None) -> None:
+    global _current_worker
+    _current_worker = worker
+
+
+def wake_matching_worker() -> None:
+    if _current_worker is not None:
+        _current_worker.wake()
+
+
+class MatchingWorker:
+    def __init__(
+        self,
+        session_factory: async_sessionmaker[AsyncSession],
+        *,
+        settings: MatchingSettings = matching_settings,
+    ) -> None:
+        self._session_factory = session_factory
+        self._settings = settings
+        self._wake = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+
+
+    async def start(self) -> None:
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._run(), name="matching-worker")
+
+    async def stop(self) -> None:
+        task, self._task = self._task, None
+        if task is None:
+            return
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+    def wake(self) -> None:
+        self._wake.set()
+
+    async def _run(self) -> None:
+        failures = 0
+        while True:
+            self._wake.clear()
+            try:
+                await self.run_cycle()
+                failures = 0
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  
+                failures += 1
+                logger.error("Matching cycle failed (%s)", type(exc).__name__)
+            delay = self._settings.scan_interval_seconds
+            if failures:
+                delay = min(
+                    self._settings.worker_max_backoff_seconds,
+                    delay * 2 ** min(failures, 10),
+                )
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._wake.wait(), timeout=delay)
+
+    async def run_cycle(self) -> dict[str, int]:
+        return {
+            "incomplete": await self._scan(
+                repo.incomplete_proposal_ids, self._reconcile_proposal
+            ),
+            "expired": await self._scan(self._due_ids, self._reconcile_proposal),
+            "orphaned": await self._scan(
+                repo.orphaned_pending_request_ids, self._repair_orphan
+            ),
+            "proposed": await self._scan(repo.searching_request_ids, self._match),
+            "delivered": await notification_delivery.process_due_deliveries(
+                self._session_factory, settings=self._settings
+            ),
+        }
+
+    async def _due_ids(self, session: AsyncSession, *, limit: int) -> list[UUID]:
+        return await repo.due_proposal_ids(session, utc_now(), limit=limit)
+
+    async def _scan(
+        self,
+        discover: Callable[..., Awaitable[list[UUID]]],
+        process: Callable[[AsyncSession, UUID], Awaitable[object]],
+    ) -> int:
+        async with self._session_factory() as session:
+            ids = await discover(session, limit=self._settings.batch_size)
+        changed = 0
+        for item_id in ids:
+            try:
+                async with self._session_factory() as session:
+                    if await process(session, item_id):
+                        changed += 1
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  
+                logger.error(
+                    "Matching unit %s failed for %s (%s)",
+                    getattr(process, "__name__", "unit"),
+                    item_id,
+                    type(exc).__name__,
+                )
+        return changed
+
+    async def _reconcile_proposal(self, session: AsyncSession, proposal_id: UUID) -> bool:
+        return await reconciliation.reconcile_proposal_unit(
+            session, proposal_id, settings=self._settings
+        )
+
+    async def _repair_orphan(self, session: AsyncSession, request_id: UUID) -> bool:
+        return await reconciliation.repair_orphaned_request(
+            session, request_id, settings=self._settings
+        )
+
+    async def _match(self, session: AsyncSession, request_id: UUID) -> bool:
+        return (
+            await engine.try_match(session, request_id, settings=self._settings)
+            is not None
+        )
