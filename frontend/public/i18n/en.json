@@ -246,6 +246,13 @@
       "empty": "No available groups found. Try changing the filters.",
       "error": "Unable to load groups. Please try again.",
       "more": "Load more"
+    },
+    "membership": {
+      "joined": "You joined the study group.",
+      "alreadyMember": "You are already a member of this group.",
+      "full": "This group is full.",
+      "error": "Unable to confirm membership. Refresh discovery before trying again.",
+      "detailsError": "Unable to load group details."
     }
   }
 }

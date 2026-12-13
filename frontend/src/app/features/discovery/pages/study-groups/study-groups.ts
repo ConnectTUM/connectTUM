@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { DialogModule } from 'primeng/dialog';
 import { Component, DestroyRef, Injector, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +19,7 @@ type SearchState =
   | { status: 'success'; groups: GroupResponse[] };
 
 @Component({
-  imports: [TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
+  imports: [DialogModule, TranslocoDirective, ButtonModule, FormsModule, InputTextModule, StudyGroupSearch, StudyGroupCard],
   selector: 'app-study-groups',
   styleUrl: './study-groups.scss',
   templateUrl: './study-groups.html',
@@ -40,8 +42,82 @@ export class StudyGroups implements OnInit {
     if (this.browsingEnabled) this.applyFilters();
   }
 
+  protected readonly selected = signal<GroupResponse | null>(null);
+  protected readonly detailsOpen = signal(false);
+  protected readonly detailsLoading = signal(false);
+  protected readonly detailsError = signal(false);
+  protected readonly joiningId = signal<string | null>(null);
+  protected readonly notice = signal<{ key: string; error: boolean } | null>(null);
+  private detailsRequest?: Subscription;
+
+  protected openDetails(group: GroupResponse): void {
+    if (this.joiningId()) return;
+    this.detailsRequest?.unsubscribe();
+    this.selected.set(group);
+    this.detailsOpen.set(true);
+    this.detailsLoading.set(true);
+    this.detailsError.set(false);
+    this.detailsRequest = this.injector.get(GroupApiService).getGroup(group.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: current => {
+          this.selected.set(current);
+          this.detailsLoading.set(false);
+        },
+        error: () => {
+          this.detailsError.set(true);
+          this.detailsLoading.set(false);
+        },
+      });
+  }
+
+  protected closeDetails(): void {
+    this.detailsRequest?.unsubscribe();
+    this.detailsOpen.set(false);
+    this.selected.set(null);
+    this.detailsLoading.set(false);
+  }
+
+  protected join(id: string): void {
+    if (this.joiningId()) return;
+    this.joiningId.set(id);
+    this.notice.set(null);
+    this.injector.get(GroupApiService).joinGroup(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.finishJoin('joined', false, true),
+        error: (error: unknown) => {
+          const detail = error instanceof HttpErrorResponse ? error.error?.detail : undefined;
+          if (error instanceof HttpErrorResponse && error.status === 409 && detail === 'Already a member of the group') {
+            this.finishJoin('alreadyMember', false, true);
+          } else if (error instanceof HttpErrorResponse && error.status === 409 && detail === 'Group is full') {
+            this.finishJoin('full', true, true);
+          } else {
+            this.finishJoin('error', true, true);
+          }
+        },
+      });
+  }
+
+  private finishJoin(key: string, error: boolean, refresh: boolean): void {
+    this.joiningId.set(null);
+    this.notice.set({ key: 'studyGroups.membership.' + key, error });
+    this.closeDetails();
+    if (!refresh) return;
+    if (this.mode() === 'browse') {
+      this.offset = 0;
+      this.accumulated = [];
+      this.more.set(false);
+      this.loadPage();
+    } else if (this.lastCriteria) {
+      this.runSearch(this.lastCriteria);
+    }
+  }
+
   protected selectMode(mode: 'browse' | 'search'): void {
-    if (mode === this.mode()) return;
+    if (this.joiningId() || mode === this.mode()) return;
+    this.notice.set(null);
+    this.closeDetails();
     this.request?.unsubscribe();
     this.mode.set(mode);
     this.state.set({ status: 'idle' });
@@ -49,6 +125,8 @@ export class StudyGroups implements OnInit {
   }
 
   protected applyFilters(): void {
+    if (this.joiningId()) return;
+    this.notice.set(null);
     this.filters = { course: this.course.trim() || undefined, academic_goal: this.goal || undefined, weekday: this.weekday ?? undefined };
     this.offset = 0;
     this.accumulated = [];
@@ -57,6 +135,7 @@ export class StudyGroups implements OnInit {
   }
 
   protected loadPage(): void {
+    if (this.joiningId()) return;
     this.request?.unsubscribe();
     this.state.set({ status: 'loading' });
     this.request = this.injector.get(GroupApiService).browseGroups({ ...this.filters, limit: this.pageSize, offset: this.offset })
@@ -79,6 +158,12 @@ export class StudyGroups implements OnInit {
   protected readonly state = signal<SearchState>({ status: 'idle' });
 
   protected search(criteria: StudySearchCriteria): void {
+    if (this.joiningId()) return;
+    this.notice.set(null);
+    this.runSearch(criteria);
+  }
+
+  private runSearch(criteria: StudySearchCriteria): void {
     this.request?.unsubscribe();
     this.lastCriteria = criteria;
     this.state.set({ status: 'loading' });
@@ -91,7 +176,8 @@ export class StudyGroups implements OnInit {
   }
 
   protected retry(): void {
+    if (this.joiningId()) return;
     if (this.mode() === 'browse') this.loadPage();
-    else if (this.lastCriteria) this.search(this.lastCriteria);
+    else if (this.lastCriteria) this.runSearch(this.lastCriteria);
   }
 }

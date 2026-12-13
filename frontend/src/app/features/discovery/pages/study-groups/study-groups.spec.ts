@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from "@angular/common/http";
+import { StudyGroupCard } from "../../components/study-group-card/study-group-card";
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { GroupApiService } from '../../../groups/data-access/group-api.service';
 import { By } from '@angular/platform-browser';
@@ -105,5 +107,76 @@ describe('StudyGroups browsing variant', () => {
     root.querySelectorAll<HTMLButtonElement>('.mode-actions button')[1].click();
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.directive(StudyGroupSearch))).not.toBeNull();
+  });
+});
+
+describe('StudyGroups membership', () => {
+  const group: GroupResponse = {
+    id: 'group-1', type: 'study', course_name: 'Algebra', course_code: null,
+    academic_goal: 'pass', weekday: 1, start_time: '10:00:00', end_time: '12:00:00',
+    member_count: 1, max_members: 5, description: 'Exercises', created_by: null,
+    language: null, offered_level: null, desired_level: null,
+    created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+  };
+  const criteria: StudySearchCriteria = { course: 'Algebra', academic_goal: 'pass', slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };
+  const member = { id: 'member-1', group_id: group.id, user_id: 'user-1', joined_at: group.created_at };
+  const search = vi.fn<StudyGroupSearchService['search']>();
+  const joinGroup = vi.fn<GroupApiService['joinGroup']>();
+  const getGroup = vi.fn<GroupApiService['getGroup']>();
+  let fixture: ComponentFixture<StudyGroups>;
+  const card = () => fixture.debugElement.query(By.directive(StudyGroupCard)).componentInstance as StudyGroupCard;
+  beforeEach(async () => {
+    search.mockReset().mockReturnValueOnce(of([group])).mockReturnValue(of([]));
+    joinGroup.mockReset().mockReturnValue(of(member));
+    getGroup.mockReset().mockReturnValue(of(group));
+    await TestBed.configureTestingModule({
+      imports: [StudyGroups, getTranslocoTestingModule()],
+      providers: [
+        { provide: GroupApiService, useValue: { joinGroup, getGroup } },
+        { provide: StudyGroupSearchService, useValue: { search } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(StudyGroups);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const form = fixture.debugElement.query(By.directive(StudyGroupSearch)).componentInstance as StudyGroupSearch;
+    form.searchRequested.emit(criteria);
+    fixture.detectChanges();
+  });
+
+  it('fetches current details', () => {
+    card().viewDetails.emit(group.id);
+    expect(getGroup).toHaveBeenCalledExactlyOnceWith(group.id);
+  });
+
+  it('confirms joining and refreshes the submitted search', () => {
+    card().joinGroup.emit(group.id);
+    fixture.detectChanges();
+    expect(joinGroup).toHaveBeenCalledExactlyOnceWith(group.id);
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search).toHaveBeenLastCalledWith(criteria);
+    expect(fixture.nativeElement.textContent).toContain('You joined the study group.');
+  });
+
+  it('prevents duplicate membership requests', () => {
+    const pending = new Subject<typeof member>();
+    joinGroup.mockReturnValue(pending);
+    card().joinGroup.emit(group.id);
+    card().joinGroup.emit(group.id);
+    expect(joinGroup).toHaveBeenCalledTimes(1);
+    pending.next(member);
+    pending.complete();
+  });
+
+  it.each<[HttpErrorResponse, string]>([
+    [new HttpErrorResponse({ status: 409, error: { detail: 'Group is full' } }), 'This group is full.'],
+    [new HttpErrorResponse({ status: 409, error: { detail: 'Already a member of the group' } }), 'You are already a member of this group.'],
+    [new HttpErrorResponse({ status: 0 }), 'Unable to confirm membership'],
+  ])('reconciles discovery after a failed join (%s)', (error, message) => {
+    joinGroup.mockReturnValue(throwError(() => error));
+    card().joinGroup.emit(group.id);
+    fixture.detectChanges();
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.textContent).toContain(message);
   });
 });

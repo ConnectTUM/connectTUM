@@ -32,11 +32,13 @@
     </div>
   </dl>
   @if (group().description; as description) {
-    <p class="description">{{ description }}</p>
+    <p class="description" [class.expanded]="expanded()">{{ description }}</p>
   }
   <footer class="actions">
+    @if (!expanded()) {
     <button pButton type="button" severity="secondary" [outlined]="true"
       [disabled]="detailsDisabled()" (click)="viewDetails.emit(group().id)">{{ t('studyGroups.details') }}</button>
+    }
     <button pButton type="button" [loading]="joining()"
       [disabled]="full() || joinDisabled() || joining()"
       (click)="requestJoin()">{{ t('groups.join') }}</button>

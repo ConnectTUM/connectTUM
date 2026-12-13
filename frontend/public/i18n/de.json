@@ -246,6 +246,13 @@
       "empty": "Keine verfügbaren Gruppen gefunden. Ändere die Filter.",
       "error": "Gruppen konnten nicht geladen werden. Bitte versuche es erneut.",
       "more": "Mehr laden"
+    },
+    "membership": {
+      "joined": "Du bist der Lerngruppe beigetreten.",
+      "alreadyMember": "Du bist bereits Mitglied dieser Gruppe.",
+      "full": "Diese Gruppe ist voll.",
+      "error": "Die Mitgliedschaft konnte nicht bestätigt werden. Aktualisiere die Suche vor einem erneuten Versuch.",
+      "detailsError": "Gruppendetails konnten nicht geladen werden."
     }
   }
 }
