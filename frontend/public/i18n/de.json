@@ -385,5 +385,25 @@
       "action": "Lernpartner finden",
       "invitation": "Keine passende Gruppe? Aktiviere das Matching, um passende Lernpartner zu finden."
     }
+  },
+  "notifications": {
+    "bell": "Benachrichtigungen",
+    "title": "Benachrichtigungen",
+    "error": "Benachrichtigungen konnten nicht aktualisiert werden.",
+    "retry": "Erneut versuchen",
+    "loading": "Benachrichtigungen werden geladen…",
+    "empty": "Noch keine Benachrichtigungen.",
+    "openMatching": "Matching öffnen",
+    "markRead": "Als gelesen markieren",
+    "more": "Mehr laden",
+    "kinds": {
+      "match_proposed": "Lernpartner gefunden",
+      "match_completed": "Lerngruppe erstellt",
+      "match_declined": "Vorschlag abgelehnt",
+      "match_expired": "Vorschlag abgelaufen",
+      "match_cancelled": "Vorschlag abgebrochen",
+      "matching_suspended": "Matching pausiert",
+      "unknown": "Neue Benachrichtigung"
+    }
   }
 }

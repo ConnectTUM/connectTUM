@@ -1,3 +1,4 @@
+import { NotificationCenter } from '../../../features/notifications/components/notification-center/notification-center';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -12,7 +13,8 @@ import { PageTitleService } from '../../services/page-title.service';
   imports: [
     TranslocoDirective,
     MenuModule,
-    TooltipModule
+    TooltipModule,
+    NotificationCenter
   ],
   templateUrl: './header.html',
   styleUrl: './header.scss'

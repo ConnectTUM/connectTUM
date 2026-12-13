@@ -1,0 +1,42 @@
+<ng-container *transloco="let t">
+  <button type="button" class="notification-toggle"
+    [attr.aria-label]="t('notifications.bell') + ' (' + state.unreadCount() + ')'"
+    (click)="panel.toggle($event)">
+    <i class="pi pi-bell" aria-hidden="true"></i>
+    @if (state.unreadCount() > 0) {
+      <span class="notification-badge" aria-hidden="true">{{ state.unreadCount() > 99 ? '99+' : state.unreadCount() }}</span>
+    }
+  </button>
+  <p-popover #panel appendTo="body">
+    <section class="notification-panel">
+      <h2>{{ t('notifications.title') }}</h2>
+      @if (state.error()) {
+        <p role="status">{{ t('notifications.error') }}</p>
+        <button type="button" class="notification-action" [disabled]="state.busy()" (click)="state.refresh()">{{ t('notifications.retry') }}</button>
+      }
+      @if (!state.loaded() && state.busy()) {
+        <p role="status">{{ t('notifications.loading') }}</p>
+      }
+      @if (state.loaded() && !state.notifications().length) {
+        <p>{{ t('notifications.empty') }}</p>
+      }
+      <ul class="notification-list">
+        @for (item of state.notifications(); track item.id) {
+          <li [class.unread]="item.read_at === null">
+            <div class="notification-label">{{ t(labelKey(item.kind)) }}</div>
+            <time [attr.datetime]="item.created_at">{{ item.created_at | date:'medium' }}</time>
+            @if (isActionable(item.kind)) {
+              <button type="button" class="notification-action" [disabled]="state.busy()" (click)="openNotification(item, panel)">{{ t('notifications.openMatching') }}</button>
+            }
+            @if (item.read_at === null) {
+              <button type="button" class="notification-action" [disabled]="state.busy()" (click)="state.markAsRead(item.id)">{{ t('notifications.markRead') }}</button>
+            }
+          </li>
+        }
+      </ul>
+      @if (state.hasMore()) {
+        <button type="button" class="notification-action" [disabled]="state.busy()" (click)="state.loadMore()">{{ t('notifications.more') }}</button>
+      }
+    </section>
+  </p-popover>
+</ng-container>

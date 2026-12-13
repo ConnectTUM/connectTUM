@@ -1,3 +1,5 @@
+import { MatchingStateService } from '../../../features/matching/data-access/matching-state.service';
+import { NotificationStateService } from '../../../features/notifications/data-access/notification-state.service';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -24,6 +26,8 @@ describe('Header', () => {
         getTranslocoTestingModule()
       ],
       providers: [
+        { provide: MatchingStateService, useValue: { refresh: () => undefined } },
+        { provide: NotificationStateService, useValue: { unreadCount: signal(0), notifications: signal([]), busy: signal(false), loaded: signal(true), error: signal(null), hasMore: signal(false) } },
         provideRouter([
           {
             path: 'profile',

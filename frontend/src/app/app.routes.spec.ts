@@ -1,3 +1,4 @@
+import { NotificationStateService } from './features/notifications/data-access/notification-state.service';
 import { MatchingStateService } from './features/matching/data-access/matching-state.service';
 import { ProfileService } from './features/profile/data-access/profile.service';
 import { ProfileState } from './features/profile/data-access/profile-state';
@@ -60,7 +61,8 @@ describe('Application routing', () => {
     await TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
-        { provide: MatchingStateService, useValue: { state: signal(null), busy: signal(false), error: signal(null) } },
+        { provide: NotificationStateService, useValue: { unreadCount: signal(0), notifications: signal([]), busy: signal(false), loaded: signal(true), error: signal(null), hasMore: signal(false) } },
+        { provide: MatchingStateService, useValue: { refresh: () => undefined, state: signal(null), busy: signal(false), error: signal(null) } },
         provideRouter(routes),
         { provide: AuthApiService, useValue: { register: vi.fn(), resendCode: vi.fn() } },
         { provide: AuthService, useValue: { state: authState,

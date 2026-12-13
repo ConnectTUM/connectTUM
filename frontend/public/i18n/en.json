@@ -385,5 +385,25 @@
       "action": "Find a study partner",
       "invitation": "No suitable group? Opt in to matching to find compatible study partners."
     }
+  },
+  "notifications": {
+    "bell": "Notifications",
+    "title": "Notifications",
+    "error": "Could not update notifications.",
+    "retry": "Retry",
+    "loading": "Loading notifications…",
+    "empty": "No notifications yet.",
+    "openMatching": "Open matching",
+    "markRead": "Mark as read",
+    "more": "Load more",
+    "kinds": {
+      "match_proposed": "Study partner found",
+      "match_completed": "Study group formed",
+      "match_declined": "Match declined",
+      "match_expired": "Match expired",
+      "match_cancelled": "Match cancelled",
+      "matching_suspended": "Matching paused",
+      "unknown": "New notification"
+    }
   }
 }

@@ -34,6 +34,10 @@
       </div>
     }
 
+    @if (!isAdmin()) {
+      <app-notification-center />
+    }
+
     <p-menu
       #accountMenu
       [model]="accountMenuItems()"
