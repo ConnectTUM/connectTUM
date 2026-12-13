@@ -1,3 +1,4 @@
+import { MatchingStateService } from '../../features/matching/data-access/matching-state.service';
 import { By } from '@angular/platform-browser';
 import { Header } from '../components/header/header';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -40,6 +41,7 @@ describe('AppShell', () => {
         getTranslocoTestingModule()
       ],
       providers: [
+        { provide: MatchingStateService, useValue: { state: signal(null), busy: signal(false), error: signal(null) } },
         provideRouter([]),
         {
           provide: AuthService,

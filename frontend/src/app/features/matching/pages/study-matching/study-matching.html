@@ -5,17 +5,18 @@
       <p>{{ t('matching.page.errors.' + failure) }}</p>
       <button pButton type="button" [disabled]="busy()" (click)="refresh()">{{ t('matching.page.refresh') }}</button>
     </div>
-  } @else if (state(); as current) {
+  }
+  @if (state(); as current) {
     <section class="status-panel" aria-live="polite">
       <h2>{{ t('matching.page.status.' + current.status) }}</h2>
       <p>{{ t('matching.page.description.' + current.status) }}</p>
       @if (current.preferences; as preferences) { <p>{{ preferences.course }}</p> }
       <div class="actions">
         @if (current.status === 'searching' || current.status === 'proposal_pending' || current.status === 'suspended') {
-          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="stop()">{{ t('matching.page.stop') }}</button>
+          <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy() || error() === 'mutation'" (click)="stop()">{{ t('matching.page.stop') }}</button>
         }
         @if (current.status === 'suspended') {
-          <button pButton type="button" [disabled]="busy()" (click)="resume()">{{ t('matching.page.resume') }}</button>
+          <button pButton type="button" [disabled]="busy() || error() === 'mutation'" (click)="resume()">{{ t('matching.page.resume') }}</button>
         }
         @if (current.status === 'searching' || current.status === 'suspended' || current.status === 'proposal_pending') {
           <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy()" (click)="editing.set(!editing())">{{ t(editing() ? 'common.cancel' : 'matching.page.edit') }}</button>
@@ -43,17 +44,17 @@
         </dl>
         @if (match.status === 'pending' && match.my_decision === 'pending' && current.status === 'proposal_pending' && current.proposal_id === match.id) {
           <div class="actions">
-            <button pButton type="button" [disabled]="busy() || editing()" (click)="decide(true)">{{ t('matching.proposal.accept') }}</button>
-            <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy() || editing()" (click)="decide(false)">{{ t('matching.proposal.decline') }}</button>
+            <button pButton type="button" [disabled]="busy() || editing() || expired() || error() === 'mutation'" (click)="decide(true)">{{ t('matching.proposal.accept') }}</button>
+            <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="busy() || editing() || expired() || error() === 'mutation'" (click)="decide(false)">{{ t('matching.proposal.decline') }}</button>
           </div>
         }
       </section>
     }
     @if (editing() || current.status === 'inactive' || current.status === 'completed') {
       @if (current.status === 'proposal_pending') { <p>{{ t('matching.page.editWarning') }}</p> }
-      <app-matching-preferences [initialPreferences]="current.preferences" [busy]="busy()" (preferencesSubmitted)="save($event)" />
+      <app-matching-preferences [initialPreferences]="current.preferences" [busy]="busy() || error() === 'mutation'" (preferencesSubmitted)="save($event)" />
     }
-  } @else {
+  } @else if (!error()) {
     <p role="status">{{ t('common.loading') }}</p>
   }
 </section>

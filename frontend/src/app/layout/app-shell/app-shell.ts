@@ -7,13 +7,16 @@ import { Sidebar } from '../components/sidebar/sidebar';
 import { Header } from '../components/header/header';
 import { BottomNavigation } from '../components/bottom-navigation/bottom-navigation';
 
+import { MatchingStatus } from '../../features/matching/components/matching-status/matching-status';
+
 @Component({
   imports: [
     RouterOutlet,
     TranslocoDirective,
     Sidebar,
     Header,
-    BottomNavigation
+    BottomNavigation,
+    MatchingStatus
   ],
   selector: 'app-shell',
   styleUrl: './app-shell.scss',

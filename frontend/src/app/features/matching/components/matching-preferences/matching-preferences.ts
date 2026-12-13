@@ -49,8 +49,11 @@ export class MatchingPreferences {
       const { availability, ...fields } = preferences;
       this.form.patchValue(fields);
       const slots = this.form.controls.availability;
-      slots.clear();
-      for (const slot of availability) slots.push(this.newSlot(slot));
+      while (slots.length > availability.length) slots.removeAt(slots.length - 1);
+      availability.forEach((slot, index) => {
+        if (index < slots.length) slots.at(index).setValue(slot);
+        else slots.push(this.newSlot(slot));
+      });
       this.form.markAsPristine();
       this.submitted = false;
     });

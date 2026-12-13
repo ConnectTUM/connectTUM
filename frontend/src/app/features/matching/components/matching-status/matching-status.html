@@ -1,0 +1,14 @@
+<ng-container *transloco="let t">
+  @if (matching.state(); as state) {
+    @if (state.status === 'searching' || state.status === 'proposal_pending' || state.status === 'suspended') {
+      <section class="matching-status">
+        <a routerLink="/discover/study/matching" aria-live="polite">{{ t('matching.page.status.' + state.status) }} · {{ state.preferences?.course }}</a>
+        <button pButton type="button" severity="secondary" [outlined]="true" [disabled]="matching.busy() || matching.error() === 'mutation'" (click)="matching.stop()">{{ t('matching.page.stop') }}</button>
+        @if (matching.error()) {
+          <span role="alert">{{ t('matching.page.errors.' + matching.error()) }}</span>
+          <button pButton type="button" [disabled]="matching.busy()" (click)="matching.refresh()">{{ t('matching.page.refresh') }}</button>
+        }
+      </section>
+    }
+  }
+</ng-container>
