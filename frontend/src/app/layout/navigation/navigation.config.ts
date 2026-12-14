@@ -1,5 +1,10 @@
 import { NavigationItem } from './navigation-item';
 
+/**
+ * Ordered destinations shared by the sidebar and bottom navigation for both
+ * authenticated roles. Matching has its own route and entry points within
+ * primary study discovery and the global matching status.
+ */
 export const PRIMARY_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   {
     id: 'study-groups',
@@ -42,6 +47,11 @@ export const PRIMARY_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   }
 ];
 
+/**
+ * Ordered destinations shared by the sidebar's administrator group and the
+ * mobile header menu. These consumers gate the whole group with the role
+ * signal. Access to the routes is controlled separately by adminGuard.
+ */
 export const ADMIN_NAVIGATION_ITEMS: readonly NavigationItem[] = [
   {
     id: 'reports',
