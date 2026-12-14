@@ -12,7 +12,7 @@ flowchart LR
     App -->|Read and write application records| DB[(PostgreSQL)]
 ```
 
-ConnectTUM supplies the browser application, HTTP API, background matching logic and migrations for application data. The runtime requires a configured PostgreSQL database and Supabase Auth. The diagram separates their interfaces. The database must expose the corresponding identity records in `auth.users`. The two dependencies cannot be configured independently with unrelated user IDs.
+ConnectTUM supplies the browser application, HTTP API, background matching logic and migrations for application data. The runtime requires a configured PostgreSQL database and Supabase Auth. Only backend code communicates with these services in the illustrated workflows. The browser calls the HTTP API. The diagram separates their interfaces. The database must expose the corresponding identity records in `auth.users`. The two dependencies cannot be configured independently with unrelated user IDs.
 
 The administrator pages currently display descriptive text. The application has no corresponding reports or feedback API in the [router](../../backend/app/api/router.py). External delivery of matching notifications is also outside the active runtime shown here.
 
@@ -23,7 +23,7 @@ The diagram follows the [Docker Compose development setup](../../compose.yaml). 
 ```mermaid
 flowchart TB
     Browser["Browser · Angular application"]
-    subgraph Dev["Docker Compose"]
+    subgraph Dev["Docker Compose · development only"]
         Web["Frontend · Angular development server · 4200"]
         subgraph Backend["Backend · FastAPI process"]
             API["HTTP routes and services · 8000"]
@@ -55,7 +55,7 @@ The arrows show who initiates each interaction. Requests and worker operations o
 
 ## Browser and API communication
 
-The [route table](../../frontend/src/app/app.routes.ts) lazy-loads an authentication layout for sign-in, registration, verification and onboarding, and an [application shell](../../frontend/src/app/layout/app-shell/app-shell.html) for discovery, groups, profile, settings and administrator pages. The default route redirects to study discovery. Startup initiates session restoration and profile tracking. Guards direct navigation according to session, role and profile state.
+The [route table](../../frontend/src/app/app.routes.ts) lazy-loads an authentication layout for sign-in, registration, verification and onboarding, and an [application shell](../../frontend/src/app/layout/app-shell/app-shell.html) for discovery, automatic matching, groups, profile, settings and administrator pages. The default route redirects to study discovery. Startup initiates session restoration and profile tracking. Guards direct navigation according to session, role and profile state.
 
 Feature services use Angular signals and RxJS to manage displayed state, pending operations and errors. The API remains the source of persisted domain state. For example, a study search follows this path.
 
@@ -109,19 +109,25 @@ FastAPI's [lifespan](../../backend/app/main.py) starts and stops the [matching w
 
 ## Runtime and deployment
 
-[Compose](../../compose.yaml) publishes both ports on host loopback and mounts development sources. The [frontend image](../../frontend/Dockerfile) runs Angular through the [Docker start script](../../frontend/package.json) under Compose. The [Docker proxy](../../frontend/proxy.docker.conf.json) forwards `/api/**` to `backend:8000`. The [local proxy](../../frontend/proxy.conf.json) targets `localhost:8000`. The [backend image](../../backend/Dockerfile) runs `fastapi dev`.
+For local API development, use a Python 3.12+ virtual environment in `backend/` and install the [project and development tools](../../backend/pyproject.toml) with `python -m pip install ".[dev]"`. Configure local settings from [the example](../../backend/.env.example). Use the same identity project for Auth and the database, and set `FRONTEND_URL` to the exact browser origin without a trailing slash. The example disables Secure cookies for local HTTP. Review [schema prerequisites](database.md#persistence-infrastructure-and-provisioning) and [migration data loss](database.md#schema-evolution) before provisioning. Once configured, run `fastapi dev app/main.py` from `backend/` and follow the [frontend instructions](../../frontend/README.md#local-development).
 
-[Backend settings](../../backend/app/core/config.py) and the [tracked example](../../backend/.env.example) identify database, Supabase, frontend origin and cookie configuration. Compose supplies no database, identity service, migration job or separate worker container. Schema provisioning is a separate operational step. A deployment serving a built frontend must provide routing for the relative API path and align the browser origin and cookie settings. The development configuration does not specify production hosting or TLS termination.
+[Compose](../../compose.yaml) requires a local `backend/.env`, publishes both ports on host loopback and mounts development sources. `depends_on` orders startup without a readiness check. The [frontend image](../../frontend/Dockerfile) runs Angular through the [Docker start script](../../frontend/package.json) under Compose. The [Docker proxy](../../frontend/proxy.docker.conf.json) forwards `/api/**` to `backend:8000`. The [local proxy](../../frontend/proxy.conf.json) targets `localhost:8000`. The [backend image](../../backend/Dockerfile) runs `fastapi dev`.
+
+[Backend settings](../../backend/app/core/config.py) are loaded at import. The backend image copies the application and project manifest, omitting the Alembic revision files. Compose supplies no database, identity service, migration job or separate worker container. Schema provisioning is a separate operational step. A deployment serving a built frontend must provide routing for the relative API path and align the browser origin and cookie settings. The development configuration does not specify production hosting or TLS termination.
 
 ## Testing and continuous integration
 
 The [CI workflow](../../.github/workflows/ci.yml) runs on pull requests and pushes to `main`.
 
 - The frontend job installs locked dependencies, lints, builds Angular and runs tests without watch mode. [Discovery tests](../../frontend/src/app/features/discovery/data-access/study-group-search.service.spec.ts) illustrate mocked API calls.
-- The backend job runs Ruff linting and pytest. [Route tests](../../backend/tests/api/test_matching_routes.py) exercise identity, request validation and service delegation. [Delivery tests](../../backend/tests/services/test_notification_delivery_unit.py) check the default sender configuration and retry behavior.
+- The backend job runs Ruff linting and pytest. [Route tests](../../backend/tests/api/test_matching_routes.py) exercise identity, request validation and service delegation. [Delivery tests](../../backend/tests/services/test_notification_delivery_unit.py) check the empty sender registry and retry arithmetic without executing delivery.
 - The Docker job validates Compose, builds and starts the services, then probes the frontend root and checks `/api/health` both directly and through the frontend proxy. The [health handler](../../backend/app/main.py) returns a fixed response without querying dependencies.
 
-The [PostgreSQL matching tests](../../backend/tests/services/test_matching_postgres.py) exercise concurrency, rollback, expiry and notification isolation. They skip without `MATCHING_TEST_DATABASE_URL`, which the workflow does not supply. Their setup truncates tables and requires an isolated disposable database.
+The [PostgreSQL matching tests](../../backend/tests/services/test_matching_postgres.py) exercise concurrency, rollback, expiry and notification isolation. They skip without `MATCHING_TEST_DATABASE_URL`, which the workflow does not supply. Their setup truncates tables and requires an isolated disposable database. Standalone TypeScript checks, Ruff formatting and Prettier are outside the workflow.
+
+### Manual API examples
+
+The [Bruno collection](../../bruno/opencollection.yml) covers selected scenarios. Group requests inherit auth without a configured bearer. Supply the runtime access token for protected group calls. The creation example still uses `academic_goal` and lacks current study preferences and schedule fields. The profile update omits `native_language`, which may leave onboarding incomplete. The saved health example has an empty body, while the handler returns `{"status":"ok"}`. There are no requests for guided search, My Groups, matching, notifications or optional push subscriptions.
 
 ## Constraints and incomplete capabilities
 

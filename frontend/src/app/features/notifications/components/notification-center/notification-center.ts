@@ -63,9 +63,9 @@ export class NotificationCenter {
 
   /**
    * Open My Groups for completion and the matching page for all other
-   * recognized events. Destinations are fixed and chosen by kind. The
-   * general pages load their current state, independently of any proposal
-   * or group references carried by the event.
+   * recognized events. The kind determines the destination independently
+   * of payload IDs. Navigating to an already active My Groups page need
+   * not trigger a new membership query.
    */
   protected async openNotification(item: NotificationResponse, panel: Popover): Promise<void> {
     if (!this.isActionable(item.kind) || this.state.busy()) return;

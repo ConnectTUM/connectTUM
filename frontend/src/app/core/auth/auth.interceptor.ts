@@ -92,7 +92,7 @@ function attachAccessToken(
  * A structured INVALID_ACCESS_TOKEN rejection may replay the original
  * request once with a different token in the same local generation. This
  * includes mutations with the same method and body regardless of idempotency.
- * Transport and unrelated HTTP failures go to the caller.
+ * Ownership checks can replace any HTTP failure with a session error.
  */
 export const authInterceptor: HttpInterceptorFn = (
   request,

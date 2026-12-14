@@ -16,25 +16,25 @@ Provisioning has three dependencies visible in the source.
 
 ## Entity relationships and deletion
 
-The diagram shows cardinalities permitted by the foreign keys and uniqueness constraints after the recorded upgrades. `auth_users` represents `auth.users`. For each line, the child on the right references exactly one row on the left unless the left end shows zero or one. The diagram omits identifiers embedded in JSON. Those values have no foreign key semantics.
+The diagram shows cardinalities permitted by the foreign keys and uniqueness constraints after the recorded upgrades. Solid lines indicate foreign keys that form part of the child primary key. Dashed lines indicate other foreign keys. `auth_users` represents `auth.users`. For each line, the child on the right references exactly one row on the left unless the left end shows zero or one. The diagram omits identifiers embedded in JSON. Those values have no foreign key semantics.
 
 ```mermaid
 erDiagram
-    auth_users ||--o| pending_registrations : identifies
+    auth_users ||..o| pending_registrations : identifies
     auth_users ||--o| users : identifies
     users ||--o| profiles : owns
-    users |o--o{ groups : creates
-    users ||--o{ group_members : joins
-    groups ||--o{ group_members : contains
-    users ||--o| matching_requests : owns
-    matching_requests ||--o{ matching_availability_slots : specifies
+    users |o..o{ groups : creates
+    users ||..o{ group_members : joins
+    groups ||..o{ group_members : contains
+    users ||..o| matching_requests : owns
+    matching_requests ||..o{ matching_availability_slots : specifies
     matching_requests ||--o{ match_proposal_participants : participates
     match_proposals ||--o{ match_proposal_participants : includes
-    groups |o--o{ match_proposals : fulfills
-    users ||--o{ notifications : receives
-    users ||--o{ push_subscriptions : registers
-    notifications ||--o{ notification_deliveries : generates
-    push_subscriptions |o--o{ notification_deliveries : targets
+    groups |o..o{ match_proposals : fulfills
+    users ||..o{ notifications : receives
+    users ||..o{ push_subscriptions : registers
+    notifications ||..o{ notification_deliveries : generates
+    push_subscriptions |o..o{ notification_deliveries : targets
 ```
 
 The foreign keys use `ON DELETE CASCADE` except for the creator and result-group references, which use `SET NULL`. Separately, ORM collections such as `Group.members` and `MatchingRequest.availability` declare `delete-orphan` and `passive_deletes=True`. Removing a child from a managed collection can schedule its deletion. Deleting a parent with an unloaded collection can rely on database cascades. These ORM settings do not install database triggers.
@@ -43,7 +43,7 @@ The foreign keys use `ON DELETE CASCADE` except for the creator and result-group
 
 - [Pending registrations](../../backend/app/models/pending_registration.py) retain names and an expiry while verification is pending. Email is the primary key. The required, unique `auth_user_id` allows at most one pending record per external identity.
 - [Users](../../backend/app/models/user.py) reuse the external UUID as their primary key, have a unique email and hold the application role, account status and optional suspension deadline. The pending and established tables each enforce uniqueness independently. There is no cross-table exclusion between them.
-- [Profiles](../../backend/app/models/profile.py) use the local user ID as both primary and foreign key. Registration creates a profile with names. The database permits a user without a profile and allows incomplete academic and language fields. The [profile response](../../backend/app/schemas/profile.py) computes completeness through a [shared predicate](../../backend/app/core/profile.py).
+- [Profiles](../../backend/app/models/profile.py) use the local user ID as both primary and foreign key. Registration can store pending names. Successful verification or eligible login recovery creates the named profile with the local account. The database permits a user without a profile and allows incomplete academic and language fields. The [profile response](../../backend/app/schemas/profile.py) computes completeness through a [shared predicate](../../backend/app/core/profile.py).
 
 Deleting an external identity cascades to its pending registration and local user. Deleting the local user cascades to the profile, memberships, matching request, notifications and push subscriptions. A local deletion does not delete the upstream identity. Groups created by the user retain their rows with `created_by` set to null.
 
@@ -63,7 +63,7 @@ The [matching mappings](../../backend/app/models/matching.py) and [matching migr
 | --- | --- |
 | `matching_requests` | A unique user reference permits one request per user across all statuses. The service reuses it across preference edits, suspension, stopping and subsequent searches. Stopping sets the request inactive and retains preferences. |
 | `matching_availability_slots` | Each slot belongs to a request. The request, weekday and both times form a unique combination. Different overlapping windows remain possible. Deleting the request removes its slots. |
-| `match_proposals` | A proposal holds a proposed group specification, status, creation and expiry instants, and an optional result group. The result reference is non-unique. The database permits multiple proposals to reference one group, although the acceptance path stages a new group. |
+| `match_proposals` | A proposal holds a proposed group specification, status, creation and expiry instants, and an optional result group. The result reference is non-unique. The database permits multiple proposals to reference one group and does not tie the reference to completed status. The acceptance path stages a new group. |
 | `match_proposal_participants` | The composite primary key joins one proposal to one request. Each row captures the request's preference version, decision, optional decision time and active flag. The engine creates two participants. The database permits other counts. Deleting either parent removes the corresponding participation rows. |
 
 Deleting a request can remove a participant without deleting the proposal. Deleting a proposal leaves the requests and any resulting group intact. Closing a proposal normally retains its participants and marks them inactive, preserving decision history while permitting future proposals.
@@ -82,7 +82,7 @@ PostgreSQL and the application enforce different parts of each contract. The fol
 | --- | --- | --- |
 | Identifiers and defaults | UUID keys predominate. The initial schema supplies server defaults for student role and active status. Later defaults include preference version 1, active participation and zero delivery attempts. | Python `uuid4` defaults or explicit service-generated IDs supply new UUIDs. The migrations declare no UUID generator for those keys. ORM defaults such as a searching request or pending proposal do not supply a server default for direct SQL inserts. |
 | Enumerated values | Native PostgreSQL enums constrain [role and status](../../backend/app/enums/user.py) and [group type](../../backend/app/enums/group.py). String checks restrict request and proposal statuses and participant decisions. | [Matching enums](../../backend/app/enums/matching.py) guide state transitions. [Notification kinds, channels and delivery statuses](../../backend/app/enums/notification.py) are stored as strings without equivalent value checks. |
-| Preferences and normalization | Arrays hold study objectives and matching formats and campuses. Study groups require a nonempty objective array, a course key, ambition, collaboration preference, meeting format and schedule. Online groups require null campus, while hybrid and in-person groups require a campus. | [Study schemas](../../backend/app/schemas/study.py) validate values and uniqueness. [Group normalization](../../backend/app/services/group.py) removes whitespace and lowercases course names for lookup. Matching also [normalizes campuses](../../backend/app/services/matching/campus.py). SQL does not derive the course key or validate every array element against the [study vocabulary](../../backend/app/enums/study.py). |
+| Preferences and normalization | Arrays hold study objectives and matching formats and campuses. Study groups require a nonempty objective array, a course key, ambition, collaboration preference, meeting format and schedule. Online groups require null campus, while hybrid and in-person groups require a campus. | [Study schemas](../../backend/app/schemas/study.py) validate values and uniqueness. [Group normalization](../../backend/app/services/group.py) removes whitespace and lowercases course names for lookup. Matching also [normalizes campuses](../../backend/app/services/matching/campus.py). The study check permits a null `course_name` even though creation requires it. SQL does not derive the course key or validate every array element against the [study vocabulary](../../backend/app/enums/study.py). |
 | Times | Event timestamps are time-zone aware. Weekly windows use weekday 1–7 and local `TIME` values with start before end. Proposal expiry must follow creation. Several creation and update timestamps default to `now()` on insert. | Input schemas reject offset-bearing meeting times. Windows do not encode a time zone or cross midnight. SQLAlchemy `onupdate` expressions and explicit service assignments maintain update times on applicable writes. The revisions install no general timestamp update trigger. |
 | Structured data | JSONB stores profile learning languages, proposal specifications and notification payloads. The migrations impose no schema for their internal fields. | [Profile](../../backend/app/schemas/profile.py) and [notification](../../backend/app/schemas/notification.py) contracts describe typed data. Acceptance revalidates the stored proposal specification as `StudyGroupCreate`. |
 | Capacity and availability | Group capacity must be at least two. Matching capacity bounds are ordered with a minimum of two. Duration bounds are ordered within 1–1440 minutes. | Membership counts are queried, with no cross-row capacity constraint. [Matching input](../../backend/app/schemas/matching.py) requires 1–28 availability slots. SQL does not require that a request have any slots. |
@@ -91,7 +91,7 @@ PostgreSQL and the application enforce different parts of each contract. The fol
 
 ## Transactions and concurrency
 
-The request dependency yields a session, rolls back escaping exceptions and closes the session. Service operations choose when to commit. A flush sends pending SQL within the current transaction. The engine configuration does not select a custom isolation level. The [worker](../../backend/app/services/matching/worker.py) closes its discovery session and opens a fresh session per discovered item. There is no transaction spanning a scan or an entire HTTP exchange with Supabase.
+The request dependency yields a session, rolls back escaping exceptions and closes the session. Service operations choose when to commit. A flush sends pending SQL within the current transaction. The engine configuration does not select a custom isolation level. The [worker](../../backend/app/services/matching/worker.py) closes its discovery session and opens a fresh session per discovered item. The worker opens separate transactions for individual writes. A local transaction can remain open during a Supabase HTTP call, but rolling it back cannot reverse provider actions or earlier commits.
 
 ### Registration, profiles and group membership
 
@@ -122,10 +122,11 @@ sequenceDiagram
     T-->>L: Other decision still pending
     L->>DB: Commit first decision
     Note over L,DB: Second acceptance, new transaction
+    L->>L: Sample decision time before discovery
     L->>R: Resolve caller and discover participant request IDs
     R->>DB: Lock requests by ID, proposal, then participants by request ID
     R-->>L: Locked records with participant set rechecked
-    L->>L: Check expiry, pending state, active flags and versions
+    L->>L: Check expiry at sampled time, pending state, active flags and versions
     L->>T: Record second acceptance
     T->>G: Stage validated group with both users
     G->>DB: Flush group
@@ -133,12 +134,12 @@ sequenceDiagram
     T->>T: Complete proposal and requests, deactivate participants
     T->>N: Stage completion notifications for both recipients
     N->>DB: Insert with deduplication
-    T-->>L: Group staged
+    T-->>L: Return true for staged group
     L->>DB: Commit final decision, group, memberships and related changes
     DB-->>L: Commit succeeds
 ```
 
-[Transitions](../../backend/app/services/matching/transitions.py) use the non-committing group helper with no designated creator. An exception before the second commit can roll back that decision and group formation together, leaving the first acceptance intact. A replay of the same recorded decision returns through the existing proposal path. A conflicting decision is rejected.
+[Transitions](../../backend/app/services/matching/transitions.py) use the non-committing group helper with no designated creator. An exception before the second commit can roll back that decision and group formation together, leaving the first acceptance intact. A replay of the same recorded decision follows the existing proposal path even after closure, subject to the [view](../../backend/app/services/matching/views.py) still having a partner to display. A conflicting decision is rejected.
 
 ### Cancellation, expiry and recovery
 
@@ -146,13 +147,13 @@ Editing preferences during a pending proposal or stopping matching can cancel th
 
 [Reconciliation](../../backend/app/services/matching/reconciliation.py) also locks and restores a request stuck in `proposal_pending` without active participation. The worker scans for these cases. Reads of matching state or a proposal can reconcile pending proposals too. Lifecycle operations may commit reconciliation before restarting discovery or returning a conflict. An error response therefore does not imply that every earlier database change was undone.
 
-The [transaction helper](../../backend/app/services/matching/transactions.py) rolls back and retries stale discovery, SQLAlchemy integrity errors, serialization failures and deadlocks. The default budget is three attempts. Other exceptions roll back and propagate. Exhaustion becomes a lifecycle conflict, no proposal in the engine or a false result in orphan repair. Retrying every integrity error can obscure a persistent constraint violation.
+The [transaction helper](../../backend/app/services/matching/transactions.py) rolls back and retries stale discovery, SQLAlchemy integrity errors, serialization failures and deadlocks. The default `lock_retry_attempts` of three gives `try_match` and `repair_orphaned_request` three total attempts each. Lifecycle `_run` adds one, allowing four total, including any restart after committing reconciliation. Other exceptions roll back and propagate. Exhaustion becomes a lifecycle conflict, no proposal in the engine or a false result in orphan repair. Retrying every integrity error can obscure a persistent constraint violation.
 
 ### Notification staging and delivery claims
 
 [Notification staging](../../backend/app/services/notification.py) uses PostgreSQL conflict suppression and returns the inserted ID. Only a new notification is eligible for delivery staging in the same transaction. [Matching settings](../../backend/app/core/matching_config.py) disable external delivery and push subscription routes by default. [Router inclusion](../../backend/app/api/router.py) and sender registration are separate. No concrete sender is registered by the application.
 
-When enabled with registered senders, [delivery processing](../../backend/app/services/notification_delivery.py) selects due pending or previously claimed rows with `FOR UPDATE SKIP LOCKED`. It checks destination availability and push ownership, increments attempts, sets a lease deadline in `next_attempt_at` and commits claims before contacting a sender. It records each outcome in another session, conditional on the ID, sending status and attempt number. Retryable failures use capped backoff. A gone push destination can cause subscription deletion and cascading removal of deliveries.
+When enabled with registered senders, [delivery processing](../../backend/app/services/notification_delivery.py) selects due pending or previously claimed rows with `FOR UPDATE SKIP LOCKED`. It checks destination availability and push ownership, increments attempts, sets a lease deadline in `next_attempt_at` and commits claims before contacting a sender. It records each outcome in another session, conditional on the ID, sending status and attempt number. Retryable failures use capped backoff. For a matching claim with a `GONE` push result, `_record_result` deletes the subscription by ID without checking whether its keys changed after the claim. This can remove a renewed subscription and cascade to its deliveries.
 
 A lease can expire after the provider acted but before the result was recorded. The sender receives an idempotency key, but neither a unique delivery row nor the claim protocol establishes exactly-once delivery.
 
@@ -178,9 +179,10 @@ Metadata describes the mapped target structure. It cannot establish that an upgr
 flowchart TD
     Browser["Browser"] -->|HTTP requests| API["FastAPI routes and authorization"]
     API -->|Bearer identity lookup| Auth["Supabase Auth"]
-    API -->|Caller-scoped operations| Services["Application services"]
+    API -->|Route operations| Services["Application services"]
     Worker["Matching worker"] -->|Scans without HTTP dependencies| Services
     Services --> Sessions["SQLAlchemy sessions"]
+    API -->|Account and profile checks| Sessions
     Sessions -->|Configured connection role| Access["PostgreSQL privileges and applicable RLS"]
     Access --> Tables["Application tables in public"]
     Tables -->|Identity foreign keys| Identity["Externally managed auth.users"]
@@ -223,6 +225,6 @@ The repository therefore cannot establish that the backend can read and write ev
 
 The [PostgreSQL integration harness](../../backend/tests/services/test_matching_postgres.py) skips when `MATCHING_TEST_DATABASE_URL` is absent. It builds its own async engine, creates the `auth` schema if needed, calls `Base.metadata.create_all` and inserts synthetic identity IDs into the stub table for fixtures. The Alembic external-table filter does not apply to this metadata operation.
 
-**Setup truncates every table in the metadata collection with `CASCADE`, including the identity stub.** A host substring check and a database-name check cannot prove isolation. The harness requires an isolated disposable database. It disposes the engine after a scenario without restoring previous contents.
+**Setup truncates every table in the metadata collection with `CASCADE`, including the identity stub.** The cascade can reach referencing tables outside metadata. Rejecting hosts containing `supabase` and requiring `test` in the database name cannot prove isolation. The harness requires an isolated disposable database. It disposes the engine after a scenario and leaves the schema and committed records in place.
 
 Scenarios cover concurrent first requests and workers, simultaneous acceptances, stopping versus acceptance, group-creation rollback, expiry, user and group deletion, notification deduplication and recipient isolation. They exercise service behavior against metadata-created tables. They do not execute the migration chain, verify historical upgrades or downgrades, or test the migration-defined privilege and RLS configuration.

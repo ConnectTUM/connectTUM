@@ -42,7 +42,7 @@ export class AppShell {
 
   private readonly auth = inject(AuthService);
 
-  /** Drives header and sidebar visibility from the currently authenticated role. */
+  /** Selects role-specific header actions and sidebar links. CSS controls sidebar visibility. */
   readonly isAdmin = this.auth.isAdmin;
 
   /** Requests logout through AuthService. App reacts to the resulting session state. */
