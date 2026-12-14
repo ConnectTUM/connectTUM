@@ -1,3 +1,9 @@
+"""Resolve protected requests from a bearer header to a local account.
+
+The refresh cookie plays no part in this dependency. Profile and resource
+requirements are applied separately by callers.
+"""
+
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -13,10 +19,27 @@ from app.services.supabase_auth import get_current_auth_user
 
 
 class RequiredBearer(HTTPBearer):
+    """Require a single Authorization header with a nonempty bearer token."""
+
     async def __call__(
         self,
         request: Request,
     ) -> HTTPAuthorizationCredentials:
+        """Check header syntax before making any identity request.
+
+        Args:
+            request: Incoming request, including repeated header values.
+
+        Returns:
+            FastAPI credentials with the token's surrounding spaces stripped.
+            The Bearer scheme is case-insensitive.
+
+        Raises:
+            APIError: All rejections return HTTP 401 with a Bearer challenge.
+                Repeated headers are invalid. An absent or blank header or
+                empty bearer value counts as missing. Other schemes, internal
+                token whitespace and failed extraction count as invalid.
+        """
         headers = {"WWW-Authenticate": "Bearer"}
         authorization_values = request.headers.getlist("Authorization")
 
@@ -65,6 +88,8 @@ class RequiredBearer(HTTPBearer):
         return credentials
 
 
+# Both dependencies use the same OpenAPI scheme name. Only logout accepts
+# FastAPI's optional extraction without the stricter checks above.
 bearer = RequiredBearer(
     auto_error=False,
     scheme_name="HTTPBearer",
@@ -80,6 +105,24 @@ async def get_current_user(
     ],
     session: Annotated[AsyncSession, Depends(get_db)],
 ) -> User:
+    """Look up the bearer upstream, then enforce local account restrictions.
+
+    Args:
+        credentials: Required bearer extracted from Authorization.
+        session: Request session shared with downstream dependencies and
+            handlers. This lookup neither writes nor commits.
+
+    Returns:
+        The local user selected by provider UUID, including the application
+        role stored in the database. Neither role bypasses the status check.
+
+    Raises:
+        APIError: Invalid access tokens receive a Bearer challenge. Other
+            provider failures propagate with their original headers. Missing
+            users require verification without login recovery. Bans and
+            ongoing suspensions also deny access.
+        SQLAlchemyError: If the local lookup fails.
+    """
     try:
         auth_user = await get_current_auth_user(credentials.credentials)
     except APIError as exc:

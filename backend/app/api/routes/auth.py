@@ -1,3 +1,11 @@
+"""Expose registration, browser sessions and account lookup under /api/v1/auth.
+
+Verification, login, refresh and logout require a trusted Origin before
+the handler can change cookies. Registration and resend require neither
+Origin nor bearer credentials. Account lookup requires a bearer alone.
+The API middleware applies no-store to these responses.
+"""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status, Request, Response, HTTPException
@@ -30,6 +38,8 @@ from app.core.exceptions import create_error_response
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+# Only these service errors trigger deletion on refresh. A rate limit,
+# provider outage or unrecognized reply leaves the browser cookie in place.
 REFRESH_COOKIE_INVALIDATION_CODES = frozenset(
     {
         ErrorCode.INVALID_REFRESH_TOKEN,
@@ -44,6 +54,15 @@ def _create_auth_response(
     response: Response,
     auth_session: AuthSession,
 ) -> AuthResponse:
+    """Split an internal session between the browser cookie and public JSON.
+
+    Args:
+        response: FastAPI response on which to set or replace the cookie.
+        auth_session: Service result containing both provider credentials.
+
+    Returns:
+        The access token, lifetime and token type for bearer requests.
+    """
     set_refresh_cookie(response, auth_session.refresh_token)
 
     return AuthResponse(
@@ -58,6 +77,15 @@ def _create_auth_error_response(
     *,
     clear_cookie: bool = False,
 ) -> JSONResponse:
+    """Build the final error response so cookie deletion travels with it.
+
+    Args:
+        exc: HTTP failure supplying the status, detail and any headers.
+        clear_cookie: Whether to expire the refresh cookie on this response.
+
+    Returns:
+        A response ready to send directly, bypassing the success model.
+    """
     response = create_error_response(exc)
 
     if clear_cookie:
@@ -66,6 +94,8 @@ def _create_auth_error_response(
     return response
 
 
+# The 202 acknowledgement also covers an existing user or pending signup.
+# Its advertised window gives no information about an existing row's age.
 @router.post("/register", status_code=status.HTTP_202_ACCEPTED)
 async def register(
     payload: RegisterRequest,
@@ -74,6 +104,7 @@ async def register(
     return await auth.register(session, payload)
 
 
+# Publish credentials only after the service commits the user and profile.
 @router.post(
     "/verify-email",
     response_model=AuthResponse,
@@ -89,6 +120,7 @@ async def verify_email(
     return _create_auth_response(response, auth_session)
 
 
+# An email without a pending row gets the same 202 as a successful resend.
 @router.post("/resend-code", status_code=status.HTTP_202_ACCEPTED)
 async def resend_code(
     payload: ResendCodeRequest,
@@ -97,6 +129,8 @@ async def resend_code(
     return await auth.resend_code(session, payload)
 
 
+# Password authentication, any registration recovery and local restrictions
+# all precede cookie replacement. Failed login leaves an existing cookie alone.
 @router.post(
     "/login",
     response_model=AuthResponse,
@@ -112,6 +146,8 @@ async def login(
     return _create_auth_response(response, auth_session)
 
 
+# Only the cookie supplies the refresh credential. Success replaces it with
+# the value returned upstream. There is no request body or bearer fallback.
 @router.post(
     "/refresh",
     response_model=AuthResponse,
@@ -125,6 +161,7 @@ async def refresh(
     refresh_token = get_refresh_cookie(request)
 
     if not refresh_token:
+        # Missing and empty cookies both yield 401. Clear only an empty one.
         return _create_auth_error_response(
             APIError(ErrorCode.MISSING_REFRESH_TOKEN),
             clear_cookie=refresh_token is not None,
@@ -133,6 +170,9 @@ async def refresh(
     try:
         auth_session = await auth.refresh(session, refresh_token)
     except HTTPException as exc:
+        # Returning a response handles the exception here. get_db closes
+        # the session normally. Database exceptions escape to its rollback
+        # path and the shared handlers without a cookie deletion header.
         return _create_auth_error_response(
             exc,
             clear_cookie=(
@@ -144,6 +184,8 @@ async def refresh(
     return _create_auth_response(response, auth_session)
 
 
+# Report effective access after the bearer and account checks. Even an
+# elapsed suspension appears active here. The stored row remains unchanged.
 @router.get("/me", response_model=CurrentUserResponse)
 async def get_me(
     current_user: Annotated[User, Depends(get_current_user)],
@@ -157,6 +199,11 @@ async def get_me(
     )
 
 
+# Logout requests revocation only when the optional dependency extracts a
+# bearer. It never reads the refresh cookie. Success, no bearer and
+# INVALID_ACCESS_TOKEN all produce 204 with cookie deletion. Other caught
+# HTTP failures retain their status and headers alongside deletion. An
+# Origin rejection prevents the handler from running and leaves the cookie intact.
 @router.post(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
