@@ -9,6 +9,12 @@ import { AcademicAmbition, ACADEMIC_AMBITIONS, CollaborationPreference, COLLABOR
 import { MatchingAvailabilitySlot, MatchingRequestUpsert } from '../../data-access/matching.models';
 import { isMatchingRequestUpsert } from '../../data-access/matching-response.validation';
 
+/**
+ * Collects one full automatic matching request in a reactive form. The
+ * page supplies saved preferences and the busy state, and owns submission
+ * through MatchingStateService. The payload describes acceptable conditions
+ * for a study partner. The backend evaluates compatibility with other users.
+ */
 @Component({
   selector: 'app-matching-preferences',
   imports: [ReactiveFormsModule, TranslocoDirective, ButtonModule, InputTextModule, MultiSelectModule],
@@ -18,16 +24,26 @@ import { isMatchingRequestUpsert } from '../../data-access/matching-response.val
 })
 export class MatchingPreferences {
   private readonly fb = inject(NonNullableFormBuilder);
+  /** A non-null saved snapshot replaces the current form values. Null leaves them as they are. */
   readonly initialPreferences = input<MatchingRequestUpsert | null>(null);
+  /** Disables form controls and actions during a mutation or while the page requires reconciliation. */
   readonly busy = input(false);
+  /** Emits a locally validated payload. The component makes no HTTP requests. */
   readonly preferencesSubmitted = output<MatchingRequestUpsert>();
   protected readonly objectives = [...STUDY_OBJECTIVES];
   protected readonly formats = [...MEETING_FORMATS];
   protected readonly ambitions = ACADEMIC_AMBITIONS;
   protected readonly collaborations = COLLABORATION_PREFERENCES;
+  /** Campus choices offered by the picker. The API also supports normalized custom locations. */
   protected readonly campuses = ['munich', 'garching', 'weihenstephan', 'straubing', 'heilbronn'];
   protected readonly weekdays: Weekday[] = [1, 2, 3, 4, 5, 6, 7];
   protected submitted = false;
+  /**
+   * Start with blank course and study choices, capacity 2–5, a duration of
+   * 60–120 minutes and one Monday window with empty time bounds. The user
+   * can select several study objectives and acceptable meeting formats,
+   * with one choice each for ambition and preferred collaboration role.
+   */
   protected readonly form = this.fb.group({
     course: '',
     study_objectives: this.fb.control<StudyObjective[]>([]),
@@ -47,6 +63,8 @@ export class MatchingPreferences {
       const preferences = this.initialPreferences();
       if (!preferences) return;
       const { availability, ...fields } = preferences;
+      // Reuse controls by index and resize to replace the entire slot list.
+      // Saved values can overwrite a dirty draft and reset submission feedback.
       this.form.patchValue(fields);
       const slots = this.form.controls.availability;
       while (slots.length > availability.length) slots.removeAt(slots.length - 1);
@@ -64,10 +82,16 @@ export class MatchingPreferences {
     });
   }
 
+  /** Load saved wall times into minute-granularity controls, dropping seconds without rounding or time zone conversion. */
   private minuteTime(value: string): string {
     return value.slice(0, 5);
   }
 
+  /**
+   * Return translated-message keys for common field errors after an attempted
+   * submission. Range checks use whole members and minutes and allow equal bounds.
+   * The payload guard handles additional invalid input through the form-level alert.
+   */
   protected fieldError(field: string): string | null {
     if (!this.submitted) return null;
     const p = this.payload;
@@ -90,6 +114,11 @@ export class MatchingPreferences {
     }
   }
 
+  /**
+   * Report minute-format or same-day ordering errors, or flag a repeated
+   * weekday and time pair on its later row. Overlapping ranges with different
+   * bounds are allowed. The payload guard also accepts second-precision times.
+   */
   protected slotError(index: number): string | null {
     if (!this.submitted) return null;
     const slots = this.payload.availability;
@@ -110,31 +139,46 @@ export class MatchingPreferences {
     });
   }
 
+  /** Show campus choices when any in-person or hybrid meeting is acceptable. */
   protected get physical(): boolean {
     return (this.form.controls.meeting_formats.value ?? []).some(format => format !== 'online');
   }
 
+  /** Add an alternative weekly window, up to 28 rows. */
   protected addSlot(): void {
     if (!this.busy() && this.form.controls.availability.length < 28) {
       this.form.controls.availability.push(this.newSlot());
     }
   }
 
+  /** Keep at least one availability window in the form. */
   protected removeSlot(index: number): void {
     if (!this.busy() && this.form.controls.availability.length > 1) {
       this.form.controls.availability.removeAt(index);
     }
   }
 
+  /**
+   * Trim the display course and emit no campuses for an online-only request
+   * while keeping any campus selections in the form. The backend removes
+   * internal whitespace and lowercases the course to derive its lookup key.
+   * It also canonicalizes campuses and enforces a lower capacity ceiling than
+   * the client's safe-integer limit.
+   */
   protected get payload() {
     const value = this.form.getRawValue();
     return { ...value, course: value.course.trim(), campuses: this.physical ? value.campuses : [] };
   }
 
+  /** Use the payload guard for the post-submit summary, independently of Angular control validity. */
   protected get valid(): boolean {
     return isMatchingRequestUpsert(this.payload);
   }
 
+  /**
+   * Keep the submit button available for validation feedback unless busy.
+   * Mark the form touched and emit only a payload that passes the shared guard.
+   */
   protected submit(): void {
     if (this.busy()) return;
     this.submitted = true;
