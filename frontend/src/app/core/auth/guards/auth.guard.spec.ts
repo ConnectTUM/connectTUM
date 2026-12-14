@@ -1,3 +1,8 @@
+/**
+ * Exercises the authentication guard’s decisions, including a login return
+ * destination and cancellation during unavailability. TestBed evaluates the
+ * guard with simulated auth state.
+ */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
@@ -40,6 +45,8 @@ describe('authGuard', () => {
     expect(result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : result).toBe(expected);
   });
 
+  // Subscribe while the signal is initializing and publish a resolved value to exercise the
+  // asynchronous guard branch.
   it('waits for initialization to finish', async () => {
     let completed = false;
     const result = evaluate().then(value => { completed = true; return value; });

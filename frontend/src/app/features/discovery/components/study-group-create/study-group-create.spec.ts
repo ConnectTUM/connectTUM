@@ -1,3 +1,7 @@
+/**
+ * Exercises the study-group creation form’s local validation and emitted
+ * payload. Persistence and creation outcomes belong to the parent page and API.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudyGroupCreateForm } from './study-group-create';
@@ -11,6 +15,8 @@ describe('StudyGroupCreateForm', () => {
     field.value = value;
     field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input'));
   }
+  // Start from a submittable form so each parameterized case isolates a field or schedule
+  // constraint.
   function valid(): void {
     set('course_name', ' Algebra ');
     const objective = fixture.nativeElement.querySelector('input[type="checkbox"]') as HTMLInputElement;

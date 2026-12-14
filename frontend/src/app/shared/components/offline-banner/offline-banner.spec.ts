@@ -1,3 +1,7 @@
+/**
+ * Exercises translated offline messaging and its accessible status region using
+ * a controlled connectivity signal in a component fixture.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it } from 'vitest';

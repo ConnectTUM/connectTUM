@@ -1,3 +1,8 @@
+/**
+ * Exercises update and recovery banner presentation, offline controls and
+ * reload delegation from signal-backed service doubles. The tests observe a
+ * reload spy and translated DOM state.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

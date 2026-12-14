@@ -1,3 +1,8 @@
+/**
+ * Exercises the allowlist and fallback for return navigation as a pure URL
+ * decision. Accepted cases include query and fragment data on a permitted
+ * destination.
+ */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AUTH_DESTINATION, resolveReturnUrl } from './return-url';
 

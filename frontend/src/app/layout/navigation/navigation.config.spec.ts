@@ -1,3 +1,7 @@
+/**
+ * Checks navigation metadata for consistent identifiers, destinations, ordering
+ * and access labels. Angular guard behavior is exercised by the routing suites.
+ */
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_NAVIGATION_ITEMS,

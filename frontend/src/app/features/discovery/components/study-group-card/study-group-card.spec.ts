@@ -1,3 +1,8 @@
+/**
+ * Exercises card rendering, localization and emitted actions from supplied
+ * group data. Capacity and membership assertions cover controls derived from
+ * the displayed snapshot.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

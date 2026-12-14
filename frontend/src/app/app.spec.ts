@@ -1,3 +1,9 @@
+/**
+ * Exercises root rendering and recovery with a test route table, controlled
+ * session state and simulated browser events. The fixture checks viewport
+ * visibility, route replacement and banner persistence without running
+ * application bootstrap initializers.
+ */
 import { Component, inject, OnDestroy, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -39,6 +45,8 @@ class FirstTestPage {}
 })
 class SecondTestPage {}
 
+// Capture the account at construction and record destruction so tests can distinguish a hidden
+// page instance from one replaced after an ownership change.
 @Component({
   selector: 'app-owned-test-page',
   template: '<p class="private-owner">{{ ownerId }}</p>'
@@ -152,6 +160,8 @@ describe('App', () => {
     return fixture.nativeElement;
   }
 
+  // Run change detection around stabilization so queued routing, signal effects and translated
+  // bindings are reflected before reading the DOM.
   async function refresh(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -163,6 +173,8 @@ describe('App', () => {
     await refresh();
   }
 
+  // Dispatch connectivity events and emit update events through the SwUpdate stub. These inputs
+  // model browser signals without changing connectivity or installing a worker.
   async function goOffline(): Promise<void> {
     window.dispatchEvent(new Event('offline'));
     await refresh();
@@ -490,6 +502,8 @@ describe('App', () => {
     expect(recoveryButtons()[0].disabled).toBe(false);
   });
 
+  // Keep the recovery Subject pending across repeated clicks so the in-progress guard is exercised
+  // before the observable settles.
   it('should prevent duplicate retries while recovery is running', async () => {
     await rejectNavigation();
     const response = new Subject<void>();
@@ -714,6 +728,8 @@ describe('App', () => {
     }, 'reloadProtectedDestination').mockImplementation(() => undefined);
   }
 
+  // Fail navigation at different stages of replacement to observe whether the old view stays
+  // hidden, when it is destroyed, and which destination is passed to the reload fallback.
   it('keeps the previous account hidden when leaving the protected tree fails', async () => {
     authState.set({ status: 'authenticated', user: student });
     await navigateTo('/profile?tab=details#bio');

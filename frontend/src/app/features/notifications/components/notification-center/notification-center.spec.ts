@@ -1,3 +1,9 @@
+/**
+ * Exercises unread badge rendering and notification action delegation with
+ * state, router and matching doubles. The fixture supplies an empty list and
+ * invokes item actions directly, so it checks selected behavior without opening
+ * or driving the populated popover.
+ */
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -52,6 +58,8 @@ describe('NotificationCenter', () => {
     return (fixture.nativeElement as HTMLElement).querySelector('.notification-badge');
   }
 
+  // Call the component’s notification handler with a supplied item and a popover hide spy. Router
+  // promise outcomes control whether matching refresh is requested.
   function open(item: NotificationResponse): Promise<void> {
     return (fixture.componentInstance as unknown as {
       openNotification(item: NotificationResponse, panel: Popover): Promise<void>;

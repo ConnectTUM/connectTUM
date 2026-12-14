@@ -1,3 +1,8 @@
+/**
+ * Checks matching endpoint contracts through HttpTestingController and
+ * exercises runtime guards directly with crafted preference, state and proposal
+ * data. The fixtures supply all lifecycle outcomes.
+ */
 import type { Observable } from "rxjs";
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -69,6 +74,8 @@ describe('MatchingApiService', () => {
   });
 });
 
+// Vary preference ranges, availability and proposal data independently to exercise validation at
+// the client boundary.
 describe('matching response validation', () => {
   it('accepts valid preferences, state and proposal', () => {
     expect(isMatchingRequestUpsert(payload)).toBe(true);

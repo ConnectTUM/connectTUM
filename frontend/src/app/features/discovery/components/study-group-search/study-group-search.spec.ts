@@ -1,3 +1,7 @@
+/**
+ * Exercises guided-search form inputs, alternative availability slots and
+ * criteria emission. Request orchestration belongs to StudyGroupSearchService.
+ */
 import { By } from '@angular/platform-browser';
 import { NgControl } from '@angular/forms';
 import { ComponentFixture, TestBed } from '@angular/core/testing';

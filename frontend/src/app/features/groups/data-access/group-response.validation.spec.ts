@@ -1,3 +1,7 @@
+/**
+ * Exercises runtime guards for group and member payloads. Mixed lists verify
+ * that acceptance depends on every supplied entry.
+ */
 import { describe, expect, it } from 'vitest';
 import { GroupResponse } from './group.models';
 import { isGroupResponse, isGroupResponseList, isGroupMemberResponse, isGroupMemberResponseList } from './group-response.validation';

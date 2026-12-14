@@ -1,3 +1,8 @@
+/**
+ * Checks guided defaults, stored browse assignments and explicit variant
+ * overrides, including storage failure. The tests exercise variant selection
+ * independently of discovery requests.
+ */
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StudyDiscoveryVariantService } from './study-discovery-variant.service';

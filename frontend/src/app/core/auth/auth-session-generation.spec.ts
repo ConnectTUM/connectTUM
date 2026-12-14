@@ -1,3 +1,8 @@
+/**
+ * Exercises session generation and stale-response handling across AuthService,
+ * the interceptor and Angular HttpClient. The HTTP testing backend controls
+ * when responses arrive relative to account changes.
+ */
 import {
   HttpClient,
   provideHttpClient,
@@ -337,6 +342,9 @@ describe('Authentication session generation', () => {
     });
   });
 
+  // Capture requests under the original generation, then complete them after renewal, termination
+  // or replacement. This separates bearer rotation from ownership changes and exercises both
+  // dispatch and response checks.
   describe('protected requests across session boundaries', () => {
     it('allows protected requests to complete after ordinary renewal', () => {
       completeLogin();
@@ -605,6 +613,8 @@ describe('Authentication session generation', () => {
     });
   });
 
+  // Deliver an obsolete restriction after replacement to check which session may be invalidated.
+  // Pending logout also gates use of otherwise current credentials.
   describe('restriction and pending logout boundaries', () => {
     it('does not invalidate a newer session for an obsolete restriction', () => {
       completeLogin();

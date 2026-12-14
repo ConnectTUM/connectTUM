@@ -1,3 +1,8 @@
+/**
+ * Exercises registration form validation and verification navigation with a
+ * mocked registration endpoint. Responses drive feedback and duplicate-submit
+ * protection without creating an account.
+ */
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { Subject, throwError } from 'rxjs';
@@ -21,6 +26,8 @@ describe('Register', () => {
     }).compileComponents();
   });
 
+  // Build a valid form through DOM input events so validation cases can replace a single field and
+  // attribute rejection to that field.
   async function setup() {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(() => returnUrl);

@@ -1,3 +1,8 @@
+/**
+ * Exercises route highlighting, localized navigation and preservation of
+ * accessible labels and focus when collapsed. Role and collapse inputs are
+ * controlled independently of route authorization and responsive layout.
+ */
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';

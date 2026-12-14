@@ -1,3 +1,8 @@
+/**
+ * Checks endpoint paths, repeated query parameters, authentication context and
+ * response validation through Angular’s HTTP testing backend. Full memberships
+ * and join or leave acknowledgements are supplied as fixtures.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';

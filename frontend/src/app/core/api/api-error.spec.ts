@@ -1,3 +1,8 @@
+/**
+ * Verifies how client code classifies structured API errors, transport
+ * failures, timeouts and retry delays using constructed Angular and RxJS
+ * errors.
+ */
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { TimeoutError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
@@ -158,6 +163,8 @@ describe('API error utilities', () => {
     });
   });
 
+  // Transport-shaped failures and HTTP error responses are constructed separately so retry policy
+  // can distinguish client timeouts from server status codes.
   describe('isTimeoutError', () => {
     it('recognizes an RxJS timeout', () => {
       expect(isTimeoutError(new TimeoutError())).toBe(true);
@@ -258,6 +265,7 @@ describe('API error utilities', () => {
     });
   });
 
+  // The numeric header cases define which delays can safely feed cooldown calculations.
   describe('getRetryAfterSeconds', () => {
     it.each([
       ['0', 0],

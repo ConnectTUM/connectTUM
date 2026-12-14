@@ -1,3 +1,7 @@
+/**
+ * Exercises guest-only route entry and the redirect for an authenticated user.
+ * TestBed supplies a router for URL trees and a controlled auth state.
+ */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
@@ -40,6 +44,8 @@ describe('guestGuard', () => {
     expect(result instanceof UrlTree ? TestBed.inject(Router).serializeUrl(result) : result).toBe(expected);
   });
 
+  // Subscribe while the signal is initializing and publish a resolved value to exercise the
+  // asynchronous guard branch.
   it('waits for initialization to finish', async () => {
     let completed = false;
     const result = evaluate().then(value => { completed = true; return value; });

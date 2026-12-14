@@ -1,3 +1,8 @@
+/**
+ * Exercises membership list rendering, empty and error states, and local
+ * category filtering. The GroupApiService replacement provides only the
+ * membership list, so details and leave behavior are outside this fixture.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -50,6 +55,8 @@ describe('MyGroups', () => {
     expect(element.querySelector('a[href="/discover/language"]')).not.toBeNull();
   });
 
+  // Use a full study membership alongside a language membership to distinguish membership
+  // visibility from discovery capacity. The request count checks that filtering stays local.
   it('renders full joined groups and filters categories locally', async () => {
     getMyGroups.mockReturnValue(of([study, language]));
     const element = await render();

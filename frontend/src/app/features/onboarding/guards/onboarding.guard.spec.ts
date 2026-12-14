@@ -1,3 +1,8 @@
+/**
+ * Exercises onboarding entry and profile-required routing with signal-backed
+ * authentication and profile state. Guard outputs are evaluated in TestBed’s
+ * injection context independently of profile requests.
+ */
 import { firstValueFrom, isObservable } from 'rxjs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -10,6 +15,8 @@ import { ProfileService } from '../../profile/data-access/profile.service';
 import { onboardingGuard, profileRequiredGuard } from './onboarding.guard';
 
 describe('Onboarding routing policy', () => {
+  // Vary authentication resolution and profile loading independently to expose both waiting
+  // conditions before a redirect or allow decision.
   function setup(role: 'student' | 'admin', complete: boolean, initializing = false, loading = false) {
     const state = signal<AuthState>({ status: 'authenticated', user: {
       id: 'user', email: 'user@tum.de', role, status: 'active', suspended_until: null

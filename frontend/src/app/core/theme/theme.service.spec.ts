@@ -1,3 +1,7 @@
+/**
+ * Exercises persisted theme preferences, document class changes and listener
+ * removal with a simulated system color scheme.
+ */
 import { TestBed } from '@angular/core/testing';
 import { ThemeService } from './theme.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +13,8 @@ describe('ThemeService', () => {
   let mediaQuery: MediaQueryList;
   let changeListener: ((event: MediaQueryListEvent) => void) | undefined;
 
+  // Dispatch the registered media-query callback with a synthetic match value. This models
+  // preference changes without applying browser or operating system settings.
   function changeSystemTheme(dark: boolean): void {
     systemDark = dark;
 

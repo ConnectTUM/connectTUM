@@ -1,3 +1,8 @@
+/**
+ * Exercises responsive collapse state and listener cleanup with a simulated
+ * media query. The tests drive breakpoint transitions and manual overrides
+ * independently of CSS layout.
+ */
 import { TestBed } from '@angular/core/testing';
 import {
   afterEach,
@@ -57,6 +62,8 @@ describe('SidebarService', () => {
     vi.unstubAllGlobals();
   });
 
+  // Call the registered listener with a controlled match value so the service sees a breakpoint
+  // change without resizing a viewport.
   function simulateViewportChange(isDesktop: boolean): void {
     matches = isDesktop;
 

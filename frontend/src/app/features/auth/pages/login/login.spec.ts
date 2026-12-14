@@ -1,3 +1,8 @@
+/**
+ * Exercises login form validation, submission feedback and return navigation
+ * with an AuthService double and a router spy. Session establishment is
+ * verified in the service suites.
+ */
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,6 +25,9 @@ describe('Login', () => {
     }).compileComponents();
   });
 
+  // Drive the rendered inputs and submit event so normalization and validation run through the
+  // form bindings. A Subject can hold the service result until duplicate submits have been
+  // attempted.
   async function setup() {
     vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(() => returnUrl);
     const fixture = TestBed.createComponent(Login);

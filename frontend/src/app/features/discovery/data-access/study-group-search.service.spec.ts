@@ -1,3 +1,8 @@
+/**
+ * Exercises subscription-time validation, per-window request construction and
+ * result aggregation with a GroupApiService double. Fixtures establish client
+ * ordering and deduplication for the supplied lists.
+ */
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
 
@@ -35,6 +40,8 @@ describe('StudyGroupSearchService', () => {
     expect(search).toHaveBeenCalledExactlyOnceWith({ course: 'Algebra', study_objectives: ['exam_preparation'], ...criteria.slots[0] });
   });
 
+  // Duplicate one requested window and share a group ID across two responses to exercise
+  // independent deduplication of input slots and output groups.
   it('deduplicates slots and combines distinct groups in slot order', async () => {
     const other = { ...group, id: 'group-2' };
     search.mockReturnValueOnce(of([group])).mockReturnValueOnce(of([other, group]));
@@ -58,6 +65,7 @@ describe('StudyGroupSearchService', () => {
     expect(search).not.toHaveBeenCalled();
   });
 
+  // Inject the failure into the single-window baseline to isolate error propagation.
   it('preserves request errors rather than returning incomplete results', async () => {
     const error = new Error('Request failed');
     search.mockReturnValue(throwError(() => error));

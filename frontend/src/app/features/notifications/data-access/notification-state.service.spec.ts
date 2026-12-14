@@ -1,3 +1,8 @@
+/**
+ * Exercises in-app inbox polling, acknowledgement, first-page expansion and
+ * owner isolation with a mocked API and controlled session state. The API
+ * fixture supplies the global unread count separately from the visible items.
+ */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
@@ -7,6 +12,7 @@ import { NotificationApiService } from './notification-api.service';
 import { NotificationPage, NotificationResponse } from './notification.models';
 import { NotificationStateService } from './notification-state.service';
 
+// The state tests use short fixture IDs because the mock client bypasses HTTP response validation.
 const item: NotificationResponse = {
   id: 'notification', kind: 'match_proposed', payload: {}, created_at: '2026-12-13T12:00:00Z', read_at: null,
 };
@@ -43,6 +49,8 @@ describe('NotificationStateService', () => {
     expect(service.loaded()).toBe(true);
   });
 
+  // Synchronize Angular’s ownership effect under fake timers and advance time on both sides of
+  // logout to check interval cleanup.
   it('polls and stops polling after logout', () => {
     vi.useFakeTimers();
     TestBed.tick();
@@ -64,6 +72,8 @@ describe('NotificationStateService', () => {
     expect(service.error()).toBe('load');
   });
 
+  // Hold the acknowledgement open while another acknowledgement and a refresh are attempted.
+  // Supply a follow-up count that differs from a local decrement to verify reconciliation.
   it('serializes read mutations and reconciles the unread count', () => {
     TestBed.tick();
     const response = new Subject<NotificationResponse>();
@@ -91,6 +101,8 @@ describe('NotificationStateService', () => {
     expect(service.hasMore()).toBe(false);
   });
 
+  // Deliver the old page after changing identity and generation, before synchronizing the new
+  // owner’s effect. This separates callback rejection from cancellation during effect cleanup.
   it('rejects responses from a superseded session', () => {
     const response = new Subject<NotificationPage>();
     api.getNotifications.mockReturnValue(response);

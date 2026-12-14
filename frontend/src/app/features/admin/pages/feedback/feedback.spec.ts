@@ -1,3 +1,7 @@
+/**
+ * Checks that the administrative feedback placeholder mounts and displays its
+ * translated title and description.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Feedback } from './feedback';

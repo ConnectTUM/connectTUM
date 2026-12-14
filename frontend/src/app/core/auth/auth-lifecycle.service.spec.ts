@@ -1,3 +1,8 @@
+/**
+ * Exercises recovery dispatch and listener cleanup using synthetic document and
+ * window events, a writable connectivity signal and an AuthService spy. Session
+ * outcomes are controlled by the recovery observable.
+ */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -47,6 +52,8 @@ describe('AuthLifecycleService', () => {
     vi.restoreAllMocks();
   });
 
+  // Inject the lifecycle service and run Angular synchronization to establish the initial
+  // connectivity observation before changing it.
   function initialize(): void {
     TestBed.inject(AuthLifecycleService);
     TestBed.tick();
@@ -190,6 +197,8 @@ describe('AuthLifecycleService', () => {
     expect(recoverSession).not.toHaveBeenCalled();
   });
 
+  // Tear down the service before the reconnect work can run so a late call would be observable in
+  // the recovery spy.
   it('does not execute queued recovery after destruction', async () => {
     online.set(false);
 

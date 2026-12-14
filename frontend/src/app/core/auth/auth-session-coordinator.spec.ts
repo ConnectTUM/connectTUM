@@ -1,3 +1,8 @@
+/**
+ * Exercises the coordinator’s adapter contract using simulated BroadcastChannel
+ * and Web Locks interfaces supplied through DOCUMENT. Message delivery and lock
+ * timing are driven by the fixtures in one test context.
+ */
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
@@ -38,6 +43,8 @@ describe('AuthSessionCoordinator', () => {
   }
 
   describe('cross-tab messaging', () => {
+    // Captures published events and exposes the inbound handler for direct message delivery
+    // without creating another tab.
     function createMessagingCoordinator() {
       const channel = {
         onmessage: null as ((event: MessageEvent) => void) | null,
@@ -272,6 +279,8 @@ describe('AuthSessionCoordinator', () => {
     });
   });
 
+  // Fake lock callbacks expose acquisition and release separately. A Subject can emit before
+  // completing so the test observes whether the callback retains the lock through completion.
   describe('exclusive lock execution', () => {
     it('does not request a lock before subscription', () => {
       const request = vi.fn();

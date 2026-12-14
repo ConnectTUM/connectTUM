@@ -1,3 +1,8 @@
+/**
+ * Exercises the real interceptor with AuthService and Angular’s HTTP testing
+ * backend. Assertions cover the client API boundary, credential modes, request
+ * replay and account restriction handling with synthetic responses.
+ */
 import {
   HttpClient,
   HttpContext,
@@ -188,6 +193,8 @@ describe('Authentication interceptor integration', () => {
     }
   });
 
+  // The URL variants probe the supplied and normalized API boundaries before the interceptor
+  // obtains credentials.
   describe('request scope', () => {
     it.each([
       '/i18n/en.json',
@@ -529,6 +536,8 @@ describe('Authentication interceptor integration', () => {
     });
   });
 
+  // A synthetic invalid-token response starts recovery. The captured retry can be compared with
+  // the original request to check that replay changes the bearer while preserving caller data.
   describe('reactive renewal', () => {
     it('recovers from an invalid access token and retries once', () => {
       completeLogin();
@@ -775,6 +784,8 @@ describe('Authentication interceptor integration', () => {
     });
   });
 
+  // Control rejection order with separately held HTTP requests. Multiple callers can share active
+  // recovery or reuse an already installed replacement token.
   describe('concurrent token rejections', () => {
     it('shares one recovery between concurrent rejected requests', () => {
       completeLogin();

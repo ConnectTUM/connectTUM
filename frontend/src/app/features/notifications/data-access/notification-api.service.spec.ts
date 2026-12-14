@@ -1,3 +1,8 @@
+/**
+ * Checks authenticated inbox and read acknowledgement requests with
+ * HttpTestingController and tests page and item validation with crafted
+ * payloads. This boundary is the in-app HTTP contract.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';

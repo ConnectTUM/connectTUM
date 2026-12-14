@@ -1,3 +1,7 @@
+/**
+ * Exercises verification and code resend through form events, mocked service
+ * responses and a router spy. The resend deadline is a local UI cooldown.
+ */
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
@@ -59,6 +63,8 @@ describe('VerifyEmail', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  // Hold verification open with a Subject to check submission and navigation before delivering the
+  // result.
   it('normalizes the payload, prevents duplicate submission and navigates on success', async () => {
     const response = new Subject<unknown>();
     request.mockReturnValue(response);
@@ -84,6 +90,8 @@ describe('VerifyEmail', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
+  // Install fake timers after the fixture stabilizes. Advancing the clock exercises the countdown
+  // without waiting for elapsed time or requesting an email.
   it('resends without a code and enforces the cooldown', async () => {
     resend.mockReturnValue(of({}));
     const { fixture, element, fill } = await setup();

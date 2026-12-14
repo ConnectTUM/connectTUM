@@ -1,3 +1,9 @@
+/**
+ * Exercises profile rendering and editing with a signal-backed ProfileService
+ * double. The suite checks normalized changed fields, local validation and form
+ * behavior while saving. The edit cases keep the profile ID, generation and
+ * snapshot timestamp stable, so they exercise an already-owned draft.
+ */
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
@@ -148,6 +154,9 @@ describe('Profile', () => {
     expect(fixture.nativeElement.textContent).not.toContain('German');
   });
 
+  // The error observable leaves the mocked state ready, exercising a rejected save with a usable
+  // snapshot. The real service can publish missing or unavailable after other failures, which
+  // hides the editor.
   it('preserves the draft when saving fails', () => {
     updateProfile.mockReturnValue(throwError(() => new Error('Network error')));
     const page = fixture.componentInstance;
@@ -160,6 +169,7 @@ describe('Profile', () => {
     expect(page.form.controls.bio.value).toBe('New biography');
   });
 
+  // Hold the update open to exercise repeat saves and cancellation against the same pending draft.
   it('prevents duplicate submissions while saving', () => {
     const response = new Subject<ProfileResponse>();
     updateProfile.mockReturnValue(response);

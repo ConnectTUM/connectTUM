@@ -1,3 +1,9 @@
+/**
+ * Exercises the runtime shape checks used before publishing authentication
+ * state. The fixtures vary session metadata and current-user fields at the
+ * client boundary. Token signatures and identity-provider behavior are outside
+ * this boundary.
+ */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +16,7 @@ import {
 } from './auth-response.validation';
 
 describe('Authentication response validation', () => {
+  // Use valid baseline payloads so malformed field variants isolate the rule under test.
   const authResponse: AuthResponse = {
     access_token: 'test-access-token',
     expires_in: 3600,

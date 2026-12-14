@@ -1,3 +1,7 @@
+/**
+ * Checks onboarding form prefill, mandatory-field submission, supported choices
+ * and sign-out delegation using profile and authentication doubles.
+ */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -18,6 +22,8 @@ describe('Onboarding', () => {
     is_complete: false
   };
 
+  // Supply a ready profile with configurable saved values. The update observable returns a
+  // completed fixture without changing the ProfileService state signal.
   async function setup(initialProfile = profile) {
     const state = signal<ProfileState>({ status: 'ready', profile: initialProfile });
     const updateProfile = vi.fn(() => of({ ...profile, is_complete: true }));
