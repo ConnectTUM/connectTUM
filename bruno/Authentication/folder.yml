@@ -4,3 +4,10 @@ info:
 
 request:
   auth: inherit
+
+docs: |-
+  Account registration, verification and session management.
+  Verification, login, refresh and logout send `frontendOrigin`,
+  which must equal the API's configured `FRONTEND_URL`. Keep the same
+  API host throughout the flow so the host-only refresh cookie can be
+  sent to auth routes. Bearer requests use the runtime `accessToken`.

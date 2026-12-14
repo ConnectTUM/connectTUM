@@ -1,4 +1,7 @@
 {
+  // The Docker development server uses Compose DNS to reach backend over
+  // plain HTTP. changeOrigin sets the upstream Host header while the browser
+  // addresses the frontend origin.
   "/api/**": {
     "target": "http://backend:8000",
     "secure": false,

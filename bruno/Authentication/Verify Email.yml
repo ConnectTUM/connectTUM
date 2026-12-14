@@ -35,3 +35,10 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  After registration, enter the current six-digit code as text to
+  preserve leading zeroes. The API requires a trusted Origin and a
+  live pending registration. Successful verification initializes the
+  local account and profile, sets the refresh cookie and returns the
+  access token saved by this request.

@@ -42,3 +42,10 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  Sends the current bearer token for provider revocation and requires
+  the trusted Origin. The API also supports logout without a bearer to
+  clear the cookie. On HTTP 204 or a handled provider failure, the
+  response expires the cookie. The script clears `accessToken` for
+  HTTP 204 and its listed provider error codes.

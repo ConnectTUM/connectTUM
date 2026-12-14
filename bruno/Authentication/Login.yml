@@ -35,3 +35,8 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  Use test account credentials and the trusted Origin. On HTTP 200
+  the API sets the refresh cookie and the script stores the response's
+  access token for bearer requests.

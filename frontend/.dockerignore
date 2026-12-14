@@ -1,7 +1,11 @@
+# Copy source and manifests into the image while excluding host dependencies,
+# generated output and caches. npm ci installs dependencies in the image.
 node_modules/
 .angular/
 dist/
 coverage/
 .git/
+# Exclude dotenv files from the build context. A runtime bind mount of
+# the frontend workspace can still make a local .env available to Node.
 .env
 .env.*

@@ -2,6 +2,9 @@
 /* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
   "compileOnSave": false,
+  // Shared compile-time settings for app and specs. TypeScript targets
+  // ES2022, preserves module syntax for the bundler and checks each source
+  // file for isolated transpilation. Declaration files skip type checking.
   "compilerOptions": {
     "strict": true,
     "noImplicitOverride": true,
@@ -15,11 +18,14 @@
     "target": "ES2022",
     "module": "preserve"
   },
+  // Angular compilation checks injection parameters and input access
+  // modifiers. These options apply at compile time.
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,
     "strictInjectionParameters": true,
     "strictInputAccessModifiers": true
   },
+  // The root config supplies shared options and references the two projects.
   "files": [],
   "references": [
     {

@@ -1,4 +1,7 @@
 {
+  // npm start forwards API paths to the backend on the host. The browser
+  // calls the Angular origin. The proxy uses the upstream Host header and
+  // forwards the request path over plain HTTP.
   "/api/**": {
     "target": "http://localhost:8000",
     "secure": false,

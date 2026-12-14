@@ -30,3 +30,8 @@ examples:
       body:
         type: json
         data: ""
+
+docs: |-
+  Public HTTP liveness check. A successful response contains
+  `{"status":"ok"}`. Database access, Supabase Auth and matching worker
+  progress are outside this check.

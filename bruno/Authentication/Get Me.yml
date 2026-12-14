@@ -18,3 +18,9 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  Use the current access token from verification, login or refresh.
+  The API checks the provider identity and local account status
+  before returning the account summary. Use Profiles to read the profile
+  completion status.

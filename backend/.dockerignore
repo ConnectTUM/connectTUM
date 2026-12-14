@@ -1,3 +1,5 @@
+# Exclude host Python environments, bytecode, tooling caches and IDE state
+# from the backend build context. Dependencies are installed in the image.
 .venv/
 **/__pycache__/
 *.pyc
@@ -5,6 +7,8 @@
 .pytest_cache/
 .ruff_cache/
 .idea/
+# Keep local dotenv values and their templates out of the build context.
+# Compose supplies settings at runtime through env_file.
 .env
 .env.*
 .git/

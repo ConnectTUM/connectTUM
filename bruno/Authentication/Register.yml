@@ -25,3 +25,10 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  Use a test inbox on `tum.de` or `mytum.de` and a password of at least
+  eight characters with a letter and digit. The provider can impose
+  its own password policy. The generic HTTP 202 includes the local
+  verification window. Use the inbox to confirm code delivery and
+  continue with **Verify Email**.

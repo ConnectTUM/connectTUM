@@ -2,6 +2,7 @@
   // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
   "version": "0.2.0",
   "configurations": [
+    // The npm task starts the local server with the API proxy.
     {
       "name": "ng serve",
       "type": "chrome",
@@ -9,6 +10,8 @@
       "preLaunchTask": "npm: start",
       "url": "http://localhost:4200/"
     },
+    // This launch expects a browser test server at port 9876. The current
+    // Angular test target runs Vitest without a browser server by default.
     {
       "name": "ng test",
       "type": "chrome",

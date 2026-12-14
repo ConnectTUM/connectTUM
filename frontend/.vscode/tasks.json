@@ -1,6 +1,8 @@
 {
   // For more information, visit: https://go.microsoft.com/fwlink/?LinkId=733558
   "version": "2.0.0",
+  // These background tasks use Angular CLI output to signal readiness to
+  // the launch configurations and expose TypeScript diagnostics in the editor.
   "tasks": [
     {
       "type": "npm",

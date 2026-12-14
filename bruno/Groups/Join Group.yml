@@ -75,3 +75,8 @@ examples:
               }
             ]
           }
+
+docs: |-
+  Supply an existing `group_id` UUID for a group with room. Success
+  returns HTTP 201 with the caller's membership. Capacity or duplicate
+  membership conflicts return HTTP 409.

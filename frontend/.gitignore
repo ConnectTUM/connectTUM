@@ -21,6 +21,7 @@ yarn-error.log
 *.sublime-workspace
 
 # Visual Studio Code
+# Keep selected workspace configuration shareable and local history ignored.
 .vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json

@@ -6,6 +6,7 @@ const angular = require('angular-eslint');
 
 module.exports = defineConfig([
   {
+    // Inline component templates are linted with the HTML configuration below.
     files: ['**/*.ts'],
     extends: [
       eslint.configs.recommended,
@@ -15,6 +16,7 @@ module.exports = defineConfig([
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      // Use strict equality and the application selector naming conventions.
       eqeqeq: ['error', 'always'],
       '@angular-eslint/directive-selector': [
         'error',
@@ -35,6 +37,7 @@ module.exports = defineConfig([
     },
   },
   {
+    // Apply the template and accessibility rules to external and inline HTML.
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},

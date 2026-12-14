@@ -18,3 +18,8 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  Fetch the signed-in account's profile and check `is_complete`.
+  This requires a bearer token and returns HTTP 404 if the profile
+  row is missing.

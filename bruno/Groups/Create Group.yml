@@ -104,3 +104,12 @@ examples:
               }
             ]
           }
+
+docs: |-
+  The stored body predates the current study group schema. It contains
+  an obsolete `academic_goal` and invalid placeholder values for
+  capacity and course name. A valid study group needs capacity of at
+  least two, a course name, study objectives, ambition, collaboration
+  preference, meeting format with campus where required, and a weekly
+  local-time window. Success returns HTTP 201 and adds the caller as
+  the first member.
