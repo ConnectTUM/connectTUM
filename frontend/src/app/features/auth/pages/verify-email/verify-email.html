@@ -1,6 +1,7 @@
 <section *transloco="let t" aria-labelledby="verify-heading">
   <h1 id="verify-heading">{{ t('auth.verify.title') }}</h1>
   <p class="description">{{ t('auth.verify.description') }}</p>
+  <!-- Verification submits an email and one-time code. The local format checks precede server verification. -->
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <div class="field">
       <label for="verify-email">{{ t('auth.email') }}</label>
@@ -15,6 +16,7 @@
     @if (errorKey(); as key) { <p class="error" role="alert">{{ t(key) }}</p> }
     <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.verify.submit') }}</button>
   </form>
+  <!-- Resend uses the email independently of code submission. Both actions share pending state, and a successful resend starts the displayed cooldown. -->
   <div class="auth-links">
     <button pButton [text]="true" type="button" [disabled]="submitting() || cooldown() > 0" (click)="resend()">{{ t('auth.verify.resend') }} @if (cooldown() > 0) { ({{ cooldown() }}s) }</button>
   </div>

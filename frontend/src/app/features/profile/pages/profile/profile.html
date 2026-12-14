@@ -1,5 +1,6 @@
 <section *transloco="let t" [attr.aria-label]="t('navigation.profile')">
   @if (profile(); as p) {
+    <!-- Keep the confirmed identity visible during editing. Account email is displayed alongside profile data. -->
     <div class="profile-summary panel">
       <span class="avatar" aria-hidden="true">{{ initials() }}</span>
       <div class="identity">
@@ -11,6 +12,7 @@
       }
     </div>
     @if (saved()) { <p role="status">{{ t('profilePage.saved') }}</p> }
+    <!-- The draft separates personal, academic and language fields. Saving locks the form, and cancel discards the draft. -->
     @if (editing()) {
       <form [formGroup]="form" (ngSubmit)="save()" class="panel edit-form">
         <fieldset [disabled]="saving()">
@@ -32,6 +34,7 @@
               <input id="program" formControlName="degree_program" maxlength="150" required>
               <label for="level">{{ t('onboarding.level') }}</label>
               <select id="level" formControlName="degree_level" required>
+                <!-- Preserve an existing degree level as a selectable value if it falls outside the standard options. -->
                 @if (p.degree_level && !['Bachelor', 'Master', 'Doctorate', 'Other'].includes(p.degree_level)) {
                   <option [value]="p.degree_level">{{ p.degree_level }}</option>
                 }
@@ -50,6 +53,7 @@
             <label for="native-language">{{ t('onboarding.language') }}</label>
             <input id="native-language" formControlName="native_language" maxlength="50" required>
           </section>
+          <!-- Report local validation separately from a failed save so the user can correct or retry the draft. -->
           @if (form.invalid && form.touched) { <p role="alert">{{ t('profilePage.invalid') }}</p> }
           @if (failed()) { <p role="alert">{{ t('profilePage.saveError') }}</p> }
           <div class="edit-actions">
@@ -60,6 +64,7 @@
       </form>
     }
     <div class="profile-grid">
+      <!-- Show confirmed profile fields and fallbacks in read mode. -->
       @if (!editing()) {
       <section class="panel">
         <h2>{{ t('profilePage.personal') }}</h2>
@@ -89,6 +94,7 @@
       }
     </div>
   } @else if (state().status === 'missing' || state().status === 'unavailable') {
+    <!-- Missing and unavailable profile states offer a reload of the profile snapshot. -->
     <div class="panel status" role="status">
       <p>{{ t(state().status === 'missing' ? 'onboarding.missing' : 'onboarding.unavailable') }}</p>
       <button pButton type="button" (click)="retry()">{{ t('onboarding.retry') }}</button>

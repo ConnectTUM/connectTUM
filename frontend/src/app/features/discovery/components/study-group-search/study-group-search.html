@@ -1,5 +1,6 @@
 <section class="search-panel" *transloco="let t">
   <h2><i class="pi pi-search" aria-hidden="true"></i>{{ t('studyGroups.searchForm.title') }}</h2>
+  <!-- Submit a course with optional study preferences to the parent, which owns results and busy state. -->
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <fieldset [disabled]="busy()">
       <div class="criteria-fields">
@@ -18,6 +19,7 @@
 <label>{{ t('studyPreferences.collaborationLabel') }}<select formControlName="collaboration_preference"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of COLLABORATION_PREFERENCES; track item) { <option [value]="item">{{ t('studyPreferences.collaborationPreferences.' + item) }}</option> }</select></label>
 <label>{{ t('studyPreferences.meetingFormatLabel') }}<select formControlName="meeting_format"><option value="">{{ t('studyGroups.browse.any') }}</option>@for (item of MEETING_FORMATS; track item) { <option [value]="item">{{ t('studyPreferences.meetingFormats.' + item) }}</option> }</select></label>
       </div>
+      <!-- Availability rows are alternative windows for the same search. Each row has its own labels and time-order feedback, and one row must remain. -->
       <div class="availability-fields">
 @if (form.controls.meeting_format.value !== 'online') { <label>{{ t('studyPreferences.campusLabel') }}<input pInputText formControlName="campus" maxlength="50" /></label> }
             <fieldset formArrayName="slots" class="slots">

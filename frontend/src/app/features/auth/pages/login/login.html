@@ -1,6 +1,7 @@
 <section *transloco="let t" aria-labelledby="login-heading">
   <h1 id="login-heading">{{ t('auth.login.title') }}</h1>
   <p class="description">{{ t('auth.login.description') }}</p>
+  <!-- Angular handles submission and touched-field feedback. Pending sign-in makes credentials read-only and disables submission. -->
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <div class="field">
       <label for="login-email">{{ t('auth.email') }}</label>
@@ -21,6 +22,7 @@
       </div>
       <small id="login-password-error" class="error" aria-live="polite">@if (form.controls.password.touched && form.controls.password.invalid) { {{ t('auth.requiredPassword') }} }</small>
     </div>
+    <!-- The sign-in response can offer email verification with the entered address and the same return destination. -->
     @if (errorKey(); as key) {
       <p class="error" role="alert">{{ t(key) }}</p>
       @if (key === 'auth.errors.ACCOUNT_VERIFICATION_REQUIRED') {

@@ -1,6 +1,8 @@
+<!-- Keep connectivity and update banners outside the routed viewport so they stay available during navigation and recovery. -->
 <app-offline-banner />
 <app-update-banner />
 
+<!-- Session and profile restoration share a status view. The root handles retry and login navigation for the pending destination. -->
 @if (sessionStatus(); as status) {
   <app-session-status
     [status]="status"
@@ -12,6 +14,7 @@
   />
 }
 
+<!-- Hiding the viewport preserves the routed components during recovery. The root can replace the protected route tree when the account changes. -->
 <div class="app-viewport" [hidden]="sessionStatus() !== null || accessBlocked()">
   <router-outlet />
 </div>

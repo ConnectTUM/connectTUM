@@ -1,15 +1,18 @@
 <section class="discovery" *transloco="let t">
   <header class="discovery-header">
     <h1 class="app-visually-hidden">{{ t('navigation.studyGroups') }}</h1>
+    <!-- The browse-first variant offers a mode switch. The guided-only variant starts with the search form. -->
     @if (browsingEnabled()) {
       <div class="mode-actions" role="group" [attr.aria-label]="t('studyGroups.browse.mode')">
         <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'browse'" [attr.aria-pressed]="mode() === 'browse'" (click)="selectMode('browse')">{{ t('studyGroups.browse.title') }}</button>
         <button pButton type="button" [disabled]="joiningId() !== null || creating()" [outlined]="mode() !== 'search'" [attr.aria-pressed]="mode() === 'search'" (click)="selectMode('search')">{{ t('studyGroups.searchForm.title') }}</button>
       </div>
     }
+    <!-- Automatic matching opens a separate partner-request workflow. Group creation stays in this page. -->
     <div class="header-action" style="display: flex; flex-wrap: wrap; gap: var(--app-space-2)"><a pButton [outlined]="true" routerLink="/discover/study/matching"><i class="pi pi-users" aria-hidden="true"></i>{{ t('matching.discovery.action') }}</a><button pButton type="button" [outlined]="true" [disabled]="joiningId() !== null || creating()" (click)="openCreate()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.creation.title') }}</button></div>
   </header>
   @if (mode() === 'browse') {
+    <!-- Browse applies draft filters on submission. The expandable filter region exposes its mobile state and applied-filter count. -->
     <form class="browse-filters" (ngSubmit)="applyFilters()">
       <button class="filter-toggle" pButton type="button" [outlined]="true" [attr.aria-expanded]="filtersOpen()" aria-controls="browse-filter-fields" (click)="filtersOpen.set(!filtersOpen())"><i class="pi pi-filter" aria-hidden="true"></i>{{ t('studyGroups.browse.filters') }} ({{ activeFilterCount() }})</button>
       <div id="browse-filter-fields" class="filter-fields" [class.filters-open]="filtersOpen()">
@@ -33,6 +36,7 @@
       </div>
     </form>
   } @else {
+  <!-- The guided form emits course and availability criteria. The page owns the resulting request. -->
   <app-study-group-search
     [busy]="state().status === 'loading' || joiningId() !== null || creating()"
     (searchRequested)="search($event)"
@@ -41,6 +45,7 @@
   @if (notice(); as message) {
     <p [attr.role]="message.error ? 'alert' : 'status'">{{ t(message.key) }}</p>
   }
+  <!-- Distinguish a pending or failed read from a successful empty result. Both modes use the same group cards. -->
   @if (state(); as result) {
     <section class="results" [attr.aria-busy]="result.status === 'loading'">
       @switch (result.status) {
@@ -76,6 +81,7 @@
                 <app-study-group-card [group]="group" [joining]="joiningId() === group.id" [joinDisabled]="joiningId() !== null || creating()" [detailsDisabled]="joiningId() !== null || creating()" (viewDetails)="openDetails(group)" (joinGroup)="join($event)" />
               }
             </div>
+            <!-- Browse can append another page to the existing results. -->
             @if (mode() === 'browse' && more()) {
               <button pButton type="button" [disabled]="joiningId() !== null || creating()" (click)="loadPage()">{{ t('studyGroups.browse.more') }}</button>
             }
@@ -84,6 +90,7 @@
       }
     </section>
   }
+  <!-- Fetch fresh details before showing the expanded card. The dialog owns its own loading and error presentation. -->
   <p-dialog [header]="t('studyGroups.details')" [visible]="detailsOpen()"
     (visibleChange)="!$event && closeDetails()" [modal]="true"
     [style]="{ width: 'min(32rem, 92vw)', maxHeight: '90dvh' }">
@@ -97,6 +104,7 @@
         (joinGroup)="join($event)" />
     }
   </p-dialog>
+  <!-- Mount the creation form while the dialog is open. Pending requests block dismissal, and an uncertain outcome blocks resubmission. -->
   <p-dialog [header]="t('studyGroups.creation.title')" [visible]="createOpen()"
     (visibleChange)="!$event && closeCreate()" [modal]="true" [closable]="!creating()"
     [closeOnEscape]="!creating()" [dismissableMask]="false" [style]="{ width: 'min(40rem, 92vw)', maxHeight: '90dvh' }">

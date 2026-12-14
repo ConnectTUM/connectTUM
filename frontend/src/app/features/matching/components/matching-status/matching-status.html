@@ -1,5 +1,6 @@
 <ng-container *transloco="let t">
   @if (matching.state(); as state) {
+    <!-- Keep active requests visible across shell pages. Stop and refresh use the shared matching service and its pending and error state. -->
     @if (state.status === 'searching' || state.status === 'proposal_pending' || state.status === 'suspended') {
       <section class="matching-status">
         <a class="status-link" routerLink="/discover/study/matching" aria-live="polite">{{ t('matching.page.status.' + state.status) }} · {{ state.preferences?.course }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>

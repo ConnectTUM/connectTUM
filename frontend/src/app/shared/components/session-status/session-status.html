@@ -1,5 +1,6 @@
 <ng-container *transloco="let t">
   <section class="session-status">
+    <!-- Announce restoration progress or recovery feedback in a persistent live region within the status view. -->
     <div role="status" aria-live="polite" aria-atomic="true">
       @if (status() === 'initializing') {
         <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
@@ -16,6 +17,7 @@
         }
       }
     </div>
+    <!-- Recovery actions are available during session unavailability. Offline state disables retry, and an active retry disables both actions. -->
     @if (status() === 'unavailable') {
       <div class="actions">
         <button pButton type="button"

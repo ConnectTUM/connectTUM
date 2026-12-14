@@ -10,6 +10,7 @@
       <span class="membership-badge"><i class="pi pi-check" aria-hidden="true"></i> {{ t('studyGroups.membership.member') }}</span>
     }
   </header>
+  <!-- Render metadata from the group snapshot. The member count conveys the capacity information shown in the decorative bar. -->
   <dl class="metadata">
     <div>
       <dt>{{ t('studyPreferences.objectivesLabel') }}</dt>
@@ -41,9 +42,11 @@
       <div class="capacity-track" aria-hidden="true"><span [style.width.%]="full() ? 100 : group().member_count / group().max_members * 100"></span></div>
     </div>
   </dl>
+  <!-- The details dialog reuses this card with the description clamp removed. -->
   @if (group().description; as description) {
     <p class="description" [class.expanded]="expanded()">{{ description }}</p>
   }
+  <!-- The card emits actions to its parent, which loads details and submits joins. Availability shown here is a snapshot. -->
   <footer class="actions">
     @if (!expanded()) {
     <button pButton type="button" severity="secondary" [outlined]="true"
