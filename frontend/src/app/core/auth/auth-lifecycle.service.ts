@@ -8,6 +8,11 @@ import {
 import { NetworkService } from '../network/network.service';
 import { AuthService } from './auth.service';
 
+/**
+ * Requests automatic recovery on page show (including history traversal),
+ * return to a visible document, and offline-to-online transitions. Bootstrap
+ * initiates restoration separately in `frontend/src/app/app.config.ts`.
+ */
 @Injectable({
   providedIn: 'root',
 })
@@ -27,6 +32,7 @@ export class AuthLifecycleService {
         return;
       }
 
+      // Re-read the browser's connectivity hint when recovery actually runs.
       this.auth.recoverSession(this.network.isOnline()).subscribe({
         error: () => {
           // AuthService handles session state and retry restrictions.
@@ -55,6 +61,7 @@ export class AuthLifecycleService {
     });
 
     this.destroyRef.onDestroy(() => {
+      // Also guards a reconnect microtask already queued by the effect.
       destroyed = true;
       this.document.removeEventListener('visibilitychange', handleVisibility);
       window?.removeEventListener('pageshow', recover);

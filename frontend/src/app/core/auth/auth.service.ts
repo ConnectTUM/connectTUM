@@ -41,21 +41,40 @@ import {
 } from './auth-response.validation';
 import { AccessToken, AuthState } from './auth-state';
 
+/** User-submitted requests that can establish or replace a browser session. */
 type InteractiveAuthenticationStage = 'login' | 'verification';
 
+/** Failure classification depends on which request or validation step failed. */
 type AuthenticationStage =
   | InteractiveAuthenticationStage
   | 'refresh'
   | 'session-response'
   | 'current-user';
 
+/** Renew 10% of the lifetime early, capped at one minute. */
 const MAX_REFRESH_MARGIN_MS = 60_000;
 const REFRESH_MARGIN_RATIO = 0.1;
+
+/** Minimum automatic cooldown for failures that leave renewal eligible. */
 const REFRESH_RETRY_COOLDOWN_MS = 30_000;
 
+/** Browser timer limit. More distant deadlines are checked in increments. */
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
+/** Prevents immediate renewal loops when newly accepted tokens are already due. */
 const MIN_AUTOMATIC_REFRESH_DELAY_MS = 1_000;
 
+/**
+ * Owns this application's authentication snapshot and in-memory bearer.
+ * The browser carries the HttpOnly refresh cookie set by the auth API.
+ * Bootstrap restores from that cookie. Every establishment resolves the
+ * candidate bearer's current user before publishing it for protected calls.
+ *
+ * A local generation identifies the session owner across asynchronous
+ * boundaries. Interactive establishment, local clears, and a different
+ * resolved account advance it. Same-user renewal preserves it so callers
+ * can continue using results that still belong to that session.
+ */
 @Injectable({
   providedIn: 'root',
 })
@@ -69,8 +88,10 @@ export class AuthService {
     status: 'initializing',
   });
 
+  /** Read-only snapshot for navigation and account-dependent state. */
   readonly state = this.authState.asReadonly();
 
+  /** Snapshot status. Token lookup separately checks expiry and pending logout. */
   readonly isAuthenticated = computed(
     () => this.state().status === 'authenticated'
   );
@@ -79,6 +100,7 @@ export class AuthService {
     () => this.state().status === 'initializing'
   );
 
+  /** Identity exposed only while the local snapshot is authenticated. */
   readonly currentUser = computed<CurrentUserResponse | null>(() => {
     const state = this.state();
 
@@ -93,10 +115,12 @@ export class AuthService {
 
   private intentionalLogout = false;
 
+  /** Local logout intent used by navigation. Successful establishment resets it. */
   get wasIntentionalLogout(): boolean {
     return this.intentionalLogout;
   }
 
+  /** Start UI-triggered logout for an authenticated snapshot. Recovery owns failed cleanup. */
   requestLogout(): void {
     if (!this.isAuthenticated()) return;
 
@@ -108,23 +132,36 @@ export class AuthService {
   }
 
   private generation = 0;
+
+  /** Last accepted owner, retained through unavailability for comparison during recovery. */
   private sessionUserId: string | null = null;
 
+  /** Local generation to capture before work that can outlive a session. */
   get sessionGeneration(): number {
     return this.generation;
   }
 
+  /**
+   * Prevent work captured under a previous owner from updating or using the session.
+   * @throws AuthError with SESSION_SUPERSEDED after owner change or destruction.
+   */
   assertSessionGeneration(generation: number): void {
     if (this.destroyed || generation !== this.generation) {
       throw new AuthError('SESSION_SUPERSEDED');
     }
   }
 
+  /**
+   * Verify local ownership and check shared logout intent, which can be
+   * visible in storage before its broadcast arrives.
+   * @throws AuthError for obsolete ownership or pending logout.
+   */
   assertProtectedSession(generation: number): void {
     this.assertSessionGeneration(generation);
     this.assertNoPendingLogout();
   }
 
+  /** End local access for the owner whose protected request reported an account restriction. */
   invalidateRestrictedSession(generation: number): void {
     this.assertProtectedSession(generation);
     this.reconciliationPending = false;
@@ -132,14 +169,20 @@ export class AuthService {
   }
 
   private accessToken: AccessToken | null = null;
+
+  /** Prevents a refresh response from reinstating the bearer known to have been rejected. */
   private rejectedAccessToken: string | null = null;
 
   private establishmentInProgress = false;
 
+  /** Wakes logout cleanup after this tab's active establishment settles. */
   private readonly operationReleased = new Subject<void>();
   private logout$: Observable<void> | null = null;
 
+  /** In-flight restoration exposed to concurrent subscribers until release. */
   private restoration$: Observable<void> | null = null;
+
+  /** In-flight renewal exposed to concurrent subscribers until release. */
   private refresh$: Observable<string> | null = null;
 
   private refreshRetryAt = 0;
@@ -154,6 +197,8 @@ export class AuthService {
   private reconciliationScheduled = false;
 
   constructor() {
+    // Both messages invalidate the local generation. Delivery can lag behind
+    // a newer cookie, so the message type alone cannot determine current access.
     const events = this.coordinator.events$.subscribe(() => {
       if (this.destroyed) {
         return;
@@ -162,10 +207,12 @@ export class AuthService {
       this.clearSession();
 
       if (this.hasPendingLogout()) {
+        // Keep local access cleared while the originating logout can still be in flight.
         this.reconciliationPending = false;
         return;
       }
 
+      // Re-read the shared cookie through restoration after local work releases.
       this.authState.set({ status: 'unavailable' });
       this.reconciliationPending = true;
       this.scheduleReconciliation();
@@ -174,12 +221,14 @@ export class AuthService {
     this.destroyRef.onDestroy(() => {
       events.unsubscribe();
       this.destroyed = true;
+      // Already subscribed operations may finish after their results lose ownership.
       this.generation++;
 
       this.clearSessionTimers();
     });
   }
 
+  /** Sign in on subscription and emit the accepted account after resolving the bearer. */
   login(payload: LoginRequest): Observable<CurrentUserResponse> {
     return this.authenticate(
       () => this.authApi.login(payload),
@@ -187,6 +236,7 @@ export class AuthService {
     );
   }
 
+  /** Confirm signup on subscription and establish the resulting session. */
   verifyEmail(payload: VerifyEmailRequest): Observable<CurrentUserResponse> {
     return this.authenticate(
       () => this.authApi.verifyEmail(payload),
@@ -194,10 +244,17 @@ export class AuthService {
     );
   }
 
+  /** Read the currently observable logout marker, including one written by another tab. */
   hasPendingLogout(): boolean {
     return this.pendingLogout.isPending();
   }
 
+  /**
+   * On subscription, record intent, block local access and notify peers
+   * before attempting server cleanup. Concurrent calls join the active
+   * cleanup. An HTTP failure leaves cleanup pending even if the cookie was
+   * already deleted. Local sign-out is immediate once intent is recorded.
+   */
   logout(): Observable<void> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
@@ -206,6 +263,7 @@ export class AuthService {
         return this.logout$;
       }
 
+      // Preserve the optional logout bearer before clearing local credentials.
       const token = this.accessToken?.value ?? null;
 
       this.pendingLogout.markPending();
@@ -218,6 +276,10 @@ export class AuthService {
     });
   }
 
+  /**
+   * Join active cleanup or retry the pending marker. A retry may have only
+   * the cookie to clear because local logout drops the original bearer.
+   */
   retryPendingLogout(): Observable<void> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
@@ -238,6 +300,11 @@ export class AuthService {
     });
   }
 
+  /**
+   * Wait for a local establishment to settle, then acquire the shared lock
+   * before sending logout. This ordering lets cleanup follow an already
+   * dispatched request that may set a cookie after local sign-out.
+   */
   private startLogoutCleanup(token: string | null): Observable<void> {
     const ready$ = this.establishmentInProgress
       ? this.operationReleased.pipe(take(1))
@@ -248,6 +315,7 @@ export class AuthService {
       this.scheduleReconciliation();
     };
 
+    // Cleanup continues even if the initiating view stops observing it.
     this.logout$ = ready$.pipe(
       switchMap(() => this.coordinator.runExclusive(
         () => this.cleanupPendingLogout(token)
@@ -259,6 +327,13 @@ export class AuthService {
     return this.logout$;
   }
 
+  /**
+   * Read the intent under the lock when available. Skip the request if
+   * another operation already removed it. A successful response permits
+   * removal of that specific marker. Failed removal or a visible replacement
+   * leaves cleanup unresolved and blocks dependent establishment. The
+   * lock serializes HTTP work while marker writes can still occur outside it.
+   */
   private cleanupPendingLogout(token: string | null): Observable<void> {
     return defer(() => {
       const marker = this.pendingLogout.getMarker();
@@ -280,6 +355,7 @@ export class AuthService {
     });
   }
 
+  /** Keep token consumption and candidate publication behind logout cleanup. */
   private assertNoPendingLogout(): void {
     if (this.hasPendingLogout() || this.logout$ !== null) {
       this.clearSession();
@@ -287,6 +363,17 @@ export class AuthService {
     }
   }
 
+  /**
+   * Recheck session state on lifecycle events or explicit user retry.
+   * Pending logout takes priority. Offline recovery still drops expired
+   * local access and clears access for a pending logout. Online recovery
+   * restores initializing or unavailable state, renews a due authenticated
+   * session, or re-arms timers for a fresh token. Anonymous state stays idle.
+   *
+   * Manual recovery from unavailable uses the manual cooldown and surfaces
+   * a restriction. Automatic calls skip work during a restriction or while
+   * establishment is active.
+   */
   recoverSession(
     online = true,
     mode: 'automatic' | 'manual' = 'automatic'
@@ -343,10 +430,16 @@ export class AuthService {
     });
   }
 
+  /**
+   * Resolve initial or unavailable state from the browser cookie. Joins
+   * in-flight restoration. A settled attempt normally emits void even
+   * after failure, so consumers read the resulting state for the outcome.
+   */
   restoreSession(): Observable<void> {
     return this.restoreSessionInternal(false);
   }
 
+  /** Apply subscription-time eligibility and resolve failures into local state. */
   private restoreSessionInternal(manual: boolean): Observable<void> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
@@ -398,6 +491,7 @@ export class AuthService {
       let stage: AuthenticationStage = 'refresh';
 
       this.restoration$ = this.coordinator.runExclusive(() => {
+        // Recheck after waiting for the lock, before exchanging the current cookie.
         this.assertSessionGeneration(generation);
         this.assertNoPendingLogout();
         requestStartedAt = Date.now();
@@ -419,6 +513,7 @@ export class AuthService {
       }).pipe(
         map(() => undefined),
         catchError((error: unknown) => {
+          // A superseded restoration settles its callers without changing the new owner.
           if (this.destroyed || generation !== this.generation) {
             return of(undefined);
           }
@@ -432,6 +527,7 @@ export class AuthService {
           error: releaseOperation,
         }),
         finalize(releaseOperation),
+        // Keep the full refresh and current-user sequence running after callers unsubscribe.
         shareReplay({
           bufferSize: 1,
           refCount: false,
@@ -442,6 +538,12 @@ export class AuthService {
     });
   }
 
+  /**
+   * Acquire a bearer at subscription time. Join an active refresh, restore
+   * unresolved state, or renew once the current token reaches its refresh
+   * deadline. A failed renewal can still yield a live token for the same
+   * generation. A token selected for an earlier owner is discarded.
+   */
   getAccessToken(): Observable<string> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
@@ -496,6 +598,11 @@ export class AuthService {
     });
   }
 
+  /**
+   * Withdraw the rejected bearer if it is still current. A delayed rejection
+   * can use a newer valid bearer. Otherwise join ongoing renewal or acquire
+   * a token through restoration. A replay requires a different value.
+   */
   recoverRejectedAccessToken(
     rejectedToken: string
   ): Observable<string> {
@@ -532,6 +639,10 @@ export class AuthService {
     });
   }
 
+  /**
+   * Move to unavailable when the rejected bearer is still installed.
+   * Keep the generation and account identity for subsequent recovery.
+   */
   invalidateRejectedAccessToken(rejectedToken: string): void {
     if (this.destroyed || this.accessToken?.value !== rejectedToken) {
       return;
@@ -547,6 +658,16 @@ export class AuthService {
     });
   }
 
+  /**
+   * Share renewal for an authenticated snapshot. Resolve the candidate
+   * account under the same lock as refresh. A definitive failure clears
+   * local access and sends a peer hint when the operation still owns the
+   * generation. Other failures can leave the old live token installed.
+   * Explicit refresh callers receive the error even when token acquisition
+   * could still fall back to that bearer. If renewal installs a different
+   * account, the captured generation in getAccessToken prevents delivery
+   * to a protected request waiting for its previous owner's bearer.
+   */
   refreshAccessToken(): Observable<string> {
     return defer(() => {
       this.assertSessionGeneration(this.generation);
@@ -587,6 +708,7 @@ export class AuthService {
       let stage: AuthenticationStage = 'refresh';
 
       this.refresh$ = this.coordinator.runExclusive(() => {
+        // A queued refresh may have lost ownership before the browser grants the lock.
         this.assertSessionGeneration(generation);
         this.assertNoPendingLogout();
         requestStartedAt = Date.now();
@@ -618,6 +740,7 @@ export class AuthService {
         );
       }).pipe(
         switchMap(() => {
+          // Cookie operations in other tabs can resume when the lock is released.
           this.assertNoPendingLogout();
           return this.requireValidAccessToken();
         }),
@@ -642,6 +765,13 @@ export class AuthService {
     });
   }
 
+  /**
+   * Start interactive establishment for a new generation. Reject overlap
+   * with local session work or an authenticated snapshot. Clean up pending
+   * logout within the lock before a request can set new credentials.
+   * The visible state changes when the attempt settles. The local operation
+   * flag controls admission while it is in flight.
+   */
   private authenticate(
     request: () => Observable<AuthResponse>,
     initialStage: InteractiveAuthenticationStage
@@ -693,6 +823,7 @@ export class AuthService {
               }
             );
           }),
+          // Peers reconcile only after the candidate identity was accepted locally.
           tap(() => this.coordinator.publish('session-established'))
         );
       }).pipe(
@@ -708,6 +839,8 @@ export class AuthService {
           error: releaseOperation,
         }),
         finalize(releaseOperation),
+        // Keep this attempt alive once started. A separate subscription to
+        // the outer defer still goes through the interactive conflict checks.
         shareReplay({
           bufferSize: 1,
           refCount: false,
@@ -716,6 +849,10 @@ export class AuthService {
     });
   }
 
+  /**
+   * Reserve local establishment and suspend scheduled renewal. Return an
+   * idempotent release used on result, error, and finalization.
+   */
   private beginOperation(
     onRelease?: () => void
   ): () => void {
@@ -736,12 +873,19 @@ export class AuthService {
 
       onRelease?.();
 
+      // Clear the in-flight slot and re-arm timers before waking waiters.
+      // A subscriber can synchronously initiate logout or another operation.
       this.scheduleSessionTimers();
       this.operationReleased.next();
       this.scheduleReconciliation();
     };
   }
 
+  /**
+   * Coalesce peer hints into a microtask once local work has settled.
+   * Recheck eligibility when the microtask runs because a new operation
+   * or logout can start between scheduling and execution.
+   */
   private scheduleReconciliation(): void {
     if (
       this.destroyed ||
@@ -777,6 +921,12 @@ export class AuthService {
     });
   }
 
+  /**
+   * Validate a candidate bearer and resolve its owner through the explicit
+   * `/auth/me` call before installing either. Generation and logout checks
+   * guard both HTTP boundaries. A discarded result can already have
+   * changed the browser cookie because cookie headers are handled by HTTP.
+   */
   private establishSession(
     response: unknown,
     requestStartedAt: number,
@@ -826,6 +976,9 @@ export class AuthService {
           throw new AuthError('SESSION_UNAVAILABLE');
         }
 
+        // Renewal can discover a different account in the shared cookie.
+        // Advance the generation before publishing it so work for the old
+        // owner, including the request that waited for this token, is stale.
         if (
           this.sessionUserId !== null &&
           this.sessionUserId !== user.id
@@ -850,6 +1003,10 @@ export class AuthService {
     );
   }
 
+  /**
+   * Start the lifetime clock at request dispatch, after any lock wait, so
+   * network and current-user lookup time consume the validity budget.
+   */
   private createAccessToken(
     response: AuthResponse,
     requestStartedAt: number
@@ -888,6 +1045,7 @@ export class AuthService {
     );
   }
 
+  /** Recheck wall-clock expiry after asynchronous work or a delayed browser timer. */
   private requireValidAccessToken(): Observable<string> {
     return defer(() => {
       const token = this.accessToken;
@@ -914,6 +1072,7 @@ export class AuthService {
     });
   }
 
+  /** Fall back after failed renewal only while a live bearer still belongs to the captured owner. */
   private useValidTokenOrThrow(
     error: unknown,
     generation: number
@@ -939,6 +1098,7 @@ export class AuthService {
     });
   }
 
+  /** Distinguish unresolved credentials from the settled anonymous view. */
   private createSessionError(): AuthError {
     const status = this.state().status;
 
@@ -950,6 +1110,7 @@ export class AuthService {
     );
   }
 
+  /** Withdraw unusable local access while retaining the last known owner for recovery. */
   private markExpiredSessionUnavailable(): void {
     if (
       this.isAuthenticated() &&
@@ -965,6 +1126,7 @@ export class AuthService {
     }
   }
 
+  /** Rebuild both deadlines around the currently installed token, if it is still live. */
   private scheduleSessionTimers(): void {
     this.clearSessionTimers();
 
@@ -987,6 +1149,10 @@ export class AuthService {
     this.scheduleRefreshTimer(token);
   }
 
+  /**
+   * Enforce expiry independently of refresh, including while renewal is
+   * blocked or in flight. Timer callbacks only own the captured token.
+   */
   private scheduleExpirationTimer(
     token: AccessToken
   ): void {
@@ -1029,10 +1195,18 @@ export class AuthService {
         return;
       }
 
+      // A clamped timer can wake before the actual deadline.
       this.scheduleExpirationTimer(token);
     }, delay);
   }
 
+  /**
+   * Schedule the later of the refresh deadline, cooldown, and minimum
+   * delay, provided it still precedes expiry. Recheck time, token ownership,
+   * and active work when the timer fires. Unavailable sessions have no
+   * timer to resume recovery when a cooldown elapses. The timer checks
+   * session eligibility independently of the browser's online hint.
+   */
   private scheduleRefreshTimer(
     token: AccessToken
   ): void {
@@ -1130,6 +1304,7 @@ export class AuthService {
     this.clearExpirationTimer();
   }
 
+  /** Enforce the origin block for all renewal, then apply the selected retry deadline. */
   private getRefreshRestriction(manual = false): AuthError | null {
     if (this.refreshBlocked) {
       return new AuthError('REFRESH_BLOCKED');
@@ -1148,6 +1323,13 @@ export class AuthService {
     this.refreshBlocked = false;
   }
 
+  /**
+   * Block renewal after a structured refresh-stage origin rejection until
+   * restrictions are reset. For other nondefinitive failures, extend the
+   * automatic cooldown by at least 30 seconds. Manual recovery from
+   * unavailable honors a valid numeric Retry-After, or the default delay
+   * on 429 when the header is unusable.
+   */
   private applyRefreshRestriction(
     error: unknown,
     stage: AuthenticationStage
@@ -1166,6 +1348,7 @@ export class AuthService {
     const retryAfterSeconds = getRetryAfterSeconds(error);
     const now = Date.now();
 
+    // Bound the converted delay so the absolute retry deadlines stay representable.
     const maximumDelay = Math.max(
       0,
       Number.MAX_SAFE_INTEGER - now
@@ -1203,6 +1386,10 @@ export class AuthService {
     );
   }
 
+  /**
+   * Invalidate local ownership and publish the anonymous view. Browser
+   * cookie deletion and upstream revocation are separate effects of HTTP.
+   */
   private clearSession(): void {
     this.generation++;
     this.sessionUserId = null;
@@ -1217,6 +1404,10 @@ export class AuthService {
     });
   }
 
+  /**
+   * Clear the session on definitive rejection. Otherwise apply retry
+   * restrictions and preserve a still-live bearer, or mark access unavailable.
+   */
   private handleRefreshFailure(
     error: unknown,
     stage: AuthenticationStage
@@ -1242,6 +1433,12 @@ export class AuthService {
     });
   }
 
+  /**
+   * Resolve a failed login or verification after discarding local access.
+   * Pending logout or a definitive rejection settles as anonymous. A
+   * structured rate limit during submission preserves an existing anonymous
+   * view. Other failures leave the outcome unavailable for later recovery.
+   */
   private handleInteractiveFailure(
     error: unknown,
     stage: AuthenticationStage
@@ -1282,6 +1479,16 @@ export class AuthService {
     return stage === 'login' || stage === 'verification';
   }
 
+  /**
+   * Pair failure evidence with the stage that produced it. Invalid login
+   * credentials, invalid verification codes, and interactive HTTP 422
+   * settle the submitted attempt. A refresh-stage missing or invalid cookie
+   * and recognized account restrictions settle local access.
+   *
+   * An inactive account passed to current-user validation is also definitive.
+   * A current-user 401, malformed success, transport failure, or ambiguous
+   * server error leaves the session outcome unresolved.
+   */
   private isDefinitiveAuthenticationFailure(
     error: unknown,
     stage: AuthenticationStage

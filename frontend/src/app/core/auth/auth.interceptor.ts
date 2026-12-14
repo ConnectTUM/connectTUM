@@ -16,6 +16,12 @@ import { AUTH_MODE } from '../api/api-context';
 import { getApiErrorCode } from '../api/api-error';
 import { AuthService } from './auth.service';
 
+/**
+ * Accept the origin-relative API root and descendants only if URL
+ * normalization keeps them inside that path. The raw check excludes
+ * absolute URLs and lookalike prefixes. The synthetic origin lets the
+ * normalized check catch path traversal without using the browser location.
+ */
 function isApiRequest(url: string): boolean {
   const path = url.split(/[?#]/, 1)[0];
 
@@ -42,6 +48,7 @@ function isApiRequest(url: string): boolean {
   }
 }
 
+/** Only this structured 401 signals that obtaining a different bearer may help. */
 function isRejectedAccessToken(error: unknown): boolean {
   return (
     error instanceof HttpErrorResponse &&
@@ -50,6 +57,7 @@ function isRejectedAccessToken(error: unknown): boolean {
   );
 }
 
+/** Account restrictions terminate local access. Other 403s may be feature-specific. */
 function isAccountRestriction(error: unknown): boolean {
   if (!(error instanceof HttpErrorResponse) || error.status !== 403) {
     return false;
@@ -64,6 +72,7 @@ function isAccountRestriction(error: unknown): boolean {
   );
 }
 
+/** Replace Authorization while retaining the original request's other properties. */
 function attachAccessToken(
   request: HttpRequest<unknown>,
   accessToken: string
@@ -75,6 +84,16 @@ function attachAccessToken(
   });
 }
 
+/**
+ * Resolve a bearer for required API calls, joining session restoration or
+ * renewal when needed. Non-API requests and the `none` and `session` modes
+ * pass through unchanged, including any explicit Authorization header.
+ *
+ * A structured INVALID_ACCESS_TOKEN rejection may replay the original
+ * request once with a different token in the same local generation. This
+ * includes mutations with the same method and body regardless of idempotency.
+ * Transport and unrelated HTTP failures go to the caller.
+ */
 export const authInterceptor: HttpInterceptorFn = (
   request,
   next
@@ -88,6 +107,7 @@ export const authInterceptor: HttpInterceptorFn = (
 
   const authService = inject(AuthService);
 
+  // Capture ownership before token acquisition can await or replace a session.
   const generation = authService.sessionGeneration;
   const assertCurrent = () =>
     authService.assertProtectedSession(generation);
@@ -99,12 +119,14 @@ export const authInterceptor: HttpInterceptorFn = (
       return next(
         attachAccessToken(request, accessToken)
       ).pipe(
+        // Check each emitted HTTP event before forwarding it to the caller.
         tap({ next: assertCurrent }),
         catchError((error: unknown) => {
           if (!(error instanceof HttpErrorResponse)) {
             return throwError(() => error);
           }
 
+          // Check that this HTTP error can still trigger recovery for its owner.
           assertCurrent();
           if (isAccountRestriction(error)) {
             authService.invalidateRestrictedSession(generation);
@@ -115,6 +137,7 @@ export const authInterceptor: HttpInterceptorFn = (
             return throwError(() => error);
           }
 
+          // A recovery or ownership error propagates in place of the first 401.
           return authService
             .recoverRejectedAccessToken(accessToken)
             .pipe(
@@ -130,6 +153,7 @@ export const authInterceptor: HttpInterceptorFn = (
                       return throwError(() => retryError);
                     }
 
+                    // This handler can invalidate the replacement and ends with the error.
                     assertCurrent();
                     if (isAccountRestriction(retryError)) {
                       authService.invalidateRestrictedSession(generation);
