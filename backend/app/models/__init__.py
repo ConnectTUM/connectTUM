@@ -1,3 +1,9 @@
+"""Export the ORM entities and register their tables on the shared metadata.
+
+Alembic imports this package to load the mappings, including the identity
+reference supplied by app.db.external_tables.
+"""
+
 from app.models.group import Group
 from app.models.group_member import GroupMember
 from app.models.matching import (
