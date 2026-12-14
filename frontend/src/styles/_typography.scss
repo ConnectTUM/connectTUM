@@ -2,6 +2,8 @@ html {
   font-size: 100%;
 }
 
+// Use Inter Variable with system fallbacks. Headings use a tighter line height
+// while sizes and layout spacing remain the responsibility of each view.
 body {
   font-family: var(--app-font-family), sans-serif;
   font-size: var(--app-font-size-base);

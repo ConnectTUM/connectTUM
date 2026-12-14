@@ -19,6 +19,7 @@
   padding-inline: var(--app-page-padding);
 }
 
+// Let the title truncate as needed to preserve space for header controls.
 .header-page {
   display: flex;
   align-items: center;
@@ -103,6 +104,8 @@
   cursor: pointer;
 }
 
+// At 768px the sidebar takes over administrative navigation. This rule controls
+// presentation. The template checks the role and route guards control access.
 @include s.respond-to(md) {
   .header-administration {
     display: none;

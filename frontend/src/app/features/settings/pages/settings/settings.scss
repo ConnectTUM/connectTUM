@@ -5,6 +5,7 @@
   min-width: 0;
 }
 
+// Keep appearance, language and account cards in a single capped column.
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -45,6 +46,8 @@
   }
 }
 
+// Preference labels and PrimeNG selectors stack on narrow screens.
+// The sign-out button uses the same row for alignment and its own theme variant.
 .settings-row {
   display: flex;
   flex-direction: column;
@@ -63,6 +66,7 @@
   max-width: 100%;
 }
 
+// At md, increase card padding and arrange settings rows horizontally with wrapping.
 @include s.respond-to(md) {
   .settings-card {
     padding: var(--app-space-6);

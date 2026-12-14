@@ -1,3 +1,6 @@
+// The shell places this banner above routed content while matching is searching,
+// suspended or awaiting a proposal decision. The status link and actions wrap
+// as space runs out, with errors taking a full row.
 .matching-status {
   display: flex;
   align-items: center;
@@ -25,6 +28,7 @@
 .status-link:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 4px; }
 .status-link i { flex-shrink: 0; }
 .matching-status [role='alert'] { flex-basis: 100%; }
+// Give the status link its own row on narrow screens so actions can follow below.
 @media (max-width: 480px) {
   .status-link { flex-basis: 100%; }
 }

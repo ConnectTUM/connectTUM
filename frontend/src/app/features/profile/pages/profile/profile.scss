@@ -8,6 +8,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+// Keep a fixed-size initials avatar beside flexible identity text and the edit action.
 .profile-summary { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1rem; }
 .avatar {
   display: grid;
@@ -30,6 +31,8 @@ p, dt { color: var(--app-color-text-secondary); }
 dt { font-size: var(--app-font-size-sm); margin-bottom: .25rem; }
 dd { white-space: pre-wrap; }
 dd + dt { margin-top: 1rem; }
+// Read and edit views share the two-column profile and language grids.
+// At 700px and below both grids stack and the identity row can wrap.
 .profile-grid, .language-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .languages { grid-column: 1 / -1; }
 .language-entry { border: 1px solid var(--app-color-border); border-radius: var(--app-radius-lg); padding: 1rem; }
@@ -39,6 +42,8 @@ dd + dt { margin-top: 1rem; }
   .profile-grid, .language-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+// Use the trailing edge for edit and form actions. Full-width native controls
+// use the same surface and text colors as the read view.
 .edit-action { margin-inline-start: auto; }
 .edit-form { margin-bottom: 1rem; }
 .edit-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -52,5 +57,6 @@ dd + dt { margin-top: 1rem; }
 .edit-actions { display: flex; justify-content: flex-end; gap: .75rem; margin-top: 1rem; }
 @media (max-width: 700px) { .profile-summary { flex-wrap: wrap; } }
 
+// Separate repeatable language entries from the main profile fields.
 .language-editor { margin-top: 1.5rem; border-top: 1px solid var(--app-color-border); padding-top: 1rem; }
 .add-language, .remove-language { margin-top: 1rem; }

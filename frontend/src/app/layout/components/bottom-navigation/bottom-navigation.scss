@@ -4,6 +4,7 @@
   min-width: 0;
 }
 
+// Give the five primary destinations equal tracks within the horizontal safe area.
 .bottom-navigation {
   display: grid;
 
@@ -58,6 +59,7 @@
   }
 }
 
+// Constrain translated labels to one line within each equal-width track.
 .bottom-navigation-label {
   max-width: 100%;
 

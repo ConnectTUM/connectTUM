@@ -2,6 +2,8 @@
   display: block;
 }
 
+// Keep the connectivity warning in the root banner area. The icon retains
+// its size when the localized message wraps.
 .offline-banner {
   display: flex;
   align-items: center;

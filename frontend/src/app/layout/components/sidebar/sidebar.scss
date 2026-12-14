@@ -14,6 +14,8 @@
   padding-block-end: var(--app-space-4);
 }
 
+// Align brand and toggle with the shell header height. The brand can shrink
+// and truncate while the toggle keeps its target size.
 .sidebar-header {
   display: flex;
   align-items: center;
@@ -151,6 +153,8 @@
   }
 }
 
+// Center the remaining icons in the narrow rail. The template omits visible
+// labels in this state and keeps accessible names on destination links.
 .sidebar-collapsed {
   .sidebar-header {
     justify-content: center;

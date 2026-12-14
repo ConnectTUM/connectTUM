@@ -1,3 +1,5 @@
+// These CSS custom properties resolve in the browser. The palette aliases
+// follow the PrimeNG Aura-based preset, and semantic colors describe UI roles.
 :root {
   // Primary color palette
   --app-blue-50: var(--p-primary-50);
@@ -25,6 +27,7 @@
   --app-slate-900: var(--p-surface-900);
   --app-slate-950: var(--p-surface-950);
 
+  // Use the rem-based scale for shared spacing and sizing.
   // Spacing
   --app-space-0: 0;
   --app-space-1: 0.25rem;
@@ -115,6 +118,8 @@
 }
 
 // Semantic colors: dark mode
+// ThemeService and the initial document script set the same root class that
+// selects PrimeNG dark mode. color-scheme also updates native control appearance.
 :root.app-dark {
   color-scheme: dark;
 

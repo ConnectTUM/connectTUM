@@ -1,4 +1,5 @@
 // xs not included because our default styles are mobile first
+// This compile-time Sass map supplies the viewport thresholds for respond-to.
 $breakpoints: (
   sm: 640px, //large smartphones
   md: 768px, //tablets

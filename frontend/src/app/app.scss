@@ -1,3 +1,5 @@
+// Size the root to the dynamic viewport. Connectivity and update banners
+// take their natural height above the routed viewport or session status.
 :host {
   display: flex;
   flex-direction: column;
@@ -10,6 +12,7 @@ app-update-banner {
   flex-shrink: 0;
 }
 
+// Let the routed region shrink and scroll as banners take up space.
 .app-viewport {
   display: flex;
   flex-direction: column;
@@ -22,6 +25,8 @@ app-update-banner {
   overflow: auto;
 }
 
+// Override the flex display when the root hides routed content during recovery
+// or an access change. The hidden attribute leaves the route tree mounted.
 .app-viewport[hidden] {
   display: none;
 }
