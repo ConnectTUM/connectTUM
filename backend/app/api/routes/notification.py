@@ -15,12 +15,17 @@ from app.schemas.notification import (
 )
 from app.services import notification as notification_service
 
+# These routes expose persisted in-app notifications under /api/v1.
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
+# Authentication and profile enforcement precede recipient scoping. The
+# administrator exemption from profile completion still uses the caller's ID.
 CurrentUser = Annotated[User, Depends(require_complete_profile)]
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
+# PageParams validates limit and offset. The service counts unread items
+# across the caller's full inbox, including items outside this page.
 @router.get("", response_model=NotificationPage)
 async def list_notifications(
     params: Annotated[PageParams, Query()],
@@ -33,6 +38,8 @@ async def list_notifications(
     )
 
 
+# The body validates a read acknowledgement with read=true. The service
+# preserves the first read timestamp and returns 404 for absent or foreign IDs.
 @router.patch("/{notification_id}", response_model=NotificationResponse)
 async def mark_notification_read(
     notification_id: UUID,
