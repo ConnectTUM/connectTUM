@@ -11,6 +11,15 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Add matching and notification storage after the study-preference change.
+    # Existing users and groups receive no matching rows or notifications.
+    # The next revision applies the explicit RLS and revocation statements.
+
+    # One request per user across all statuses lets the service reuse the row.
+    # SQL defaults the preference version to one. The lifecycle increments it
+    # when preferences or availability change. The request and proposal status
+    # checks restrict allowed values. Their initial status defaults live in the
+    # ORM and are absent from this DDL.
     op.create_table(
         "matching_requests",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -68,6 +77,9 @@ def upgrade() -> None:
         ["status", "course_key"],
         unique=False,
     )
+    # Each request can store several weekly windows. SQL checks the weekday
+    # and time order and rejects exact duplicates. The API sets the slot count
+    # bounds, and the matcher handles overlaps between distinct windows.
     op.create_table(
         "matching_availability_slots",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -91,6 +103,9 @@ def upgrade() -> None:
             name="uq_matching_slot",
         ),
     )
+    # Mutual acceptance assigns the optional result group in the service.
+    # The foreign key permits multiple proposals per group and clears the
+    # reference on group deletion, preserving the proposal and its JSON spec.
     op.create_table(
         "match_proposals",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -117,6 +132,9 @@ def upgrade() -> None:
     op.create_index(
         "ix_proposal_expiry", "match_proposals", ["status", "expires_at"], unique=False
     )
+    # The composite key permits one row per proposal and request. The service
+    # creates two participants and snapshots their preference versions for
+    # stale-decision checks and repeat-pair suppression.
     op.create_table(
         "match_proposal_participants",
         sa.Column("proposal_id", sa.Uuid(), nullable=False),
@@ -139,6 +157,9 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("proposal_id", "request_id"),
     )
+    # The partial unique index reserves at most one active row per request.
+    # Services synchronize active flags with proposal status and retain the
+    # inactive decision history.
     op.create_index(
         "uq_active_proposal_request",
         "match_proposal_participants",
@@ -146,6 +167,9 @@ def upgrade() -> None:
         unique=True,
         postgresql_where=sa.text("active"),
     )
+    # The globally unique key backs conflict suppression for staged notices.
+    # The service derives it from proposal, recipient and kind. The identifiers
+    # inside the JSON payload have no foreign keys.
     op.create_table(
         "notifications",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -170,6 +194,8 @@ def upgrade() -> None:
         ["user_id", "created_at"],
         unique=False,
     )
+    # Endpoints are globally unique. The owner index supports staging per
+    # recipient, and the registration service checks ownership on key rotation.
     op.create_table(
         "push_subscriptions",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -193,6 +219,9 @@ def upgrade() -> None:
         ["user_id"],
         unique=False,
     )
+    # Delivery staging deduplicates per notification, channel and destination.
+    # The worker checks that a push subscription belongs to the recipient.
+    # Deleting a subscription cascades to its deliveries, including history.
     op.create_table(
         "notification_deliveries",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -225,6 +254,9 @@ def upgrade() -> None:
             name="uq_notification_delivery",
         ),
     )
+    # The retry index supports status and due-time filtering. The worker claims
+    # rows with SKIP LOCKED and uses next_attempt_at as the claim deadline.
+    # A unique staged row can still be sent again after a lease expires.
     op.create_index(
         "ix_delivery_retry",
         "notification_deliveries",
@@ -234,6 +266,9 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Drop child tables before the requests, proposals and delivery targets
+    # they reference. All seven tables' records are lost, including decision
+    # and delivery history. Users, groups and memberships are left in place.
     op.drop_index("ix_delivery_retry", table_name="notification_deliveries")
     op.drop_table("notification_deliveries")
     op.drop_index(
