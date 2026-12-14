@@ -12,10 +12,12 @@ function isNullableString(value: unknown): boolean {
   return value === null || typeof value === 'string';
 }
 
+/** Accepts strings that JavaScript can parse as dates. */
 function isTimestamp(value: unknown): boolean {
   return isNonEmptyString(value) && Number.isFinite(Date.parse(value));
 }
 
+/** Checks the required text in an entry while permitting extra response fields. */
 function isLearningLanguage(value: unknown): boolean {
   return isRecord(value) &&
     isNonEmptyString(value['language']) &&
@@ -23,6 +25,16 @@ function isLearningLanguage(value: unknown): boolean {
     isNonEmptyString(value['goal']);
 }
 
+/**
+ * Checks the wire shape before an HTTP result can enter shared profile state.
+ * Requires nonblank identity and names, present nullable fields, an integer
+ * semester from 1 through 20 when non-null, parseable timestamps and a boolean
+ * completeness flag. A nullable learning-language list may also be empty.
+ *
+ * This is a structural check. It accepts extra fields and leaves account ID
+ * equality to ProfileService and completeness to the server. Values pass
+ * through unchanged. Backend PATCH validation applies its own constraints.
+ */
 export function isProfileResponse(value: unknown): value is ProfileResponse {
   if (!isRecord(value)) return false;
 
