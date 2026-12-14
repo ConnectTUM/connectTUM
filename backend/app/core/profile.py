@@ -1,7 +1,11 @@
+"""Share profile completeness rules between access checks and API responses."""
+
 from typing import Protocol
 
 
 class ProfileFields(Protocol):
+    """Read-only attribute contract for the fields used to assess completeness."""
+
     @property
     def first_name(self) -> str: ...
 
@@ -22,6 +26,25 @@ class ProfileFields(Protocol):
 
 
 def is_profile_complete(profile: ProfileFields) -> bool:
+    """Evaluate the current name, academic and language fields.
+
+    The application computes this on demand. The database permits nulls for
+    the academic fields and native language. It has no semester range or
+    nonblank text checks. Biography, learning languages and academic goals
+    are optional for onboarding.
+
+    Args:
+        profile: An ORM profile or a validated response exposing the same
+            required fields. Access checks use the ORM values and the
+            serialized flag uses the response model's validated values.
+
+    Returns:
+        True when both names, degree program, degree level and native
+        language are nonblank strings after checking surrounding whitespace,
+        and semester is a built-in integer from 1 through 20. The check
+        leaves values as supplied and excludes booleans. PATCH input
+        validation can coerce values to integers before persistence.
+    """
     required_text = (
         profile.first_name,
         profile.last_name,
