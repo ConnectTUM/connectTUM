@@ -1,3 +1,8 @@
+/**
+ * Exercises interactive session establishment through the real AuthService and
+ * mocked HTTP transport. Checked behavior includes candidate validation,
+ * current-user lookup, failure classification and operation ownership.
+ */
 import {
   HttpErrorResponse,
   provideHttpClient,
@@ -91,6 +96,8 @@ describe('AuthService', () => {
     expectNoAuthenticatedUser();
   }
 
+  // Establish a confirmed session by supplying the candidate token and then its current-user
+  // record. Tests that need intermediate state flush the two requests separately.
   function completeLogin(
     user: CurrentUserResponse = studentUser
   ): void {
@@ -542,6 +549,8 @@ describe('AuthService', () => {
     );
   });
 
+  // Move the stubbed wall clock relative to subscription and response delivery to exercise
+  // candidate expiry independently of timer callbacks.
   describe('access-token expiration', () => {
     it('accepts a token that remains valid throughout establishment', () => {
       const next = vi.fn();
@@ -1056,6 +1065,8 @@ describe('AuthService', () => {
     });
   });
 
+  // Leave the first request or its identity lookup outstanding so a competing operation must
+  // contend with the existing establishment slot.
   describe('concurrent authentication operations', () => {
     it('rejects overlapping login operations', () => {
       const firstNext = vi.fn();
@@ -1328,6 +1339,8 @@ describe('AuthService', () => {
     });
   });
 
+  // Detach the caller while HTTP is pending, then deliver success or failure to check how the
+  // service settles the shared operation independently of its subscribers.
   describe('interactive operation lifetime', () => {
     it('continues login after the subscriber unsubscribes', () => {
       const next = vi.fn();

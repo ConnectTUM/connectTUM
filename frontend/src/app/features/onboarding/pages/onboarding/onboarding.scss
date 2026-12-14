@@ -1,5 +1,7 @@
 @use '../../../auth/auth-form';
 
+// Stack academic and native-language fields within the shared account card.
+// The template disables this field group while a request is pending.
 fieldset {
   border: 0;
   padding: 0;
@@ -9,6 +11,7 @@ fieldset {
   gap: var(--app-space-4);
 }
 
+// Use PrimeNG input tokens so native selects sit alongside themed text fields.
 select {
   width: 100%;
   min-height: 2.75rem;

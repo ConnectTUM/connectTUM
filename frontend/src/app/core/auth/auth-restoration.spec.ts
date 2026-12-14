@@ -1,3 +1,9 @@
+/**
+ * Exercises startup and recovery restoration through mocked refresh and
+ * current-user responses. The suite checks when state becomes visible, which
+ * failures permit recovery, and how callers share or contend for one operation.
+ * The HTTP fixtures stand in for responses from the cookie-backed server flow.
+ */
 import {
   provideHttpClient,
 } from '@angular/common/http';
@@ -150,6 +156,8 @@ describe('AuthService session restoration', () => {
     }
   });
 
+  // The refresh response supplies a candidate bearer. The separately controlled current-user
+  // response makes the interval before authenticated state is published observable.
   describe('successful restoration', () => {
     it('restores an authenticated student session', () => {
       const next = vi.fn();
@@ -363,6 +371,8 @@ describe('AuthService session restoration', () => {
     });
   });
 
+  // Compare structured rejections with ambiguous transport or response failures to distinguish
+  // anonymous state from a session that can still recover.
   describe('refresh failure classification', () => {
     const failureCases = [
       {
@@ -785,6 +795,7 @@ describe('AuthService session restoration', () => {
     });
   });
 
+  // Advance the stubbed clock while a response is held to check the lifetime across both stages.
   describe('token expiration', () => {
     it('rejects a token that expires before refresh completes', () => {
       service.restoreSession().subscribe();
@@ -849,6 +860,8 @@ describe('AuthService session restoration', () => {
     });
   });
 
+  // Subscribe additional callers before flushing responses, including during current-user lookup,
+  // so duplicate requests would be visible to the HTTP controller.
   describe('single-flight restoration', () => {
     it('shares restoration between concurrent callers', () => {
       const firstNext = vi.fn();
@@ -974,6 +987,8 @@ describe('AuthService session restoration', () => {
     });
   });
 
+  // Unsubscribing removes an observer while the service still owns the request. Complete the held
+  // HTTP phases to observe final state and eligibility for later operations.
   describe('restoration subscription cancellation', () => {
     it('continues refresh after the original subscriber unsubscribes', () => {
       const next = vi.fn();

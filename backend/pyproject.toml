@@ -1,6 +1,9 @@
 [project]
 name = "connecttum-backend"
 version = "0.2.0"
+# Python 3.12 is the supported minimum and the baseline used by CI and Docker.
+# Runtime dependencies cover the FastAPI server, HTTP identity-provider calls,
+# asynchronous PostgreSQL access, migrations and validated environment settings.
 requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]",
@@ -11,6 +14,7 @@ dependencies = [
     "pydantic-settings>=2.0,<3.0",
 ]
 
+# Install .[dev] for Ruff, pytest and optional coverage collection.
 [project.optional-dependencies]
 dev = [
     "ruff",
@@ -22,14 +26,20 @@ dev = [
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+# Package app and its subpackages for installation. Tests and migration
+# sources are used from the checkout.
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["app", "app.*"]
 
+# Discover backend tests under tests and resolve app imports from the
+# project root. The PostgreSQL matching tests have a separate environment opt-in.
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
 
+# Use the Python 3.12 syntax target and Ruff defaults for formatter settings.
+# The lint selection covers targeted pycodestyle errors, Pyflakes and bugbear.
 [tool.ruff]
 target-version = "py312"
 

@@ -1,3 +1,8 @@
+/**
+ * Exercises primary links, active route indication and localized accessible
+ * labels using a small Angular test router. Link visibility and selection
+ * concern the navigation component.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';

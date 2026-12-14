@@ -7,6 +7,12 @@ import { Weekday, StudyGroupCreate } from '../../../groups/data-access/group.mod
 
 import { ACADEMIC_AMBITIONS, COLLABORATION_PREFERENCES, MEETING_FORMATS, STUDY_OBJECTIVES, AcademicAmbition, CollaborationPreference, MeetingFormat, StudyObjective } from '../../../groups/data-access/study-preferences.models';
 
+/**
+ * Collects a course name, study objectives, ambition, collaboration preference
+ * and one weekly meeting for direct study-group creation. In-person and hybrid
+ * meetings require campus text. Course code and description are optional.
+ * The parent owns the dialog, write and recovery state.
+ */
 @Component({
   selector: 'app-study-group-create',
   imports: [ReactiveFormsModule, TranslocoDirective, ButtonModule, InputTextModule],
@@ -15,7 +21,9 @@ import { ACADEMIC_AMBITIONS, COLLABORATION_PREFERENCES, MEETING_FORMATS, STUDY_O
 })
 export class StudyGroupCreateForm {
   readonly busy = input(false);
+  /** Prevent another submission in a dialog with an uncertain write outcome. */
   readonly blocked = input(false);
+  /** Normalized study-group creation body for the parent to submit. */
   readonly createRequested = output<StudyGroupCreate>();
   protected readonly objectives = STUDY_OBJECTIVES;
   protected readonly ambitions = ACADEMIC_AMBITIONS;
@@ -23,6 +31,7 @@ export class StudyGroupCreateForm {
   protected readonly formats = MEETING_FORMATS;
   protected readonly weekdays: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 7];
   private readonly fb = inject(NonNullableFormBuilder);
+  /** Empty text and choices, a Monday meeting with unset times, and capacity for four. */
   protected readonly form = this.fb.group({
     course_name: ['', [Validators.required, Validators.maxLength(150)]],
     course_code: ['', Validators.maxLength(50)],
@@ -30,6 +39,7 @@ export class StudyGroupCreateForm {
     academic_ambition: this.fb.control<AcademicAmbition | ''>('', Validators.required),
     collaboration_preference: this.fb.control<CollaborationPreference | ''>('', Validators.required),
     meeting_format: this.fb.control<MeetingFormat | ''>('', Validators.required),
+    // Campus stays in the draft when the format hides it. Submission applies the format dependency.
     campus: ['', Validators.maxLength(50)],
     weekday: this.fb.control<Weekday>(1, Validators.required),
     start_time: ['', [Validators.required, Validators.pattern(/^([01]\d|2[0-3]):[0-5]\d$/)]],
@@ -39,6 +49,7 @@ export class StudyGroupCreateForm {
   });
   protected invalidSubmission = false;
 
+  /** Maintain unique objective selections from the checkbox controls. */
   protected toggleObjective(objective: StudyObjective, event: Event): void {
     const control = this.form.controls.study_objectives;
     const checked = (event.target as HTMLInputElement).checked;
@@ -46,6 +57,13 @@ export class StudyGroupCreateForm {
     control.markAsTouched();
   }
 
+  /**
+   * Check required choices, the physical campus dependency, one ordered
+   * local HH:mm meeting and integer capacity from two through the storage
+   * integer limit. The backend revalidates the body, including uniqueness
+   * of objectives, and accepts local times with seconds. The creation schema
+   * checks the capacity minimum, while this form also checks the storage maximum.
+   */
   protected submit(): void {
     if (this.busy() || this.blocked()) return;
     this.form.markAllAsTouched();
@@ -59,6 +77,7 @@ export class StudyGroupCreateForm {
       !this.weekdays.includes(value.weekday) || !Number.isSafeInteger(value.max_members) ||
       value.max_members > 2147483647 || value.end_time <= value.start_time;
     if (this.invalidSubmission || !academic_ambition || !collaboration_preference || !meeting_format) return;
+    // Send null for blank optional text and explicitly clear campus on an online listing.
     const common = { ...value, type: 'study' as const, academic_ambition, collaboration_preference,
       course_name: value.course_name.trim(), course_code: value.course_code.trim() || null,
       description: value.description.trim() || null };

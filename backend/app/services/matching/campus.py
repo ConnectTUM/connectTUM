@@ -1,4 +1,9 @@
-"""every campus is normalized , duplicates are rejected *after* normalization, and the generic ``other`` value is refused because two "other" locations are not a shared place."""
+"""Derive comparable campus identifiers for partner matching.
+
+The lifecycle normalizes campus text before comparing or saving preferences.
+Physical meetings require an exact shared identifier. The canonical names
+receive priority during selection, but custom locations are valid too.
+"""
 
 import re
 import unicodedata
@@ -18,21 +23,34 @@ _WHITESPACE = re.compile(r"\s+")
 
 
 class CampusValidationError(ValueError):
+    """Signal a campus list error that the lifecycle maps to request validation."""
+
     pass
 
 
 def normalize_campus(value: str) -> str:
-    """NFKC, case-fold, trim and turn inner whitespace runs into one hyphen.
-    NFKC normalization ensures that visually identical characters are treated the same, e.g. ``"Straubing"`` and ``"Straubíng"``.
-        ``"  Garching "`` -> ``"garching"``; ``"Garching  Forschungszentrum"`` ->
-        ``"garching-forschungszentrum"``.
+    """Build a comparison key without checking its validity.
+
+    Apply Unicode NFKC normalization, case folding and trimming in that order.
+    Replace each remaining whitespace run with one hyphen. For example,
+    "Garching  Forschungszentrum" becomes "garching-forschungszentrum".
+    Accents remain significant, so "Straubíng" and "Straubing" differ.
     """
     folded = unicodedata.normalize("NFKC", value).casefold().strip()
     return _WHITESPACE.sub("-", folded)
 
 
 def normalize_campuses(values: Iterable[str]) -> list[str]:
-    """Normalize, validate and sort campuses for persistence and comparison."""
+    """Validate normalized identifiers and return them in lexical order.
+
+    An empty iterable yields an empty list. The request schema separately
+    requires campuses exactly when at least one physical format is accepted.
+
+    Raises:
+        CampusValidationError: If a normalized key is empty, exceeds 50
+            characters, duplicates another key or equals the reserved "other".
+            That generic label cannot establish a shared location.
+    """
     seen: set[str] = set()
     for raw in values:
         campus = normalize_campus(raw)

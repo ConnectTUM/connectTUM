@@ -1,3 +1,8 @@
+/**
+ * Exercises the browser online hint, synthetic connectivity events and listener
+ * cleanup. The navigator getter and dispatched events provide controlled inputs
+ * without testing API reachability.
+ */
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NetworkService } from './network.service';

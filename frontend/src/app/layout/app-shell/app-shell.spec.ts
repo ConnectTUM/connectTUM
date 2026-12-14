@@ -1,3 +1,8 @@
+/**
+ * Exercises shell landmarks, skip navigation and child component composition in
+ * a fixture with controlled auth and sidebar state. Role changes establish
+ * which navigation is shown and leave access decisions to the guards.
+ */
 import { NotificationStateService } from '../../features/notifications/data-access/notification-state.service';
 import { MatchingStateService } from '../../features/matching/data-access/matching-state.service';
 import { By } from '@angular/platform-browser';
@@ -382,6 +387,8 @@ describe('AppShell', () => {
     ).toBe(initialBottomNavigation);
   });
 
+  // Read the header and sidebar together after the same auth signal change so the suite can detect
+  // inconsistent role presentation.
   function expectAdministration(visible: boolean): void {
     const element: HTMLElement = fixture.nativeElement;
 

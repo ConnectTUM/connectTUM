@@ -1,3 +1,14 @@
+"""Stage external notification deliveries and process leased work.
+
+Staging shares the notification producer's transaction. When enabled by the
+application lifespan, the matching worker calls the processor as the final
+phase of each cycle. Staging and processing both require
+MATCHING_EXTERNAL_DELIVERY_ENABLED and a process-local sender for the channel.
+MATCHING_PUSH_SUBSCRIPTIONS_ENABLED controls route inclusion independently.
+The application starts with an empty registry and supplies no concrete email
+or push sender.
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -23,6 +34,8 @@ MAX_ERROR_LENGTH = 200
 
 
 class DeliveryOutcome(StrEnum):
+    """Classify a sender result for success, retry, or terminal failure."""
+
     DELIVERED = "delivered"
     RETRY = "retry"
     GONE = "gone"
@@ -31,6 +44,8 @@ class DeliveryOutcome(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class DeliveryMessage:
+    """Carry matching identifiers and a delivery ID stable across attempts."""
+
     notification_id: UUID
     kind: str
     proposal_id: str | None
@@ -40,6 +55,8 @@ class DeliveryMessage:
 
 @dataclass(frozen=True, slots=True)
 class DeliveryDestination:
+    """Carry a recipient reference for email or endpoint and keys for push."""
+
     channel: DeliveryChannel
     recipient_id: UUID
     destination_key: str
@@ -50,11 +67,16 @@ class DeliveryDestination:
 
 @dataclass(frozen=True, slots=True)
 class DeliveryResult:
+    """Report the sender outcome and an optional diagnostic for persistence."""
+
     outcome: DeliveryOutcome
     error: str | None = None
 
 
 class DeliverySender(Protocol):
+    """Define the async transport adapter registered for a delivery channel."""
+
+    # Attempt one send and pass its outcome to the processor.
     async def send(
         self, destination: DeliveryDestination, message: DeliveryMessage
     ) -> DeliveryResult: ...
@@ -64,18 +86,22 @@ _SENDERS: dict[DeliveryChannel, DeliverySender] = {}
 
 
 def register_sender(channel: DeliveryChannel, sender: DeliverySender) -> None:
+    """Install or replace one channel's sender in the current process."""
     _SENDERS[channel] = sender
 
 
 def unregister_sender(channel: DeliveryChannel) -> None:
+    """Remove a sender from the process registry and leave queued rows in place."""
     _SENDERS.pop(channel, None)
 
 
 def configured_channels() -> frozenset[DeliveryChannel]:
+    """Snapshot the channels with local senders for staging or claiming."""
     return frozenset(_SENDERS)
 
 
 def sanitize_error(error: str | None) -> str | None:
+    """Keep up to 200 printable characters from a diagnostic, if supplied."""
     if error is None:
         return None
     cleaned = "".join(ch for ch in error if ch.isprintable())
@@ -83,6 +109,7 @@ def sanitize_error(error: str | None) -> str | None:
 
 
 def backoff(attempts: int, settings: MatchingSettings) -> timedelta:
+    """Use the base delay on the first claim, then double it up to the cap."""
     seconds = settings.delivery_base_backoff_seconds * (2 ** max(attempts - 1, 0))
     return timedelta(seconds=min(seconds, settings.delivery_max_backoff_seconds))
 
@@ -94,6 +121,20 @@ async def stage_deliveries(
     *,
     settings: MatchingSettings = matching_settings,
 ) -> None:
+    """Queue deliveries for the new notification in the caller's transaction.
+
+    Push uses each current subscription owned by the recipient, keyed by
+    subscription ID. Email uses one destination keyed by recipient ID. New
+    rows are pending and due at the database's current transaction time.
+    The unique notification, channel and destination tuple suppresses repeats.
+    The caller commits the staged rows with the in-app notification.
+
+    Args:
+        session: Session staging the new notification.
+        notification_id: In-app record that owns each delivery.
+        recipient_id: User whose subscriptions or email sender reference apply.
+        settings: Controls whether external deliveries are staged.
+    """
     if not settings.external_delivery_enabled:
         return
     channels = configured_channels()
@@ -134,6 +175,8 @@ async def stage_deliveries(
 
 @dataclass(frozen=True, slots=True)
 class _Claim:
+    """Snapshot sender inputs and the attempt number used to guard its result."""
+
     delivery_id: UUID
     attempts: int
     destination: DeliveryDestination
@@ -143,6 +186,25 @@ class _Claim:
 async def _claim_batch(
     session: AsyncSession, now: datetime, settings: MatchingSettings
 ) -> list[_Claim]:
+    """Lock a bounded batch of due rows and commit new claims before I/O.
+
+    next_attempt_at is the scheduled time for pending rows and the lease
+    deadline for sending rows. Both become eligible when that time is reached
+    and their channels have local senders. Select up to batch_size by
+    next_attempt_at then ID. FOR UPDATE SKIP LOCKED lets other processors
+    claim different rows while these row locks are held.
+    Exhausted rows and unavailable destinations consume selection slots and
+    are marked failed in the same commit.
+
+    Args:
+        session: Session for selecting, updating and committing the batch.
+        now: Time sample for due checks and the shared lease deadline.
+        settings: Batch limit, claim attempt budget and lease duration.
+
+    Returns:
+        Committed claims with one attempt consumed for each sender call
+        scheduled, even if sending is later interrupted or skipped.
+    """
     channels = [channel.value for channel in configured_channels()]
     deliveries = list(
         await session.scalars(
@@ -161,6 +223,7 @@ async def _claim_batch(
         )
     )
     claims: list[_Claim] = []
+    # All rows claimed here become eligible for recovery at the same time.
     lease_until = now + timedelta(seconds=settings.delivery_lease_seconds)
     for delivery in deliveries:
         if delivery.attempts >= settings.delivery_max_attempts:
@@ -200,6 +263,13 @@ async def _destination(
     delivery: NotificationDelivery,
     notification: Notification | None,
 ) -> DeliveryDestination | None:
+    """Resolve sender inputs at claim time.
+
+    A push subscription must still exist and belong to the notification's
+    recipient. Use the keys stored at lookup time. Email supplies the
+    recipient ID for the sender to resolve. A missing notification or
+    unusable push subscription leaves no destination.
+    """
     if notification is None:
         return None
     channel = DeliveryChannel(delivery.channel)
@@ -231,6 +301,18 @@ async def _record_result(
     now: datetime,
     settings: MatchingSettings,
 ) -> None:
+    """Commit one sender outcome if the row still has this claim's attempt.
+
+    The update requires matching ID, sending status and attempt number.
+    A reclaim invalidates the old attempt. An expired lease alone still
+    allows the old result to be recorded if the row has yet to be reclaimed.
+    Delivered rows receive a timestamp and clear the last error. Retryable
+    outcomes below the attempt limit become pending with capped backoff from
+    now. Exhausted retries, permanent failures and gone destinations become
+    failed. A matched gone-push result also deletes the subscription by ID
+    in this transaction, even if its keys changed after the claim. Deletion
+    cascades to all deliveries referencing that subscription.
+    """
     still_ours = (
         NotificationDelivery.id == claim.delivery_id,
         NotificationDelivery.status == DeliveryStatus.SENDING.value,
@@ -279,6 +361,36 @@ async def process_due_deliveries(
     settings: MatchingSettings = matching_settings,
     now_fn=utc_now,
 ) -> int:
+    """Process one claimed batch sequentially with a session per result.
+
+    Close the claim session before external I/O. Look up the sender for
+    each claim and await it with the configured timeout. A missing sender,
+    a timeout or an ordinary sender exception becomes a retryable result.
+    For other sender exceptions, the retry diagnostic is the class name.
+
+    Every claim shares one lease deadline. It can pass while earlier sends
+    are running, and this loop can still send a later claim after another
+    processor has reclaimed it. Outcome guards limit stale writes. Duplicate
+    external sends remain possible, including after a send succeeds and its
+    result commit fails. The delivery ID is available to senders as an
+    idempotency key.
+
+    Cancellation or a database failure can abort the batch. Session cleanup
+    ends open transactions. Committed sending rows without recorded outcomes
+    are eligible again at lease expiry if their channel is configured, and
+    the next claim enforces the attempt limit.
+
+    Args:
+        session_factory: Opens the claim session and a fresh session per result.
+        settings: Controls delivery enablement, leases, timeouts and retries.
+        now_fn: Supplies time for the batch claim and each result update.
+
+    Returns:
+        The number of claims processed on normal completion, reported as
+        "delivered" by the matching worker. This includes failed, retryable
+        and stale outcomes. Returns zero when disabled or no senders are
+        available.
+    """
     if not settings.external_delivery_enabled or not _SENDERS:
         return 0
     async with session_factory() as session:

@@ -1,4 +1,6 @@
 :host { display: block; }
+// Guided search and browse-first discovery share the page stack and result area.
+// The template selects the guided form or the browse filters.
 .discovery { display: grid; gap: var(--app-space-6); }
 header h1, .results h2, .results p { margin: 0; }
 .results { display: grid; gap: var(--app-space-3); }
@@ -16,6 +18,7 @@ app-study-group-search { width: 100%; min-width: 0; }
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
 }
 
+// The browse-first variant groups its mode controls above the filter panel.
  .mode-actions { display: flex; flex-wrap: wrap; gap: var(--app-space-1); padding: var(--app-space-1); background: var(--app-color-surface); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-lg); justify-self: start; }
 .mode-actions button { min-height: 2.75rem; }
 .browse-filters { padding: var(--app-space-4); background: var(--app-color-surface); border: 1px solid var(--app-color-border); border-radius: var(--app-radius-lg); }
@@ -27,6 +30,8 @@ app-study-group-search { width: 100%; min-width: 0; }
 .filter-toggle { display: none; }
 .results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--app-space-2); flex-wrap: wrap; }
 .results-heading span { color: var(--app-color-text-secondary); }
+// On narrow viewports the filter toggle reveals a single-column form.
+// Mode buttons share the row and the creation button spans its action area.
 @media (max-width: 767px) {
   .filter-toggle { display: flex; width: 100%; justify-content: center; min-height: 2.75rem; }
   .filter-fields { display: none; grid-template-columns: minmax(0, 1fr); }
@@ -38,6 +43,7 @@ app-study-group-search { width: 100%; min-width: 0; }
   .mode-actions button { flex: 1; }
 }
 
+// Retain empty tracks to keep card widths consistent as the result count changes.
 .group-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
 .empty-state { display: grid; justify-items: center; gap: var(--app-space-4); text-align: center; padding: var(--app-space-8) var(--app-space-4); background: var(--app-color-surface); border: 1px dashed var(--app-color-border); border-radius: var(--app-radius-lg); }
 .empty-state p { max-width: 32rem; color: var(--app-color-text-secondary); }
@@ -45,10 +51,13 @@ app-study-group-search { width: 100%; min-width: 0; }
 .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--app-space-2); }
 .empty-actions button { min-height: 2.75rem; }
 
+// Give creation request errors a warning surface above the form. The template
+// sets the viewport-constrained sizes of the details and creation dialogs.
 .dialog-error { margin: 0 0 var(--app-space-4); padding: var(--app-space-3); border-radius: var(--app-radius-md); background: var(--app-color-warning-surface); color: var(--app-color-warning-text); }
 
 
 
+// Tune the PrimeNG trigger locally and allow translated objective chips to wrap.
 p-multiselect { display: flex; width: 100%; min-width: 0; --p-multiselect-padding-y: 0.65rem; --p-multiselect-dropdown-color: var(--app-color-text); --p-multiselect-dropdown-width: 1.5rem; --p-multiselect-placeholder-color: var(--app-color-text); }
 .objective-chip { display: inline-block; max-width: 100%; white-space: normal; font-size: var(--app-font-size-sm); padding: 0.15rem 0.4rem; border-radius: var(--app-radius-md); background: var(--app-color-background); }
 

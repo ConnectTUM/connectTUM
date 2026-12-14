@@ -1,4 +1,5 @@
 <section class="my-groups" *transloco="let t">
+  <!-- Filter the loaded memberships locally. The pressed state identifies the selected category. -->
   <div class="categories" role="group" [attr.aria-label]="t('pages.myGroups.categories')">
     @for (item of categories; track item) {
       <button pButton type="button" [severity]="category() === item ? undefined : 'secondary'" [outlined]="category() !== item"
@@ -10,6 +11,7 @@
   @if (leaveError()) {
     <p role="alert">{{ t('pages.myGroups.leaveError') }}</p>
   }
+  <!-- Distinguish a failed membership load from an empty list or a category with no memberships. -->
   @if (status() === 'loading') {
     <p role="status">{{ t('pages.myGroups.loading') }}</p>
   } @else if (status() === 'error') {
@@ -31,6 +33,7 @@
         </div>
       </div>
     } @else {
+      <!-- Reuse discovery cards for study memberships and show language-specific metadata for language memberships. -->
       <div class="group-grid">
         @for (group of visibleGroups(); track group.id) {
           @if (group.type === 'study') {
@@ -51,6 +54,7 @@
       </div>
     }
   }
+  <!-- The dialog waits for fresh details and membership data before exposing actions for the selected group. -->
   <p-dialog [header]="t('studyGroups.details')" [visible]="detailsOpen()"
     (visibleChange)="!$event && closeDetails()" [modal]="true" [closable]="!leaving()"
     [closeOnEscape]="!leaving()" [dismissableMask]="false"
@@ -71,6 +75,7 @@
           <dt>{{ t('studyGroups.members') }}</dt><dd>{{ group.member_count }} / {{ group.max_members }}</dd>
         </dl>
       }
+      <!-- Leaving requires confirmation. While the request is pending, the dialog blocks dismissal and repeat actions. -->
       @if (confirming()) {
         <p>{{ t('pages.myGroups.leaveConfirmation') }}</p>
         <div class="actions">

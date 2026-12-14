@@ -1,3 +1,8 @@
+/**
+ * Exercises update state and subscription cleanup with a simulated SwUpdate
+ * provider. The event subjects drive Angular’s update interface without service
+ * worker installation, asset caching or offline execution.
+ */
 import { TestBed } from '@angular/core/testing';
 import {
   SwUpdate,
@@ -18,6 +23,8 @@ describe('AppUpdateService', () => {
     unrecoverable: Subject<UnrecoverableStateEvent>;
   };
 
+  // Create fresh event sources so each test controls which notifications the service observes
+  // after injection.
   beforeEach(() => {
     versionUpdates = new Subject<VersionEvent>();
     unrecoverable = new Subject<UnrecoverableStateEvent>();

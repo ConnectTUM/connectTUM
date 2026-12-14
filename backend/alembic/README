@@ -1,1 +1,9 @@
-Generic single-database configuration with an async dbapi.
+ConnectTUM Alembic migrations
+
+Schema provisioning runs separately from API startup. The migration database
+must already provide auth.users.id and the roles named in the security revisions.
+Unqualified application DDL must resolve to public, where those revisions apply.
+
+See docs/architecture/database.md for the revision chain, deployment prerequisites
+and access model. Individual revisions document historical constraints, data loss
+and downgrade ordering.

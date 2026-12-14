@@ -1,3 +1,7 @@
+/**
+ * Checks branding and language selection in the authentication layout with a
+ * component fixture and preloaded dictionaries.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it } from 'vitest';

@@ -8,6 +8,12 @@ import {
 } from '../../navigation/navigation.config';
 import { SidebarService } from '../../services/sidebar.service';
 
+/**
+ * Renders the primary navigation and the administrator group when enabled by
+ * the shell. In collapsed mode, links retain accessible names and use tooltips
+ * for their hidden text. RouterLinkActive applies subset route matching and
+ * marks matching links with `aria-current="page"`.
+ */
 @Component({
   selector: 'app-sidebar',
   imports: [
@@ -22,6 +28,7 @@ import { SidebarService } from '../../services/sidebar.service';
 export class Sidebar {
   protected readonly sidebarService = inject(SidebarService);
 
+  /** Controls whether the administration group is rendered. */
   readonly isAdmin = input(false);
 
   protected readonly primaryNavigationItems =
@@ -33,12 +40,14 @@ export class Sidebar {
   protected readonly isCollapsed =
     this.sidebarService.isCollapsed;
 
+  /** Names the next toggle action for the accessible label and tooltip. */
   protected readonly toggleLabelKey = computed(() =>
     this.isCollapsed()
       ? 'navigation.expandSidebar'
       : 'navigation.collapseSidebar'
   );
 
+  /** Updates the same collapse state that controls the shell grid width. */
   protected toggleSidebar(): void {
     this.sidebarService.toggle();
   }

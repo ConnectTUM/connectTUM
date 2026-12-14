@@ -1,3 +1,8 @@
+/**
+ * Checks language-specific dictionary requests and error propagation through
+ * Angular’s HTTP testing backend. The response fixtures stand in for served
+ * assets.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,

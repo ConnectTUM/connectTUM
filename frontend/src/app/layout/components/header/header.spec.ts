@@ -1,3 +1,8 @@
+/**
+ * Exercises translated page titles, account actions and administrator menu
+ * visibility with supplied title and role state. The fixture checks menu items
+ * and routing interactions at the header boundary.
+ */
 import { MatchingStateService } from '../../../features/matching/data-access/matching-state.service';
 import { NotificationStateService } from '../../../features/notifications/data-access/notification-state.service';
 import { signal, WritableSignal } from '@angular/core';

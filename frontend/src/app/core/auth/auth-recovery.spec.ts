@@ -1,3 +1,8 @@
+/**
+ * Exercises the authentication recovery policy with an explicit online flag, a
+ * controlled wall clock, a pending-logout double and mocked HTTP. Lifecycle
+ * event wiring is covered separately.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -338,6 +343,8 @@ describe('AuthService lifecycle recovery', () => {
     });
   });
 
+  // Compare manual and automatic recovery before the same deadlines. The cases distinguish a local
+  // backoff from a server-imposed delay or origin block.
   describe('manual recovery', () => {
     it('bypasses the local cooldown and resets restrictions after success', () => {
       service.restoreSession().subscribe();
@@ -461,6 +468,8 @@ describe('AuthService lifecycle recovery', () => {
     });
   });
 
+  // Use the marker double to select cleanup before restoration. The online flag lets the tests
+  // check local invalidation without making a cleanup request.
   describe('pending logout recovery', () => {
     it('prioritizes pending logout over session restoration', () => {
       pendingLogout = true;

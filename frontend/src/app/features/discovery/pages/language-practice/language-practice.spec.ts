@@ -1,3 +1,7 @@
+/**
+ * Checks that the language practice placeholder mounts and displays its
+ * translated title and description.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LanguagePractice } from './language-practice';

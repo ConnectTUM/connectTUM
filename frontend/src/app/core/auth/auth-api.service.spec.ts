@@ -1,3 +1,8 @@
+/**
+ * Verifies authentication endpoint methods, payloads, contexts, credentials and
+ * error propagation through Angular’s HTTP testing backend. Session ownership
+ * and retry policy belong to AuthService.
+ */
 import {
   HttpErrorResponse,
   provideHttpClient,
@@ -76,6 +81,9 @@ describe('AuthApiService', () => {
     suspended_until: null,
   };
 
+  // Keep the real HttpClient and replace its transport so outgoing request properties can be
+  // inspected before synthetic responses are flushed. Verification checks for unexpected
+  // outstanding requests.
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [

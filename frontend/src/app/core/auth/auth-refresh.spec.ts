@@ -1,3 +1,8 @@
+/**
+ * Exercises access-token retrieval and renewal with the real AuthService,
+ * controlled HTTP responses and a stubbed clock. The suite covers refresh
+ * margins, shared operations, fallback and retry restrictions.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -63,6 +68,8 @@ describe('AuthService access-token renewal', () => {
     role: 'admin',
   };
 
+  // Move the wall clock without firing timers to isolate the access-time renewal and cooldown
+  // checks.
   function setElapsedTime(milliseconds: number): void {
     vi.mocked(Date.now).mockReturnValue(
       initialTime + milliseconds
@@ -464,6 +471,8 @@ describe('AuthService access-token renewal', () => {
     });
   });
 
+  // Keep refresh or identity lookup pending while callers subscribe or unsubscribe so request
+  // counts expose duplicate renewal and premature cancellation.
   describe('single-flight refresh', () => {
     it('shares one refresh operation between concurrent callers', () => {
       completeLogin();
@@ -597,6 +606,8 @@ describe('AuthService access-token renewal', () => {
     });
   });
 
+  // The old bearer remains a candidate for use only while valid. Delaying the failure across its
+  // expiry boundary distinguishes these cases.
   describe('temporary refresh failures', () => {
     it('retains the existing session after a temporary refresh failure', () => {
       completeLogin();
@@ -803,6 +814,8 @@ describe('AuthService access-token renewal', () => {
     });
   });
 
+  // Advance the stubbed clock to either side of the stored deadline. The assertions observe
+  // eligibility for new requests under the injected errors.
   describe('refresh cooldown', () => {
     it('blocks explicit refresh before the cooldown expires', () => {
       completeLogin();

@@ -1,3 +1,11 @@
+"""Check profile service behavior with ORM objects and a session double.
+
+Cover retrieval, missing profiles, partial updates, omission versus clearing,
+language lists and the guard against clearing required fields for a complete
+student. Lock, commit and refresh assertions inspect session calls without
+establishing concurrent update behavior.
+"""
+
 import asyncio
 from datetime import datetime, timezone
 from unittest.mock import MagicMock
@@ -16,6 +24,7 @@ from app.services import profile as profile_service
 
 @pytest.fixture
 def session():
+    """Capture async session calls while profile changes stay in memory."""
     return MagicMock(spec=AsyncSession)
 
 
@@ -238,6 +247,9 @@ def test_update_preserves_profile_identity(session, profile):
     assert result.created_at == original_created_at
 
 
+# Cross each completeness field with complete and incomplete students and a
+# complete administrator. Rejected clears preserve the original value and skip
+# commit. Allowed clears return an incomplete profile.
 @pytest.mark.parametrize(
     "field", ["degree_program", "degree_level", "semester", "native_language"]
 )

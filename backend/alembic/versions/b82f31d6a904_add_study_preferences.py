@@ -14,7 +14,12 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # Delete every study group and cascade to its memberships. The migration
+    # leaves language groups in place and performs no preference backfill.
     op.execute("DELETE FROM groups WHERE type = 'study'")
+    # Drop the old index and check before removing academic_goal. The new
+    # check requires nonempty objectives, ambition and collaboration fields.
+    # Online meetings require a null campus and physical formats need a campus.
     op.drop_index("ix_groups_study_match", table_name="groups")
     op.add_column(
         "groups",
@@ -50,6 +55,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # No lossless reverse mapping exists. Refuse downgrade if study groups exist.
+    # Check before changing the schema. Restoring academic_goal and its index
+    # recovers the old shape only. Deleted groups and memberships stay deleted,
+    # and any new preference values on retained language rows are discarded.
     op.execute(
         "DO $$ BEGIN IF EXISTS (SELECT 1 FROM groups WHERE type = 'study') "
         "THEN RAISE EXCEPTION 'Cannot downgrade with study groups present'; "

@@ -1,3 +1,8 @@
+/**
+ * Exercises AuthService’s response to cross-tab session messages with a
+ * coordinator double and controlled HTTP. It observes invalidation,
+ * reconciliation and publication from one service instance.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -33,6 +38,8 @@ describe('AuthService cross-tab synchronization', () => {
 
   const publish = vi.fn();
 
+  // Supply operations through a coordinator stub. Individual scenarios can defer entry to
+  // reproduce a message arriving before a lock callback runs.
   const runExclusive = vi.fn(
     <T>(operation: () => Observable<T>): Observable<T> =>
       defer(operation)
@@ -350,6 +357,8 @@ describe('AuthService cross-tab synchronization', () => {
     });
   });
 
+  // Inject messages directly through the observable. Yielding a microtask allows queued
+  // reconciliation to run while the subsequent HTTP outcome stays under test control.
   describe('incoming session events', () => {
     it('restores a session established in another tab', async () => {
       service.restoreSession().subscribe();
@@ -484,6 +493,8 @@ describe('AuthService cross-tab synchronization', () => {
     });
   });
 
+  // Hold different phases of authentication open while delivering a message. The stale work and
+  // the follow-up restoration can then be checked separately.
   describe('events during authentication operations', () => {
     it('defers reconciliation until an outstanding refresh settles', async () => {
       completeLogin();

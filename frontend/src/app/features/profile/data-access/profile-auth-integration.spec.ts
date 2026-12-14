@@ -1,3 +1,8 @@
+/**
+ * Integrates real authentication, interceptor and profile services with
+ * Angular’s HTTP testing backend and a controlled online signal. The suite
+ * checks which session can read, retain or publish a profile.
+ */
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -29,6 +34,8 @@ describe('Profile authentication integration', () => {
   let service: ProfileService;
   let http: HttpTestingController;
 
+  // Flush the auth response and identity lookup, then synchronize Angular effects so profile
+  // tracking observes the confirmed owner.
   function establish(endpoint: string, user = student, token = 'original-token'): void {
     http.expectOne(`${authUrl}/${endpoint}`).flush({
       access_token: token, expires_in: 3600, token_type: 'bearer',
@@ -107,6 +114,8 @@ describe('Profile authentication integration', () => {
     http.expectNone(url);
   });
 
+  // Keep the old request outstanding during account replacement, then flush it to exercise stale
+  // response handling for both reads and writes.
   it.each(['GET', 'PATCH'])('rejects obsolete %s responses after account replacement', (method) => {
     login();
     const error = vi.fn();

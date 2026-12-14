@@ -1,6 +1,11 @@
 import { definePreset } from '@primeuix/themes';
 import Aura from '@primeuix/themes/aura';
 
+/**
+ * Extends PrimeNG's Aura preset with the ConnectTUM primary scale and
+ * scheme-specific semantic colors for contrast and interaction states.
+ * Application configuration selects the dark scheme through `.app-dark`.
+ */
 export const ConnectTUMPreset = definePreset(Aura, {
   semantic: {
     primary: {

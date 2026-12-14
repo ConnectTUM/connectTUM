@@ -1,3 +1,8 @@
+/**
+ * Exercises runtime validation of representative complete and incomplete
+ * profiles. Completeness is accepted as a server-provided boolean, while the
+ * guard checks the fields’ shapes.
+ */
 import { describe, expect, it } from 'vitest';
 
 import { ProfileResponse } from './profile.models';
@@ -44,6 +49,8 @@ describe('isProfileResponse', () => {
     }
   );
 
+  // Drop one field at a time from the baseline so nullable values and missing fields can be
+  // evaluated independently.
   it.each(Object.keys(incomplete))('rejects missing field %s', (field) => {
     const response: Record<string, unknown> = { ...incomplete };
     delete response[field];

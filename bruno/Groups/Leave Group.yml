@@ -66,3 +66,8 @@ examples:
               }
             ]
           }
+
+docs: |-
+  Supply the UUID of a group the caller belongs to. Success returns
+  HTTP 204 and removes the caller's membership. Leaving as the last
+  member also deletes the group.

@@ -1,3 +1,10 @@
+"""Check general settings defaults, overrides and validation.
+
+Fresh Settings instances disable dotenv input. Cases distinguish boolean
+parsing, positive cookie lifetimes and canonical HTTP origins from malformed
+or noncanonical alternatives. They do not test deployed configuration.
+"""
+
 import pytest
 from pydantic import ValidationError
 
@@ -6,6 +13,11 @@ from app.core.config import Settings
 
 @pytest.fixture(autouse=True)
 def isolate_settings_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove inherited settings for the fields under test.
+
+    Pytest restores the environment after each case. Each fresh Settings
+    instance also disables dotenv.
+    """
     monkeypatch.delenv("REFRESH_COOKIE_SECURE", raising=False)
     monkeypatch.delenv("REFRESH_COOKIE_MAX_AGE_SECONDS", raising=False)
     monkeypatch.delenv("FRONTEND_URL", raising=False)
@@ -117,6 +129,9 @@ def test_frontend_url_accepts_valid_origins(
     assert settings.frontend_url == origin
 
 
+# Group invalid URL syntax with valid-looking URLs that are unsuitable as
+# canonical Origin values, including credentials, path delimiters, explicit
+# default ports and noncanonical casing.
 @pytest.mark.parametrize(
     "origin",
     [

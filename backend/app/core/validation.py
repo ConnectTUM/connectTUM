@@ -1,3 +1,10 @@
+"""Limit authentication request validation details returned to clients.
+
+Raw errors can contain credentials, request bodies and caller-chosen field
+names. Rebuild each public error from known types, locations and messages
+instead of forwarding the validator's error dictionary.
+"""
+
 from typing import Any
 
 AUTH_VALIDATION_FIELDS = frozenset(
@@ -28,10 +35,12 @@ FALLBACK_VALIDATION_ERROR_TYPE = "validation_error"
 
 
 def is_auth_api_path(path: str) -> bool:
+    """Match the ASGI path for the auth root or a slash-delimited descendant."""
     return path == "/api/v1/auth" or path.startswith("/api/v1/auth/")
 
 
 def sanitize_validation_error_type(error_type: Any) -> str:
+    """Return a known message key, falling back to the generic validation type."""
     if isinstance(error_type, str) and error_type in VALIDATION_ERROR_MESSAGES:
         return error_type
 
@@ -39,6 +48,15 @@ def sanitize_validation_error_type(error_type: Any) -> str:
 
 
 def sanitize_validation_error_location(location: Any) -> list[str]:
+    """Reduce a validator location to a public request body location.
+
+    Args:
+        location: Raw error path, which may contain indices or unknown keys.
+
+    Returns:
+        The body and a recognized direct field, just the body for other
+        body paths, or an empty list for malformed or non-body locations.
+    """
     if not isinstance(location, (list, tuple)) or not location:
         return []
 
@@ -58,6 +76,16 @@ def sanitize_validation_error_location(location: Any) -> list[str]:
 def sanitize_auth_validation_errors(
     errors: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
+    """Build the detail list for an authentication HTTP 422 response.
+
+    Args:
+        errors: Entries from RequestValidationError.errors().
+
+    Returns:
+        One new dictionary per error in input order, including duplicates.
+        Only the sanitized type, location and fixed message are retained.
+        Input values, original messages and validation context are omitted.
+    """
     sanitized_errors = []
 
     for error in errors:

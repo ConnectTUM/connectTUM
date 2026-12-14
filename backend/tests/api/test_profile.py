@@ -1,3 +1,12 @@
+"""Exercise self-service profile routes with synthetic identity and ORM objects.
+
+Check bearer and local account failures, response fields, partial updates and
+the progression from incomplete to complete. Completed students cannot clear
+mandatory fields in the cases exercised, while administrators can. The
+session double returns the same objects across requests, so these checks
+observe in-memory changes and commit calls rather than persisted state.
+"""
+
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -53,6 +62,7 @@ def profile(user):
 
 @pytest.fixture
 def mock_auth(user, monkeypatch):
+    """Supply the upstream identity and let tests inject lookup failures."""
     authentication = AsyncMock(
         return_value=SupabaseUser(
             id=user.id,
@@ -72,6 +82,12 @@ def mock_auth(user, monkeypatch):
 
 @pytest.fixture
 def client(session, user, profile, mock_auth):
+    """Share fixture ORM records across requests in one test.
+
+    Remove the request session override after the main app's lifespan
+    exits.
+    """
+
     async def override_get_db():
         yield session
 
@@ -607,6 +623,9 @@ def test_complete_student_can_edit_required_field(client, headers, field, value)
     assert response.json()["is_complete"] is True
 
 
+# Reuse one profile across reads and patches. Completing the academic fields
+# changes the computed flag. A subsequent clear fails and a final read checks
+# the semester and completeness were preserved.
 def test_onboarding_lifecycle(client, headers, profile, session):
     profile.degree_program = None
     profile.degree_level = None

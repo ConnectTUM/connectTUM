@@ -3,6 +3,7 @@
   class="sidebar"
   [class.sidebar-collapsed]="isCollapsed()"
 >
+  <!-- Collapse keeps the desktop navigation in place. The toggle exposes the expanded state and identifies the affected region. -->
   <div class="sidebar-header">
     @if (!isCollapsed()) {
       <span class="sidebar-brand">
@@ -33,6 +34,7 @@
     id="sidebar-navigation-content"
     class="sidebar-navigation-content"
   >
+    <!-- Links preserve accessible names in icon-only mode and identify the active route. -->
     <nav
       class="sidebar-navigation"
       [attr.aria-label]="t('navigation.mainNavigation')"
@@ -62,6 +64,7 @@
       }
     </nav>
 
+    <!-- Administrative destinations are presented in a separately named navigation landmark when the role is available. -->
     @if (isAdmin()) {
       <div
         class="sidebar-divider"

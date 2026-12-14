@@ -1,5 +1,6 @@
 <section class="panel" *transloco="let t">
   <h2>{{ t('matching.form.title') }}</h2>
+  <!-- Collect course and study preferences for a matching request. Local validation runs before the parent submits it. -->
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <div class="columns">
       <div class="fields">
@@ -21,6 +22,7 @@
           <ng-template #selecteditems let-items>@for (item of items; track item) { <span class="chip">{{ t('studyPreferences.meetingFormats.' + item) }}</span> }</ng-template>
         </p-multiselect>
         @if (fieldError('meeting_formats'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }
+        <!-- Show campus preferences when any selected format includes in-person meetings. -->
         @if (physical) {
           <label for="matching-campuses">{{ t('matching.form.campuses') }}</label>
           <p-multiselect inputId="matching-campuses" formControlName="campuses" [options]="campuses" [placeholder]="t('studyPreferences.chooseCampus')" [filter]="false" [showToggleAll]="false">
@@ -31,6 +33,7 @@
         }
       </div>
       <div class="fields">
+        <!-- Capacity and duration each have minimum and maximum bounds. The form reports errors against each pair. -->
         <fieldset><legend>{{ t('matching.form.capacity') }}</legend><div class="pair">
           <label>{{ t('matching.form.minimum') }}<input pInputText type="number" min="2" step="1" formControlName="min_capacity" /></label>
           <label>{{ t('matching.form.maximum') }}<input pInputText type="number" min="2" step="1" formControlName="max_capacity" /></label>
@@ -41,6 +44,7 @@
           <label>{{ t('matching.form.maximum') }}<input pInputText type="number" min="1" max="1440" step="1" formControlName="max_session_duration" /></label>
         </div>
         @if (fieldError('duration'); as error) { <small class="field-error">{{ t('matching.form.errors.' + error) }}</small> }</fieldset>
+        <!-- Each weekly window pairs a weekday with start and end times. The editor keeps at least one row and caps the list at 28. -->
         <fieldset formArrayName="availability"><legend>{{ t('studyGroups.searchForm.availability') }}</legend>
           <div class="slot-list">
           @for (slot of form.controls.availability.controls; track slot; let i = $index) {

@@ -83,3 +83,9 @@ examples:
               }
             ]
           }
+
+docs: |-
+  Supply an existing `group_id` UUID. The response includes the
+  current member count and whether the caller is a member. A missing
+  group returns HTTP 404. The stored example predates current study
+  preferences, schedule and membership fields.

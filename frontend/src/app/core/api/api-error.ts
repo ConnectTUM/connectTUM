@@ -1,6 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TimeoutError } from 'rxjs';
 
+/**
+ * Client vocabulary for the structured errors defined in `backend/app/core/errors.py`.
+ * It includes authentication and account failures as well as application and
+ * infrastructure failures. Callers combine the code and HTTP status where
+ * both matter to the decision.
+ */
 export const API_ERROR_CODES = [
   'REGISTRATION_FAILED',
   'VERIFICATION_RESEND_FAILED',
@@ -28,8 +34,14 @@ export const API_ERROR_CODES = [
   'DATABASE_UNAVAILABLE',
 ] as const;
 
+/** Recognized machine-readable code from a structured API error body. */
 export type ApiErrorCode = typeof API_ERROR_CODES[number];
 
+/**
+ * Shared top-level error envelope with a recognized code and a string detail.
+ * Other HTTP error bodies can contain a field validation list, a nested
+ * conflict detail, a plain detail string or plain text.
+ */
 export interface ApiErrorResponse {
   code: ApiErrorCode;
   detail: string;
@@ -37,10 +49,12 @@ export interface ApiErrorResponse {
 
 const knownErrorCodes: ReadonlySet<string> = new Set(API_ERROR_CODES);
 
+/** Narrows an unknown value to a case-sensitive member of the client vocabulary. */
 export function isApiErrorCode(value: unknown): value is ApiErrorCode {
   return typeof value === 'string' && knownErrorCodes.has(value);
 }
 
+/** Validates the shared error envelope at runtime and accepts additional fields. */
 export function isApiErrorResponse(value: unknown): value is ApiErrorResponse {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
@@ -54,6 +68,15 @@ export function isApiErrorResponse(value: unknown): value is ApiErrorResponse {
   );
 }
 
+/**
+ * Extracts a recognized top-level code from an Angular HTTP failure. Client
+ * session errors and successful-body validation failures can reach the same
+ * observable error channel as ordinary Error instances.
+ *
+ * @returns The code, or null for a non-HTTP error, an unknown code or another
+ * error body shape. Callers may still use the HTTP status or endpoint-specific
+ * details.
+ */
 export function getApiErrorCode(error: unknown): ApiErrorCode | null {
   if (!(error instanceof HttpErrorResponse)) {
     return null;
@@ -64,10 +87,16 @@ export function getApiErrorCode(error: unknown): ApiErrorCode | null {
     : null;
 }
 
+/** Identifies Angular status-zero transport failures, including HTTP client timeouts. */
 export function isNetworkError(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 0;
 }
 
+/**
+ * Identifies an RxJS TimeoutError or an Angular status-zero error with a
+ * timeout name or event type. HTTP 408 and 504 are server responses and
+ * remain outside this client-side classification.
+ */
 export function isTimeoutError(error: unknown): boolean {
   if (error instanceof TimeoutError) {
     return true;
@@ -83,10 +112,19 @@ export function isTimeoutError(error: unknown): boolean {
   );
 }
 
+/** Identifies HTTP 422 request validation failures by status alone. */
 export function isValidationError(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === 422;
 }
 
+/**
+ * Parses one `Retry-After` header containing a nonnegative safe integer in
+ * seconds, allowing surrounding whitespace. The caller decides when to use
+ * the delay based on the operation and status.
+ *
+ * @returns The delay in seconds, or null for a rejected or missing header,
+ * including HTTP dates and multiple values.
+ */
 export function getRetryAfterSeconds(error: unknown): number | null {
   if (!(error instanceof HttpErrorResponse)) {
     return null;

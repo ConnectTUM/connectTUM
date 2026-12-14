@@ -1,3 +1,10 @@
+"""Pin the current study group preference and local schedule contract.
+
+The legacy academic_goal field is rejected. Tests cover mandatory objectives,
+ambition and collaboration, mutually consistent meeting format and campus,
+and rejection of timezone offsets in weekly times. These are schema checks.
+"""
+
 import pytest
 from pydantic import ValidationError
 
@@ -30,6 +37,8 @@ def test_redesigned_creation():
     assert group.study_objectives == ["exam_preparation"]
 
 
+# Vary required values, objective cardinality and uniqueness, and both
+# directions of the format/campus dependency.
 @pytest.mark.parametrize(
     "changes",
     [

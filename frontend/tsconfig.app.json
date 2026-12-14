@@ -2,6 +2,8 @@
 /* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
   "extends": "./tsconfig.json",
+  // The app compiles src TypeScript without spec entry points or implicit
+  // ambient type packages. Imports can still bring in their own declarations.
   "compilerOptions": {
     "types": []
   },

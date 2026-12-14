@@ -1,3 +1,4 @@
+<!-- Keep the live region mounted so it can announce the browser connectivity warning when the banner appears. -->
 <div role="status" aria-live="polite" aria-atomic="true">
   <ng-container *transloco="let t">
     @if (networkService.isOffline()) {

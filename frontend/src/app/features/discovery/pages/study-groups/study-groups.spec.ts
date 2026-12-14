@@ -1,3 +1,8 @@
+/**
+ * Exercises the discovery page’s guided and browse-first modes, result states
+ * and group actions with service doubles. The fixtures control result data,
+ * conflicts and mutation timing.
+ */
 import { provideRouter } from "@angular/router";
 import { GroupResponse, StudyGroupCreate } from '../../../groups/data-access/group.models';
 import { HttpErrorResponse } from "@angular/common/http";
@@ -121,6 +126,8 @@ describe('StudyGroups browsing variant', () => {
   });
 });
 
+// Mock details and membership responses separately so the page can be checked for fresh detail
+// retrieval, duplicate-join suppression and post-join search refresh.
 describe('StudyGroups membership', () => {
   const group: GroupResponse = {
     id: 'group-1', type: 'study', course_name: 'Algebra', course_code: null,
@@ -192,6 +199,8 @@ describe('StudyGroups membership', () => {
   });
 });
 
+// Hold creation open for pending controls and inject distinct failure statuses for correction
+// versus uncertain outcome. These cases test the page’s resubmission policy.
 describe('StudyGroups creation', () => {
   const payload: StudyGroupCreate = { type: 'study', course_name: 'Algebra', study_objectives: ['exam_preparation'], academic_ambition: 'pass_oriented', collaboration_preference: 'peer_collaboration', meeting_format: 'online', campus: null, weekday: 1, start_time: '10:00', end_time: '12:00', max_members: 4 };
   const criteria: StudySearchCriteria = { course: 'Algebra', study_objectives: ['exam_preparation'], slots: [{ weekday: 1, available_from: '10:00', available_until: '12:00' }] };

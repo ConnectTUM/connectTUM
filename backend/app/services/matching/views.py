@@ -1,3 +1,11 @@
+"""Assemble caller-relative matching responses from stored rows.
+
+Lifecycle resolves authorization and any required reconciliation before
+calling these helpers. The views add no locks or commits. Separate reads
+can observe concurrent changes, and response validation can fail after a
+mutation has already committed.
+"""
+
 from uuid import UUID
 
 from sqlalchemy import select
@@ -20,12 +28,20 @@ FALLBACK_DISPLAY_NAME = "ConnectTUM student"
 
 
 def inactive_state() -> MatchingStateResponse:
+    """Represent no saved request with inactive status and all other fields null."""
     return MatchingStateResponse(status=MatchingStatus.INACTIVE)
 
 
 async def stored_preferences(
     session: AsyncSession, request: MatchingRequest
 ) -> MatchingRequestUpsert:
+    """Reconstruct the validated submission shape for any saved request.
+
+    Read the original weekly slots in weekday, start and end order. Return
+    stored objective and format lists, normalized campuses and the display
+    course. Omit internal comparison keys, version and proposal choices.
+    Invalid persisted values can fail schema validation here.
+    """
     slots = await repo.load_slots(session, request.id)
     return MatchingRequestUpsert(
         course=request.course,
@@ -52,6 +68,14 @@ async def stored_preferences(
 async def build_state(
     session: AsyncSession, request: MatchingRequest | None
 ) -> MatchingStateResponse:
+    """Return the current request and any visible active proposal ID.
+
+    A stopped request still exposes its ID, retained preferences and last
+    update, unlike a user who has never submitted preferences. Only a
+    proposal_pending request triggers an active participation lookup.
+    A missing active row yields a null proposal ID, as do all other states.
+    Completed requests therefore carry no link to their historical proposal.
+    """
     if request is None:
         return inactive_state()
     proposal_id = None
@@ -68,7 +92,11 @@ async def build_state(
 
 
 def format_display_name(first_name: str | None, last_name: str | None) -> str:
-    """First name plus last-name initial ("Anna M."). No email, no full name."""
+    """Trim profile names and show the given name plus a surname initial.
+
+    Use the given name alone if the surname is blank. A missing or blank
+    given name yields the generic label even when a surname is available.
+    """
     first = (first_name or "").strip()
     last = (last_name or "").strip()
     if first and last:
@@ -77,6 +105,10 @@ def format_display_name(first_name: str | None, last_name: str | None) -> str:
 
 
 async def partner_display_name(session: AsyncSession, user_id: UUID) -> str:
+    """Read the partner's current profile names or use the fallback label.
+
+    The name can change between readings of the same historical proposal.
+    """
     row = (
         await session.execute(
             select(Profile.first_name, Profile.last_name).where(Profile.id == user_id)
@@ -90,6 +122,25 @@ async def partner_display_name(session: AsyncSession, user_id: UUID) -> str:
 async def build_proposal_response(
     session: AsyncSession, proposal_id: UUID, my_request_id: UUID
 ) -> MatchProposalResponse:
+    """Resolve both sides of a proposal for a previously authorized request.
+
+    Load participants including inactive history. Identify the caller by
+    request ID and use the first other row in request ID order as partner.
+    The engine normally creates exactly two. Decisions are relative to the
+    caller and can remain pending after closure.
+
+    Returns:
+        The revalidated stored group specification, current partner label,
+        decisions, status and proposal timestamps. The result group ID is
+        null before group creation and can become null again after deletion.
+
+    Raises:
+        ProposalNotFoundError: If the proposal, caller participation, partner
+            participation or partner request is missing. A missing profile
+            alone uses the fallback label.
+        ValidationError: If the stored specification or response fails
+            Pydantic validation.
+    """
     proposal = await repo.get_proposal(session, proposal_id)
     if proposal is None:
         raise ProposalNotFoundError

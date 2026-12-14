@@ -1,3 +1,9 @@
+/**
+ * Exercises language and theme selection, accessible control labels and
+ * sign-out delegation in the Settings fixture. Preference signals and service spies
+ * let the page observe choices and external updates independently of session
+ * cleanup or browser persistence.
+ */
 import { AuthService } from '../../../../core/auth/auth.service';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -127,6 +133,8 @@ describe('Settings', () => {
       .map(button => button.textContent?.trim() ?? '');
   }
 
+  // Click a rendered option by its localized label so the tests can check which stable preference
+  // value reaches the service.
   async function clickOption(
     control: HTMLElement,
     label: string

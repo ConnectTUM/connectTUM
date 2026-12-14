@@ -1,3 +1,7 @@
+/**
+ * Checks localized not-found content and the home link in a component fixture.
+ * Wildcard route selection is covered by the application route suite.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';

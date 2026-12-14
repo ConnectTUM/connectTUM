@@ -1,9 +1,20 @@
+"""Define public application errors shared by services and HTTP handlers.
+
+Each code selects an HTTP status and fixed detail. Callers can distinguish
+failures that share a status, such as missing and invalid credentials,
+without parsing message text. Ordinary HTTP exceptions and request
+validation failures have separate response formats.
+"""
+
 from dataclasses import dataclass
 from enum import StrEnum
 
 from fastapi import HTTPException, status
 
 
+# These string values appear in ErrorResponse and its generated JSON schema.
+# The auth routes also inspect codes when deciding whether to clear a cookie
+# or treat an invalid bearer as a successful logout.
 class ErrorCode(StrEnum):
     REGISTRATION_FAILED = "REGISTRATION_FAILED"
     VERIFICATION_RESEND_FAILED = "VERIFICATION_RESEND_FAILED"
@@ -35,6 +46,8 @@ class ErrorCode(StrEnum):
 
 @dataclass(frozen=True)
 class ErrorDefinition:
+    """Pair an HTTP status with the public detail for one application code."""
+
     status_code: int
     detail: str
 
@@ -120,12 +133,25 @@ ERROR_DEFINITIONS: dict[ErrorCode, ErrorDefinition] = {
 
 
 class APIError(HTTPException):
+    """Carry a structured code through FastAPI's HTTP exception paths.
+
+    The registered handler and the auth routes' direct response builder
+    expose code and detail as sibling JSON fields.
+    """
+
     def __init__(
         self,
         code: ErrorCode,
         *,
         headers: dict[str, str] | None = None,
     ) -> None:
+        """Resolve the public response fields from the shared definitions.
+
+        Args:
+            code: Application error identifying the status and detail.
+            headers: Optional response headers, such as a bearer challenge
+                or a retry delay. These are separate from the JSON body.
+        """
         definition = ERROR_DEFINITIONS[code]
 
         self.code = code

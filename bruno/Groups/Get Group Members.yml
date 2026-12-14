@@ -77,3 +77,8 @@ examples:
               }
             ]
           }
+
+docs: |-
+  Supply an existing `group_id` UUID. Eligible callers can read
+  membership IDs, user IDs and join times even before joining.
+  A missing group returns HTTP 404.

@@ -1,3 +1,8 @@
+/**
+ * Exercises local sign-out and pending server cleanup with mocked HTTP, storage
+ * and coordinator events. The suite observes ordering and stale-operation
+ * protection within the frontend.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -372,6 +377,8 @@ describe('AuthService logout', () => {
     });
   });
 
+  // Delay backend acknowledgement to observe shared cleanup, immediate local invalidation and
+  // cleanup that survives subscriber departure.
   describe('concurrent logout operations', () => {
     it('shares one backend request between concurrent logout subscribers', () => {
       completeLogin();
@@ -639,6 +646,8 @@ describe('AuthService logout', () => {
     });
   });
 
+  // Hold renewal or user lookup open when logout starts so the test can check cleanup order and
+  // reject stale session publication.
   describe('logout during authentication operations', () => {
     it('waits for an outstanding refresh before backend logout', () => {
       completeLogin();
@@ -778,6 +787,8 @@ describe('AuthService logout', () => {
     });
   });
 
+  // Change the stored marker while cleanup is in flight to exercise conditional removal after
+  // acknowledgement.
   describe('marker consistency during cleanup', () => {
     it('retains a newer marker written during backend logout', () => {
       completeLogin();

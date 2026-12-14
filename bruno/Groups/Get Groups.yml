@@ -48,3 +48,10 @@ examples:
               "updated_at": ""
             }
           ]
+
+docs: |-
+  Browse a page of study groups. The request uses backend defaults
+  for filters and pagination. Full groups are included only if the
+  caller is already a member. Use a returned UUID for detail or
+  membership requests. The stored example predates current study
+  preferences, schedule and membership fields.

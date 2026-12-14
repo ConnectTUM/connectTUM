@@ -2,6 +2,8 @@
 /* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
 {
   "extends": "./tsconfig.json",
+  // Spec entry points and local declarations use the shared compiler
+  // settings with Vitest globals. Imports also pull in application source.
   "compilerOptions": {
     "types": [
       "vitest/globals"

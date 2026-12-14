@@ -22,6 +22,8 @@
       "sourceRoot": "src",
       "prefix": "app",
       "architect": {
+        // The application builder compiles the browser entry point with
+        // tsconfig.app.json. public/ is copied into the output as static assets.
         "build": {
           "builder": "@angular/build:application",
           "options": {
@@ -42,6 +44,9 @@
             ]
           },
           "configurations": {
+            // The default build hashes bundles and generates a service worker.
+            // Budgets warn or fail the build for initial payload and individual
+            // component styles. Details of the cache are in ngsw-config.json.
             "production": {
               "budgets": [
                 {
@@ -56,8 +61,12 @@
                 }
               ],
               "outputHashing": "all",
+              // The worker prefetches the app shell and translations and
+              // caches other assets on demand. API paths are excluded from
+              // navigation fallback. There is no API data cache or sync queue.
               "serviceWorker": "ngsw-config.json"
             },
+            // Source maps and unoptimized output support development debugging.
             "development": {
               "optimization": false,
               "extractLicenses": false,
@@ -66,6 +75,9 @@
           },
           "defaultConfiguration": "production"
         },
+        // The dev server defaults to the development build. The npm start
+        // scripts choose the host or Docker API proxy. A deployed build needs
+        // host routing for the origin-relative API path.
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
@@ -78,9 +90,12 @@
           },
           "defaultConfiguration": "development"
         },
+        // Builder defaults use Vitest with tsconfig.spec.json and a Node DOM
+        // environment (jsdom with the dependencies in package.json).
         "test": {
           "builder": "@angular/build:unit-test"
         },
+        // Angular ESLint checks source TypeScript and templates, including specs.
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {

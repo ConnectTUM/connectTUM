@@ -1,3 +1,13 @@
+"""Exercise group HTTP routes through the real services with a session double.
+
+Cover study creation and validation, join and leave outcomes, member counts,
+browse and guided search responses, and the caller's membership list. Profile
+and bearer dependencies use synthetic identities to check onboarding and the
+administrator exemption. Stubbed counts and query rows test HTTP behavior
+without testing lock contention around capacity checks or executing the
+queries that filter and order results.
+"""
+
 from datetime import datetime, time, timezone
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -48,9 +58,6 @@ SEARCH = {
 }
 
 
-# ---------------------------------------------------------------- fixtures
-
-
 @pytest.fixture
 def user():
     return User(
@@ -76,12 +83,13 @@ def profile(user):
 
 @pytest.fixture
 def db(user, profile):
-    """Fake 'table' that session.get() reads from: {(Model, id): object}."""
+    """Hold synthetic ORM records keyed by model and primary key."""
     return {(User, user.id): user, (Profile, user.id): profile}
 
 
 @pytest.fixture
 def group(db):
+    """Register a group in the fixture's lookup table for ID-based requests."""
     now = datetime.now(timezone.utc)
     g = Group(
         id=uuid4(),
@@ -105,6 +113,7 @@ def group(db):
 
 @pytest.fixture
 def session(db):
+    """Read fixture records and simulate database-populated fields on refresh."""
     session = MagicMock(spec=AsyncSession)
 
     async def get_record(model, identifier, **kwargs):
@@ -126,6 +135,11 @@ def session(db):
 
 @pytest.fixture
 def client(session, user, monkeypatch):
+    """Use the main app with a synthetic Supabase principal.
+
+    Remove the request session override after lifespan exits. Pytest
+    restores the identity lookup patch.
+    """
     monkeypatch.setattr(
         core_auth,
         "get_current_auth_user",
@@ -180,6 +194,7 @@ def test_create_study_group(client, session, user):
     session.commit.assert_awaited_once()
 
 
+# Exercise each enum through the HTTP request model and service response.
 @pytest.mark.parametrize(
     "field,value",
     [
@@ -227,6 +242,8 @@ def test_create_strips_whitespace(client, session):
     assert response.json()["course_name"] == "Linear Algebra"
 
 
+# Vary types, bounds, enum values and cross-field combinations against an
+# otherwise valid group. Validation must stop before writes.
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -424,6 +441,11 @@ def test_search_route_is_not_swallowed_by_group_id(client, session):
     assert response.json() == []
 
 
+# The session supplies the matching row and projected count. The test observes
+# serialization. The query in backend/app/services/group.py filters by
+# course, objectives and availability, then orders by shortest meeting,
+# fewest free seats and newest creation time. This fixture supplies the
+# results without exercising those rules.
 def test_search_returns_groups_with_member_count(client, session, group):
     session.execute = AsyncMock(return_value=MagicMock(all=lambda: [(group, 2, False)]))
 
@@ -470,6 +492,10 @@ def test_search_requires_auth(client):
     assert response.status_code in (401, 403)
 
 
+# Apply the same authorization expectation across routes for both a missing
+# profile row and a present but incomplete profile. The member-list case
+# checks the profile gate. The production list is available to eligible
+# callers outside the group.
 @pytest.mark.parametrize(
     ("method", "path", "kwargs"),
     [

@@ -1,8 +1,18 @@
 import { DOCUMENT, computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 
+/** Persistable appearance choice, including the browser's system color scheme. */
 export type ThemePreference = 'light' | 'dark' | 'system';
+
+/** Effective color scheme after resolving the user's preference. */
 export type ResolvedTheme = 'light' | 'dark';
 
+/**
+ * Owns the application appearance preference and applies the effective theme
+ * to the document root. Startup restores a valid local value or follows the
+ * system, using light when there is no browser media-query result. The host
+ * document also applies the theme before Angular starts. The system preference
+ * listener is removed with the service's injection context.
+ */
 @Injectable({
   providedIn: 'root'
 })
@@ -23,8 +33,10 @@ export class ThemeService {
     this.systemThemeQuery?.matches ?? false
   );
 
+  /** Current selection for Settings, including `system` when selected. */
   readonly preference = this.preferenceState.asReadonly();
 
+  /** Depends on live system changes only while the system preference is selected. */
   readonly resolvedTheme = computed<ResolvedTheme>(() => {
     const preference = this.preference();
 
@@ -38,6 +50,7 @@ export class ThemeService {
   constructor() {
     this.applyTheme();
 
+    // Keep the latest system value available even during an explicit light or dark choice.
     const listener = (event: MediaQueryListEvent) => {
       this.systemDarkState.set(event.matches);
       this.applyTheme();
@@ -50,12 +63,14 @@ export class ThemeService {
     });
   }
 
+  /** Applies a preference immediately and attempts to persist it for the next startup. */
   setPreference(preference: ThemePreference): void {
     this.preferenceState.set(preference);
     this.savePreference(preference);
     this.applyTheme();
   }
 
+  /** Synchronizes the class used by the PrimeNG dark-mode selector and app styles. */
   private applyTheme(): void {
     this.document.documentElement.classList.toggle(
       'app-dark',
@@ -63,6 +78,7 @@ export class ThemeService {
     );
   }
 
+  /** Uses `system` when the saved value is missing, invalid or unreadable. */
   private loadPreference(): ThemePreference {
     try {
       const stored = this.document.defaultView?.localStorage.getItem(
@@ -79,6 +95,7 @@ export class ThemeService {
     return 'system';
   }
 
+  /** Storage failure leaves the in-memory preference and theme change in effect. */
   private savePreference(preference: ThemePreference): void {
     try {
       this.document.defaultView?.localStorage.setItem(

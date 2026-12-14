@@ -1,3 +1,7 @@
+// Angular loads this global entry alongside PrimeIcons. It registers Inter and
+// layers runtime tokens, the element reset, typography and shared layout.
+// The shell and navigation enable transitions with prefers-reduced-motion: no-preference.
+// The session status component stops its spinner for reduced motion.
 @use '@fontsource-variable/inter';
 @use 'styles/tokens';
 @use 'styles/reset';

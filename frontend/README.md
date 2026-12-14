@@ -1,59 +1,19 @@
-# Frontend
+# ConnectTUM frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+The Angular application handles navigation, session coordination and the study group workflows. The [frontend architecture guide](../docs/architecture/frontend.md) maps those responsibilities to the source. The [system overview](../docs/architecture/system-overview.md#runtime-and-deployment) describes the backend and its runtime prerequisites.
 
-## Development server
+## Local development
 
-To start a local development server, run:
+Use the Node.js major specified in [`.nvmrc`](../.nvmrc). CI and the frontend image select Node 26. The [manifest](package.json) declares `npm@10.9.8`, but neither CI nor the image explicitly installs that npm version. From `frontend/`, run `npm ci` to install the locked dependencies and `npm start` to serve the application at `http://localhost:4200/`.
 
-```bash
-ng serve
-```
+The start script sends `/api/**` to the local backend on port 8000. Compose uses `start:docker` with a separate proxy that reaches the backend by service name. See the [package scripts](package.json), [local proxy](proxy.conf.json) and [Docker proxy](proxy.docker.conf.json).
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+The start and build scripts run the workspace Angular CLI through [the wrapper](scripts/ng.mjs). An optional frontend environment value is documented in [`.env.example`](.env.example). That value can appear in the browser bundle.
 
-## Code scaffolding
+## Build and verification
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Run these commands from `frontend/`. CI runs these checks. Standalone TypeScript and Prettier checks are separate. Existing files, including `src/app/core/auth/auth.interceptor.ts`, have Prettier differences even when ESLint passes.
 
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- `npm run lint` checks TypeScript and Angular templates.
+- `npm test -- --watch=false` runs the colocated Vitest specifications once. The legacy [VS Code test launch](.vscode/launch.json) expects a browser server on port 9876 that the default test target does not start.
+- `npm run build` uses the production configuration by default. The [web app manifest](public/manifest.webmanifest) defines standalone launch metadata and icons. The [service worker configuration](ngsw-config.json) controls asset caching and navigation fallback.

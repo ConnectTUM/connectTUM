@@ -1,3 +1,4 @@
+<!-- Collect the details of one scheduled group. The form validates the draft and emits it to the dialog owner for submission. -->
 <form *transloco="let t" [formGroup]="form" [attr.aria-busy]="busy()" (ngSubmit)="submit()">
   <fieldset [disabled]="busy() || blocked()">
     <label class="wide">{{ t('studyGroups.creation.courseName') }}<input pInputText formControlName="course_name" maxlength="150" required /></label>
@@ -23,6 +24,7 @@
       <option value="">{{ t('studyPreferences.chooseMeetingFormat') }}</option>
       @for (option of formats; track option) { <option [value]="option">{{ t('studyPreferences.meetingFormats.' + option) }}</option> }
     </select></label>
+    <!-- A campus is required when the selected format includes in-person meetings. -->
     @if (form.controls.meeting_format.value && form.controls.meeting_format.value !== 'online') {
       <label>{{ t('studyPreferences.campusLabel') }}<input pInputText formControlName="campus" maxlength="50" required /></label>
     }
@@ -35,6 +37,7 @@
     </div>
     <label>{{ t('studyGroups.creation.capacity') }}<input pInputText type="number" min="2" step="1" formControlName="max_members" required /></label>
     <label class="wide">{{ t('studyGroups.creation.description') }}<textarea formControlName="description" rows="4"></textarea></label>
+    <!-- Show local validation here. The surrounding dialog presents failures from the creation request. -->
     @if (invalidSubmission) { <p role="alert">{{ t('studyGroups.creation.invalid') }}</p> }
     <button pButton type="submit" [disabled]="busy() || blocked()" [loading]="busy()"><i class="pi pi-plus" aria-hidden="true"></i>{{ t('studyGroups.creation.title') }}</button>
   </fieldset>

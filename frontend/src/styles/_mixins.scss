@@ -1,6 +1,7 @@
 @use 'sass:map';
 @use 'breakpoints' as bp;
 
+// Apply a mobile-first minimum-width override. Unknown keys fail during compilation.
 @mixin respond-to($breakpoint) {
   @if not map.has-key(bp.$breakpoints, $breakpoint) {
     @error "Unknown breakpoint: #{$breakpoint}";

@@ -1,3 +1,8 @@
+/**
+ * Exercises automatic token renewal, retry and expiry through fake timers and
+ * Angular’s HTTP testing backend. Manual clock advancement gives deterministic
+ * timer boundaries independently of browser scheduling.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -90,6 +95,8 @@ describe('AuthService automatic refresh scheduling', () => {
     expect(service.isAdmin()).toBe(false);
   }
 
+  // Pin the initial wall clock before injecting AuthService. Advance fake timers to trigger
+  // scheduled callbacks and flush HTTP separately to control their completion.
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(initialTime);
@@ -251,6 +258,8 @@ describe('AuthService automatic refresh scheduling', () => {
     });
   });
 
+  // Inject failures while the refresh and expiry deadlines compete. A held request can cross the
+  // expiry deadline before the replacement arrives.
   describe('automatic retry and expiration', () => {
     it('retries automatic renewal after the default cooldown', () => {
       completeLogin();
@@ -453,6 +462,8 @@ describe('AuthService automatic refresh scheduling', () => {
     });
   });
 
+  // Large delays and short remaining lifetimes exercise timer limits. Advancing after teardown
+  // makes stray scheduled refreshes observable.
   describe('timer boundaries and cleanup', () => {
     it('avoids immediate renewal loops for nearly expired new tokens', () => {
       service.login(loginPayload).subscribe();

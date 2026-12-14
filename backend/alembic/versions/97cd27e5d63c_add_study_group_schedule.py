@@ -21,6 +21,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
+    # Add a normalized course key, one weekly time window and optional creator
+    # attribution to the existing group table. Language rows can omit these
+    # fields. Deleting the creator clears the reference and preserves the group.
     op.add_column(
         "groups", sa.Column("course_key", sa.String(length=150), nullable=True)
     )
@@ -41,6 +44,8 @@ def upgrade() -> None:
         "ck_groups_time_order", "groups", "start_time < end_time"
     )
     op.create_check_constraint("ck_groups_weekday", "groups", "weekday BETWEEN 1 AND 7")
+    # The new columns start null and receive no backfill. Existing study rows
+    # fail validation when this check requires a course key and schedule.
     op.create_check_constraint(
         "ck_groups_study_fields",
         "groups",
@@ -50,6 +55,8 @@ def upgrade() -> None:
         "AND end_time IS NOT NULL)",
     )
 
+    # This historical index includes academic_goal. The preference revision
+    # replaces that field and rebuilds the index without it.
     op.create_index(
         "ix_groups_study_match",
         "groups",
@@ -59,6 +66,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
+    # Drop dependent constraints and the index first. Dropping the new columns
+    # discards course keys, schedules and creator attribution on retained groups.
     op.drop_index("ix_groups_study_match", table_name="groups")
     op.drop_constraint("ck_groups_study_fields", "groups", type_="check")
     op.drop_constraint("ck_groups_weekday", "groups", type_="check")

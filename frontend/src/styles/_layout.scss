@@ -1,5 +1,7 @@
 @use 'mixins' as m;
 
+// The shared page gutter increases at md (768px) and xl (1280px).
+// Components also use this runtime value for padding outside the content container.
 :root {
   --app-content-max-width: 90rem;
   --app-page-padding: var(--app-space-4);
@@ -13,6 +15,8 @@
   }
 }
 
+// Center routed content within a common width cap. Stack and cluster provide
+// vertical spacing and wrapping horizontal alignment on the same spacing scale.
 .app-container {
   width: 100%;
   max-width: var(--app-content-max-width);
@@ -33,6 +37,7 @@
   gap: var(--app-space-3);
 }
 
+// Clip content visually while keeping it available to assistive technology.
 .app-visually-hidden {
   position: absolute;
   width: 1px;

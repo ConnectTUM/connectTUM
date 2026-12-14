@@ -4,3 +4,10 @@ info:
 
 request:
   auth: inherit
+
+docs: |-
+  Read or update the signed-in account's profile using `accessToken`.
+  These operations are available during onboarding. A complete profile
+  has nonblank names, degree program, degree level and native language,
+  with semester in the range 1 through 20. The response exposes
+  `is_complete` for checking readiness before using Groups.

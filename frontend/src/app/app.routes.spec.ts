@@ -1,3 +1,9 @@
+/**
+ * Integrates the production route table, Angular guards and routed components
+ * with RouterTestingHarness. Auth and profile signals control access decisions
+ * while real language and theme services exercise preference changes across
+ * navigation.
+ */
 import { GroupApiService } from './features/groups/data-access/group-api.service';
 import { of } from 'rxjs';
 import { NotificationStateService } from './features/notifications/data-access/notification-state.service';
@@ -60,6 +66,8 @@ describe('Application routing', () => {
       }))
     );
 
+    // TestBed builds the router and components from the actual routes. The injected signals
+    // control auth and profile changes, while stubbed feature clients keep navigation local.
     await TestBed.configureTestingModule({
       imports: [getTranslocoTestingModule()],
       providers: [
@@ -104,6 +112,7 @@ describe('Application routing', () => {
     TestBed.inject(LanguageService);
   });
 
+  // Reset the Angular test module and release the browser state used by the preference tests.
   afterEach(() => {
     TestBed.resetTestingModule();
 
@@ -546,6 +555,8 @@ describe('Application routing', () => {
     harness.detectChanges();
   }
 
+  // Exercise the rendered preference controls and let the routed fixture settle so the shell and
+  // page observe the same service update.
   async function selectSettingsOption(
     harness: RouterTestingHarness,
     groupLabelId: string,

@@ -1,3 +1,6 @@
+# Local development stack. Both development servers bind inside their
+# containers, with published ports limited to the host loopback interface.
+# Compose provides the default network and DNS for the backend service name.
 services:
   frontend:
     build:
@@ -5,9 +8,13 @@ services:
     ports:
       - "127.0.0.1:4200:4200"
     volumes:
+      # Bind the workspace for live reload. Anonymous volumes keep installed
+      # packages and Angular cache files inside Docker beneath that bind mount.
       - ./frontend:/app
       - /app/node_modules
       - /app/.angular
+    # Startup order only. The Angular server can start before the API is ready.
+    # The Docker start script proxies browser /api requests to backend:8000.
     depends_on:
       - backend
     command: npm run start:docker
@@ -18,6 +25,10 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
+      # FastAPI reloads the mounted source against dependencies in the image.
       - ./backend/app:/app/app
+    # Supply local runtime settings using backend/.env.example as a template.
+    # PostgreSQL and Supabase Auth must be reachable from the backend container.
+    # Database provisioning and migration execution are separate operations.
     env_file:
       - ./backend/.env

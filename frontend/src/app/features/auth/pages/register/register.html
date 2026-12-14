@@ -1,6 +1,7 @@
 <section *transloco="let t" aria-labelledby="register-heading">
   <h1 id="register-heading">{{ t('auth.register.title') }}</h1>
   <p class="description">{{ t('auth.register.description') }}</p>
+  <!-- The reactive form collects account details, with field feedback after touch and read-only inputs during submission. -->
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
     <div class="field">
       <label for="register-first_name">{{ t('auth.register.firstName') }}</label>
@@ -17,6 +18,7 @@
       <input pInputText id="register-email" type="email" autocomplete="username" formControlName="email" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" aria-describedby="register-email-error" />
       <small id="register-email-error" class="error" aria-live="polite">@if (form.controls.email.touched && form.controls.email.invalid) { {{ t('auth.invalidEmail') }} }</small>
     </div>
+    <!-- Keep the password rules visible as guidance. Confirmation checks the repeated password locally before registration. -->
     <div class="field">
       <label for="register-password">{{ t('auth.password') }}</label>
       <div class="password-field"><input pInputText id="register-password" [type]="showPassword() ? 'text' : 'password'" autocomplete="new-password" formControlName="password" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid" aria-describedby="register-password-error" /><button type="button" class="password-toggle" [attr.aria-label]="t(showPassword() ? 'auth.hidePassword' : 'auth.showPassword')" (click)="showPassword.set(!showPassword())"><i class="pi" [class.pi-eye]="!showPassword()" [class.pi-eye-slash]="showPassword()" aria-hidden="true"></i></button></div>
@@ -27,6 +29,7 @@
       <div class="password-field"><input pInputText id="register-confirmation" [type]="showConfirmation() ? 'text' : 'password'" autocomplete="new-password" formControlName="confirmation" [readOnly]="submitting()" [attr.aria-invalid]="form.controls.confirmation.touched && (form.controls.confirmation.invalid || form.controls.confirmation.value !== form.controls.password.value)" aria-describedby="register-confirmation-error" /><button type="button" class="password-toggle" [attr.aria-label]="t(showConfirmation() ? 'auth.hidePassword' : 'auth.showPassword')" (click)="showConfirmation.set(!showConfirmation())"><i class="pi" [class.pi-eye]="!showConfirmation()" [class.pi-eye-slash]="showConfirmation()" aria-hidden="true"></i></button></div>
       <small id="register-confirmation-error" class="error" aria-live="polite">@if (form.controls.confirmation.touched && (form.controls.confirmation.invalid || form.controls.confirmation.value !== form.controls.password.value)) { {{ t(form.controls.confirmation.hasError('required') ? 'auth.register.confirmationRequired' : 'auth.register.mismatch') }} }</small>
     </div>
+    <!-- Request failures appear at form level. Successful registration continues to email verification. -->
     @if (errorKey(); as key) { <p class="error" role="alert">{{ t(key) }}</p> }
     <button pButton type="submit" [disabled]="submitting()" [attr.aria-busy]="submitting()">{{ t(submitting() ? 'common.loading' : 'auth.register.submit') }}</button>
   </form>

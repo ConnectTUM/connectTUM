@@ -1,3 +1,4 @@
+// Anchor the unread count to the trigger corner without affecting its layout.
 .notification-toggle {
   position: relative;
   display: inline-flex;
@@ -25,6 +26,8 @@
   font-size: 0.7rem;
   font-weight: 600;
 }
+// PrimeNG positions the body-mounted popover. Its content width leaves
+// room at viewport edges, and only the list scrolls within a height cap.
 .notification-panel {
   width: min(24rem, calc(100vw - 3rem));
   color: var(--app-color-text);
@@ -37,6 +40,8 @@ h2 { margin: 0 0 0.75rem; font-size: var(--app-font-size-lg); }
   max-height: min(24rem, 55dvh);
   overflow-y: auto;
 }
+// Reserve the leading accent space in every row to keep the label and muted
+// timestamp aligned across read states.
 li { padding: 0.875rem; border: 1px solid var(--app-color-border); border-inline-start: 3px solid transparent; border-radius: var(--app-radius-md); margin-block-end: 0.5rem; overflow-wrap: anywhere; }
 li.unread { background: var(--app-color-info-surface); border-inline-start-color: var(--app-color-primary); }
 .notification-label { font-weight: 600; }
@@ -45,6 +50,8 @@ time { display: block; color: var(--app-color-text-secondary); font-size: 0.8rem
 .notification-action:disabled { opacity: 0.55; cursor: default; }
 button:focus-visible { outline: 2px solid var(--app-color-primary); outline-offset: 2px; }
 
+// Wrap item actions as needed. The filled action opens the relevant page,
+// and the lighter secondary action marks the item as read.
 .notification-actions {
   display: flex;
   flex-wrap: wrap;

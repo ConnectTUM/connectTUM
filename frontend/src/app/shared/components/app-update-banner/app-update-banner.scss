@@ -4,6 +4,8 @@
   display: block;
 }
 
+// Stack the message and reload action on phones and align them side by side
+// at md. The action keeps its width as translated copy wraps.
 .update-banner {
   display: flex;
   flex-direction: column;
@@ -30,6 +32,7 @@
   }
 }
 
+// Use the warning palette when the application requires recovery.
 .update-banner--warning {
   background-color: var(--app-color-warning-surface);
   color: var(--app-color-warning-text);

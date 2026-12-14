@@ -1,3 +1,9 @@
+/**
+ * Exercises profile ownership, shared reads, serialized writes and recovery
+ * with controlled auth and network signals and a ProfileApiService double.
+ * Failure cases distinguish rejected writes from outcomes that require another
+ * read.
+ */
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
@@ -96,6 +102,8 @@ describe('ProfileService loading', () => {
     created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
   };
 
+  // Give reads and writes independent subjects so one operation can remain pending while
+  // another starts or the session changes.
   function setup() {
     const state = signal<AuthState>({ status: 'authenticated', user: student });
     let generation = 1;
@@ -170,6 +178,8 @@ describe('ProfileService loading', () => {
     expect(getMyProfile).not.toHaveBeenCalled();
   });
 
+  // Change the generation while retaining the account ID so an identity-only implementation would
+  // accept the held response.
   it('rejects a response from an earlier session of the same user', () => {
     const { service, state, response, advanceGeneration } = setup();
     const error = vi.fn();
@@ -189,6 +199,8 @@ describe('ProfileService loading', () => {
     expect(updateMyProfile).not.toHaveBeenCalled();
   });
 
+  // Keep the first PATCH outstanding to test the write slot and the visibility of the last
+  // confirmed snapshot at the same time.
   it('updates lazily, rejects concurrent writes and preserves cached reads', () => {
     const { service, response, updateResponse, updateMyProfile, getMyProfile } = setup();
     service.loadProfile().subscribe();
@@ -460,6 +472,8 @@ describe('ProfileService loading', () => {
     }
   });
 
+  // The current owner changes during a simulated cooldown so its deadline can be checked
+  // independently of elapsed time.
   it('does not carry a cooldown into a new session', () => {
     const { service, state, response, getMyProfile, advanceGeneration } = setup();
     service.start();
@@ -499,6 +513,8 @@ describe('ProfileService loading', () => {
     expect(service.isUpdating()).toBe(false);
   });
 
+  // Treat the failed write response as ambiguous. The subsequent read supplies the confirmed state
+  // and the request counts detect any repeated write.
   it('reconciles an uncertain PATCH outcome through GET without resubmitting', () => {
     const { service, response, updateResponse, updateMyProfile, getMyProfile } = setup();
     service.loadProfile().subscribe();

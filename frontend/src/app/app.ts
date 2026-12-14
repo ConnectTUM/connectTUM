@@ -13,6 +13,17 @@ import { OfflineBanner } from './shared/components/offline-banner/offline-banner
 import { AppUpdateBanner } from './shared/components/app-update-banner/app-update-banner';
 import { SessionStatus } from './shared/components/session-status/session-status';
 
+/**
+ * Root viewport for routed layouts and pages. Offline and update banners live
+ * outside the viewport so they can remain visible during navigation and session
+ * initialization. Session status also renders independently of the outlet.
+ *
+ * The root reads auth and profile signals while restoration is in progress.
+ * Guards decide whether a route can activate. After activation,
+ * the root continues to observe access state and can hide the existing outlet
+ * when that state changes. The template's hidden binding leaves mounted
+ * components intact until navigation changes the route tree.
+ */
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, OfflineBanner, AppUpdateBanner, SessionStatus],
@@ -29,11 +40,14 @@ export class App {
   private readonly router = inject(Router);
   protected readonly network = inject(NetworkService);
 
+  // Access and owner refer to the committed route tree and can outlast a session change.
   private readonly activeAccess = signal<'authenticated' | 'admin' | null>(null);
   private readonly activeDestination = signal('/');
   private readonly activeGuest = signal(false);
   private readonly protectedOwnerId = signal<string | null>(null);
   private readonly replacingProtectedTree = signal(false);
+
+  /** Derives viewport visibility from the active tree, current session and profile. */
   protected readonly accessBlocked = computed(() => {
     if (this.replacingProtectedTree()) return true;
     const access = this.activeAccess();
@@ -50,6 +64,13 @@ export class App {
   protected readonly retrying = signal(false);
   protected readonly retryFeedback = signal<'cooldown' | 'blocked' | null>(null);
 
+  /**
+   * Builds the status shown alongside the root outlet. Session initialization
+   * always shows the loading view. A pending incomplete student profile uses
+   * the same view during navigation or on a route requiring profile completion.
+   * Session unavailability is shown for an active protected view or a pending
+   * destination from rejected navigation.
+   */
   protected readonly sessionStatus = computed(() => {
     const status = this.auth.state().status;
 
@@ -63,10 +84,13 @@ export class App {
   });
 
   constructor() {
+    // Capture active route metadata after successful navigation. Angular tears
+    // down the router event subscription with this component's injection context.
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationEnd) {
         let route = this.router.routerState.snapshot.root;
         let access: 'authenticated' | 'admin' | null = null;
+        // Resolve the strongest access requirement along the active branch.
         while (true) {
           const required = route.data['access'];
           if (required === 'admin' || (required === 'authenticated' && access !== 'admin')) {
@@ -81,6 +105,7 @@ export class App {
         } else if (this.activeAccess() === null && state.status === 'authenticated') {
           this.protectedOwnerId.set(state.user.id);
         }
+        // View-specific flags come from the deepest active route snapshot.
         this.activeOnboarding.set(route.data['onboarding'] === true);
         this.profileRequired.set(route.data['profileRequired'] === true);
         this.activeGuest.set(route.data['guestOnly'] === true);

@@ -8,3 +8,22 @@ extensions:
     ignore:
       - node_modules
       - .git
+
+docs: |-
+  Select the **Local** environment. The API needs the application schema
+  and matching Supabase Auth project described in `backend/.env.example`.
+  Use a test account and enter the email, password and verification code
+  as local Bruno secret values. Keep the cookie jar enabled for refresh.
+
+  Start with **Health** for HTTP reachability. For a new account, use
+  **Register** then **Verify Email**. Use **Resend Code** before verifying
+  when another code is needed. **Login** is the password route for an
+  existing account. Verification, login and refresh populate the runtime
+  `accessToken` after a successful response.
+
+  Use **Profiles** to check onboarding before **Groups**. Group requests
+  need a bearer token even though the checked-in requests inherit auth
+  without a collection-level bearer configuration. The collection covers
+  browse, creation and membership. Guided group search, the current
+  user's group list, matching, notifications and optional push
+  subscriptions are outside its current request coverage.

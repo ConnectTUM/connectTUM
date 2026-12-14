@@ -15,6 +15,12 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+/**
+ * Check that a session payload carries an opaque, whitespace-free bearer
+ * and a positive safe integer lifetime in seconds. The scheme comparison is
+ * case-insensitive. Extra properties are accepted. AuthService checks that
+ * the lifetime and deadline are representable in milliseconds.
+ */
 export function isAuthResponse(value: unknown): value is AuthResponse {
   if (!isRecord(value)) {
     return false;
@@ -35,6 +41,12 @@ export function isAuthResponse(value: unknown): value is AuthResponse {
   );
 }
 
+/**
+ * Check required account fields, known role and status values, and a
+ * required nullable suspension timestamp parseable by Date.parse. Extra
+ * properties are accepted. The ID and email checks only require nonblank
+ * strings. AuthService separately requires active status.
+ */
 export function isCurrentUserResponse(
   value: unknown
 ): value is CurrentUserResponse {

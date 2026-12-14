@@ -1,3 +1,4 @@
+/** Client-side codes for profile response validation, ownership and request gating. */
 export type ProfileErrorCode =
   | 'INVALID_PROFILE_RESPONSE'
   | 'PROFILE_OWNER_MISMATCH'
@@ -7,6 +8,10 @@ export type ProfileErrorCode =
   | 'PROFILE_RETRY_COOLDOWN_ACTIVE'
   | 'PROFILE_OFFLINE';
 
+/**
+ * Carries a stable code through the observable error channel. API HTTP errors
+ * and authentication failures can also propagate in their original types.
+ */
 export class ProfileError extends Error {
   constructor(public readonly code: ProfileErrorCode) {
     super(code);

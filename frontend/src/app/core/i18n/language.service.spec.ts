@@ -1,3 +1,8 @@
+/**
+ * Exercises language preference precedence and synchronization between local
+ * storage, the document and a Transloco spy. Navigator and storage
+ * substitutions make language selection and persistence failures reproducible.
+ */
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

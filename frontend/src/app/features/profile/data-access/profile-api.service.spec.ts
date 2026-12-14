@@ -1,3 +1,9 @@
+/**
+ * Checks the profile client’s GET and PATCH contracts with
+ * HttpTestingController. Assertions cover request context, payload
+ * preservation, subscription timing and forwarding of raw responses or errors.
+ * ProfileService owns runtime acceptance.
+ */
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,

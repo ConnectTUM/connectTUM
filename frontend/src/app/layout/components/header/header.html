@@ -2,6 +2,7 @@
   *transloco="let t"
   class="header"
 >
+  <!-- Display the routed page title in the shell while pages own their heading structure. -->
   <div class="header-page">
     <span class="header-title">
       {{ t(titleKey()) }}
@@ -9,6 +10,7 @@
   </div>
 
   <div class="header-actions">
+    <!-- Administrators get a compact menu on mobile. The desktop sidebar provides administrative navigation at wider widths. -->
     @if (isAdmin()) {
       <div class="header-administration">
         <p-menu
@@ -34,10 +36,12 @@
       </div>
     }
 
+    <!-- Student sessions use the header notification center for matching updates. -->
     @if (!isAdmin()) {
       <app-notification-center />
     }
 
+    <!-- The account popup remains available across roles. Its icon-only trigger has a translated accessible name. -->
     <p-menu
       #accountMenu
       [model]="accountMenuItems()"

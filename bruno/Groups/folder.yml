@@ -4,3 +4,10 @@ info:
 
 request:
   auth: inherit
+
+docs: |-
+  All group requests require bearer authentication and a complete
+  profile for non-administrators. The checked-in inherited auth
+  settings supply no bearer token. For requests with a blank
+  `group_id` path parameter, use a UUID from a listing or a created
+  group. The response examples are historical placeholders.

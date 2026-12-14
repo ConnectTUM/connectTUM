@@ -37,6 +37,7 @@ coverage.xml
 # Environment Variables / Secrets
 # ==========================================
 
+# Keep local overrides out of version control and allow tracked templates.
 .env
 .env.*
 !.env.example
@@ -49,6 +50,7 @@ coverage.xml
 # ==========================================
 
 .idea/
+# Share selected workspace conventions while ignoring other settings here.
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
@@ -80,5 +82,6 @@ temp/
 # Docker
 # ==========================================
 
+# Local Compose override files can carry machine-specific settings.
 docker-compose.override.yml
 compose.override.yaml

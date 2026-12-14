@@ -6,6 +6,7 @@
       <button pButton type="button" [disabled]="busy()" (click)="refresh()">{{ t('matching.page.refresh') }}</button>
     </div>
   }
+  <!-- Render the latest server snapshot and any proposal transition feedback. Completion links to the membership list in My Groups. -->
   @if (state(); as current) {
     <section class="status-panel" aria-live="polite">
       <h2>@if (current.status === 'completed') { <i class="pi pi-check-circle completion-icon" aria-hidden="true"></i> } {{ t('matching.page.status.' + current.status) }}</h2>
@@ -14,6 +15,7 @@
         <p class="lifecycle-feedback">{{ t('matching.page.lifecycle.' + message) }}</p>
       }
       @if (current.status !== 'inactive' && current.status !== 'proposal_pending' && current.preferences; as preferences) { <p>{{ preferences.course }}</p> }
+      <!-- Offer actions appropriate to the displayed request status. Busy state and unresolved mutation errors gate changes. -->
       <div class="actions">
         @if (current.status === 'completed') {
           <a pButton routerLink="/groups">{{ t('notifications.openMyGroups') }}</a>
@@ -31,6 +33,7 @@
         <button pButton type="button" severity="secondary" [text]="true" [disabled]="busy()" (click)="refresh()">{{ t('matching.page.refresh') }}</button>
       </div>
     </section>
+    <!-- A pending request can show the proposed group, deadline and both decisions. An accepted participant sees waiting feedback while the proposal remains pending. -->
     @if (current.status === 'proposal_pending') {
     @if (proposal(); as match) {
       <section class="status-panel" aria-live="polite">
@@ -50,6 +53,7 @@
           <dt>{{ t('matching.proposal.mine') }}</dt><dd><span class="decision-badge" [class.accepted]="match.my_decision === 'accepted'" [class.pending]="match.my_decision === 'pending'">{{ t('matching.proposal.decision.' + match.my_decision) }}</span></dd>
           <dt>{{ t('matching.proposal.theirs') }}</dt><dd><span class="decision-badge" [class.accepted]="match.partner_decision === 'accepted'" [class.pending]="match.partner_decision === 'pending'">{{ t('matching.proposal.decision.' + match.partner_decision) }}</span></dd>
         </dl>
+        <!-- Offer decisions for the current actionable proposal. The browser clock can disable these controls at the displayed deadline. The backend determines expiration. -->
         @if (match.status === 'pending' && match.my_decision === 'pending' && current.status === 'proposal_pending' && current.proposal_id === match.id) {
           <div class="actions">
             <button pButton type="button" [disabled]="busy() || editing() || expired() || error() === 'mutation'" (click)="decide(true)">{{ t('matching.proposal.accept') }}</button>
@@ -59,6 +63,7 @@
       </section>
     }
     }
+    <!-- The same form starts a request or edits saved preferences. Editing a pending proposal shows a warning about the lifecycle change. -->
     @if (editing() || current.status === 'inactive') {
       @if (current.status === 'proposal_pending') { <p>{{ t('matching.page.editWarning') }}</p> }
       <app-matching-preferences [initialPreferences]="current.preferences" [busy]="busy() || error() === 'mutation'" (preferencesSubmitted)="save($event)" />

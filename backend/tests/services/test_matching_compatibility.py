@@ -1,3 +1,14 @@
+"""Exercise matching eligibility, group specification and candidate ranking.
+
+In-memory profiles test course and objective gates, interval intersections,
+weekly scheduling and meeting compatibility. Ambition and collaboration
+influence group compromises and ranking. The cases pin objective overlap
+relative to the union, selected collaboration scores, and the update-time
+and request-ID tie-breaks. The ranking case with different session lengths
+holds ambition fixed. Candidate discovery and proposal persistence are
+outside this module.
+"""
+
 from datetime import UTC, datetime, time, timedelta
 from fractions import Fraction
 from uuid import UUID, uuid4
@@ -25,6 +36,7 @@ T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
 
 def profile(**overrides) -> MatchingProfile:
+    """Build compatible inputs with fixed timestamps and fresh IDs by default."""
     data = {
         "request_id": uuid4(),
         "user_id": uuid4(),
@@ -51,9 +63,12 @@ def profile(**overrides) -> MatchingProfile:
 
 
 def hm(hour: int, minute: int = 0, second: int = 0) -> int:
+    """Express expected weekly window boundaries as seconds since midnight."""
     return time_to_seconds(time(hour, minute, second))
 
 
+# Check overlapping, disjoint, touching and identical fixed ranges. A feasible
+# pair uses the largest capacity permitted by both.
 @pytest.mark.parametrize(
     "a,b,expected",
     [
@@ -100,6 +115,8 @@ def test_intersection_multiple_days():
     ]
 
 
+# A two-hour overlap fits both requested ranges at the first user's maximum.
+# The selected session fills that overlap.
 def test_design_document_example():
     a = profile(
         availability=(window(1, time(14), time(17)),),
@@ -266,6 +283,9 @@ def test_objectives_must_intersect():
     assert evaluate_pair(a, b) is None
 
 
+# Reverse the same compatible pair to verify a symmetric group specification
+# despite different course casing, ambitions, collaboration roles and capacity
+# limits.
 def test_group_spec_compromise():
     a = profile(
         course="Linear Algebra",
@@ -346,6 +366,8 @@ def test_ranking_order_and_deterministic_tie_break():
     ranked = rank_candidates(anchor, [worse_objectives, best_objectives])
     assert [r.candidate for r in ranked] == [best_objectives, worse_objectives]
 
+    # Hold the scoring inputs fixed to isolate update time and then UUID as the
+    # two tie-breaks.
     older = profile(updated_at=T0 - timedelta(hours=1))
     newer = profile(updated_at=T0)
     small = profile(request_id=UUID(int=1))
@@ -355,6 +377,8 @@ def test_ranking_order_and_deterministic_tie_break():
     assert rank_candidates(plain_anchor, [large, small])[0].candidate == small
 
 
+# All profiles retain the same ambition. Complementary collaboration roles
+# outrank a longer session when the other criteria are equal.
 def test_ambition_and_collaboration_rank_before_duration():
     anchor = profile(
         collaboration_preference="seeking_support",

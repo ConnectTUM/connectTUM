@@ -1,7 +1,14 @@
+/**
+ * Checks parity of the English and German dictionary keys and verifies that
+ * leaves are nonempty strings. Translation quality and coverage of keys
+ * referenced by templates require separate evidence.
+ */
 import { describe, expect, it } from 'vitest';
 import en from '../../../../public/i18n/en.json';
 import de from '../../../../public/i18n/de.json';
 
+// Flatten nested objects into dotted keys. Arrays and empty objects stay visible as leaves so the
+// value checks can flag them.
 function flattenTranslations(
   dictionary: Record<string, unknown>,
   prefix = ''

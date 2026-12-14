@@ -1,3 +1,12 @@
+"""Check trusted Origin enforcement in a small FastAPI app.
+
+The protected probe exercises the dependency and error handler for missing,
+foreign, malformed and repeated origins. An unprotected probe checks route scope.
+A handler-side flag verifies that a rejected request never reaches the
+protected handler. These cases isolate Origin checks from CORS and browser
+cookie enforcement.
+"""
+
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
@@ -12,6 +21,7 @@ TRUSTED_ORIGIN = "http://localhost:4200"
 
 @pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch):
+    """Build a fresh app with protected and unprotected probes."""
     monkeypatch.setattr(
         settings,
         "frontend_url",
@@ -57,6 +67,8 @@ def test_missing_origin_is_rejected(client: TestClient):
     }
 
 
+# Cover wrong scheme, host and port, non-origin URL components, and compound
+# header values that include a trusted origin.
 @pytest.mark.parametrize(
     "origin",
     [

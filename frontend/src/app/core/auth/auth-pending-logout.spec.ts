@@ -1,3 +1,8 @@
+/**
+ * Exercises logout marker persistence with storage and window doubles. The
+ * fixtures model storage availability, reuse across service instances and
+ * replacement by another writer.
+ */
 import { DOCUMENT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
@@ -12,6 +17,8 @@ import { AuthPendingLogout } from './auth-pending-logout';
 describe('AuthPendingLogout', () => {
   const storageKey = 'connecttum.auth.pendingLogout';
 
+  // Keeps marker data in a Map with spy-backed storage methods so tests can both simulate another
+  // writer and inject failures.
   function createStorage() {
     const values = new Map<string, string>();
 
@@ -310,6 +317,8 @@ describe('AuthPendingLogout', () => {
     });
   });
 
+  // Use distinct marker identities to check that cleanup associated with an older logout preserves
+  // a newer pending operation.
   describe('marker consistency', () => {
     it('generates a different identifier for each logout', () => {
       const { service } = createServiceWithStorage();

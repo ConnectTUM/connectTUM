@@ -1,3 +1,8 @@
+/**
+ * Exercises saved preference prefill, local validation and payload
+ * normalization through the matching form fixture. Emission checks cover the
+ * contract with the page.
+ */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormGroupDirective } from '@angular/forms';
 import { By } from '@angular/platform-browser';
@@ -22,6 +27,8 @@ describe('MatchingPreferences', () => {
     fixture.detectChanges();
   });
 
+  // Set the saved preference input and run change detection so the test exercises the form’s
+  // normal prefill effect.
   function prefill(value: MatchingRequestUpsert): void {
     fixture.componentRef.setInput('initialPreferences', value);
     fixture.detectChanges();

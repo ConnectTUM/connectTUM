@@ -12,6 +12,7 @@
   position: relative;
 }
 
+// Keep the skip link in keyboard order and reveal it when focused.
 .skip-link {
   position: absolute;
 
@@ -48,6 +49,8 @@
   }
 }
 
+// On narrow screens the header and bottom navigation occupy grid rows
+// around the scrollable content track.
 .app-shell {
   display: grid;
 
@@ -89,6 +92,8 @@
   border-block-end: 1px solid var(--app-color-border);
 }
 
+// Keep the header in its own grid row as content scrolls. Matching status
+// sits above the child outlet inside this region and scrolls with the page.
 .shell-content {
   grid-area: content;
 
@@ -100,6 +105,7 @@
   overflow: auto;
 }
 
+// Reserve the navigation height plus the bottom device safe area.
 .shell-bottom-navigation {
   grid-area: bottom-navigation;
 
@@ -111,6 +117,9 @@
   border-block-start: 1px solid var(--app-color-border);
 }
 
+// At 768px the sidebar replaces bottom navigation and spans both rows.
+// The shared collapse state selects the 16rem or 4.5rem column independently
+// of visibility. SidebarService resets that state at its 1024px threshold.
 @include s.respond-to(md) {
   .app-shell {
     grid-template-columns:

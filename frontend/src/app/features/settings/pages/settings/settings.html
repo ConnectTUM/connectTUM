@@ -1,4 +1,5 @@
 <section *transloco="let t" class="settings-page">
+  <!-- The selector shows the stored preference. System stays selected while the theme service resolves the effective light or dark appearance. -->
   <section class="settings-card" aria-labelledby="appearance-heading">
     <div class="settings-card-heading">
       <h2 id="appearance-heading">
@@ -24,6 +25,7 @@
     </div>
   </section>
 
+  <!-- Language selection updates the application locale independently of appearance. Both selectors keep a named, nonempty choice. -->
   <section class="settings-card" aria-labelledby="language-heading">
     <div class="settings-card-heading">
       <h2 id="language-heading">
@@ -48,6 +50,7 @@
       />
     </div>
   </section>
+  <!-- Sign-out uses the account session flow independently of local display preferences. -->
   <section class="settings-card" aria-labelledby="account-heading">
     <div class="settings-card-heading">
       <h2 id="account-heading">{{ t('settings.account.title') }}</h2>

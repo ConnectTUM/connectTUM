@@ -1,3 +1,7 @@
+/**
+ * Verifies authentication modes as Angular request metadata. Isolated contexts
+ * and cloned requests exercise interceptor inputs without involving a backend.
+ */
 import { HttpContext, HttpRequest } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 

@@ -27,3 +27,10 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  PATCH applies the fields present in the body and returns the updated
+  profile. Registration normally supplies both names. The checked-in
+  body omits `native_language`, so it leaves onboarding incomplete if
+  that field is missing. A complete non-admin profile cannot be made
+  incomplete by clearing a required field.

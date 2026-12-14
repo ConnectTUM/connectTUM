@@ -22,3 +22,8 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  Request another verification code for the pending account before
+  retrying **Verify Email**. The generic HTTP 202 also applies when
+  there is no pending registration and does not establish delivery.

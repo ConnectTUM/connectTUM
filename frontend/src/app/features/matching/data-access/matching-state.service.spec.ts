@@ -1,3 +1,9 @@
+/**
+ * Exercises polling, snapshots, reconciliation and proposal decisions with
+ * mocked matching APIs and session ownership. Proposal and decision responses
+ * are supplied by fixtures. Assertions concern the state consumed by the page
+ * and shell, including transition messages.
+ */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
@@ -21,6 +27,8 @@ describe('MatchingStateService', () => {
   };
   let service: MatchingStateService;
 
+  // Keep identity reactive and generation separately mutable so owner changes can be observed
+  // before the polling effect is synchronized.
   beforeEach(() => {
     vi.resetAllMocks();
     user.set({ id: 'student', role: 'student' });
@@ -39,6 +47,8 @@ describe('MatchingStateService', () => {
     vi.useRealTimers();
   });
 
+  // Run the initial Angular effect under fake timers, then advance past the interval on either
+  // side of logout to observe polling cleanup.
   it('polls every fifteen seconds and stops on logout', () => {
     vi.useFakeTimers();
     TestBed.tick();
@@ -60,6 +70,8 @@ describe('MatchingStateService', () => {
     expect(service.state()).toEqual(inactive);
   });
 
+  // Leave a read pending after the initial snapshot and let the stop operation settle first. A
+  // late read would otherwise overwrite the mutation outcome.
   it('allows a mutation to supersede a background read', () => {
     TestBed.tick();
     const response = new Subject<MatchingStateResponse>();
@@ -118,6 +130,8 @@ describe('MatchingStateService', () => {
     expect(api.getState).toHaveBeenCalledTimes(1);
   });
 
+  // Emit from the previous request after changing ownership and before running the new owner’s
+  // effect. This exercises the callback and visibility checks ahead of cleanup.
   it('rejects a response from a superseded session', () => {
     const response = new Subject<MatchingStateResponse>();
     api.getState.mockReturnValue(response);
@@ -138,6 +152,8 @@ describe('MatchingStateService', () => {
     expect(api.getState).not.toHaveBeenCalled();
     expect(service.state()).toBeNull();
   });
+  // Pair pending state with separate proposal detail and mutation responses. The API double
+  // accepts short fixture IDs here. The API suite exercises wire validation with UUIDs.
   describe('proposal decisions', () => {
     const proposal: MatchProposalResponse = {
       id: 'proposal', status: 'pending', partner_display_name: 'Student',

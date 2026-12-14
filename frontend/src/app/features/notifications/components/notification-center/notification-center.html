@@ -1,4 +1,5 @@
 <ng-container *transloco="let t">
+  <!-- The badge caps its visible count at 99+. The trigger exposes the full unread count in its accessible name. -->
   <button type="button" class="notification-toggle"
     [attr.aria-label]="t('notifications.bell') + ' (' + state.unreadCount() + ')'"
     (click)="panel.toggle($event)">
@@ -7,6 +8,7 @@
       <span class="notification-badge" aria-hidden="true">{{ state.unreadCount() > 99 ? '99+' : state.unreadCount() }}</span>
     }
   </button>
+  <!-- Mount the popover at body level. Show initial loading before the first result and keep existing items visible after a failed refresh. -->
   <p-popover #panel appendTo="body">
     <section class="notification-panel">
       <h2>{{ t('notifications.title') }}</h2>
@@ -20,6 +22,7 @@
       @if (state.loaded() && !state.notifications().length) {
         <p>{{ t('notifications.empty') }}</p>
       }
+      <!-- Unread styling and acknowledgement use the read timestamp. Actionable items open matching or My Groups based on notification kind. -->
       <ul class="notification-list">
         @for (item of state.notifications(); track item.id) {
           <li [class.unread]="item.read_at === null">
@@ -36,6 +39,7 @@
           </li>
         }
       </ul>
+      <!-- Expand the list in place by requesting a larger first page. -->
       @if (state.hasMore()) {
         <button type="button" class="notification-action" [disabled]="state.busy()" (click)="state.loadMore()">{{ t('notifications.more') }}</button>
       }

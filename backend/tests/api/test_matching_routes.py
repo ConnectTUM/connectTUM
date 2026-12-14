@@ -1,3 +1,11 @@
+"""Check matching, notification and membership route contracts.
+
+The real auth and onboarding dependencies resolve synthetic records. Service
+doubles verify caller identity, HTTP error shapes and pagination forwarding.
+The wake assertion observes a route call, without waiting for a worker scan
+or verifying that a proposal or notification was persisted.
+"""
+
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
@@ -55,6 +63,7 @@ def user():
 
 @pytest.fixture
 def session(user):
+    """Resolve the local account and complete profile from fixture records."""
     profile = Profile(
         id=user.id,
         first_name="Test",
@@ -76,6 +85,10 @@ def session(user):
 
 @pytest.fixture
 def client(session, user, monkeypatch):
+    """Run the main app with patched identity lookup for one test.
+
+    Remove the request session override after lifespan exits.
+    """
     monkeypatch.setattr(
         core_auth,
         "get_current_auth_user",
@@ -125,6 +138,8 @@ def test_put_rejects_client_supplied_status(client):
     assert response.status_code == 422
 
 
+# Use a separate wake spy at the route's lookup site. Its call proves that
+# upsert signals the route hook, without observing the worker loop.
 def test_put_calls_service_and_wakes_worker(client, user, monkeypatch):
     from app.api.routes import matching as matching_routes
 
@@ -181,6 +196,8 @@ def test_mark_unread_is_rejected(client):
     assert response.status_code == 422
 
 
+# The literal /me must reach membership listing before the UUID route can
+# interpret it as a group identifier.
 def test_my_groups_route_is_matched_before_group_id(client, user, monkeypatch):
     fake = AsyncMock(return_value=[])
     monkeypatch.setattr(group_service, "get_my_groups", fake)

@@ -1,3 +1,12 @@
+"""Check error serialization and handler registration with synthetic failures.
+
+Small FastAPI apps exercise structured details, header preservation and
+auth request validation sanitization. Selected requests to the main app
+check handler wiring and safe database and unexpected error responses.
+Injected exceptions exercise response mapping without requiring a failed
+database or upstream request.
+"""
+
 import json
 from unittest.mock import AsyncMock
 
@@ -16,6 +25,9 @@ from app.main import app
 from app.services import auth
 
 
+# Inject errors through the login service so the main app distinguishes
+# connection unavailability from other database failures without exposing the
+# underlying SQL or exception messages.
 @pytest.mark.parametrize(
     ("exception", "status_code", "code", "detail"),
     [
@@ -153,6 +165,7 @@ def test_create_error_response_preserves_structured_detail():
 
 @pytest.fixture
 def error_client():
+    """Expose controlled HTTP errors on a fresh app with standard handlers."""
     test_app = FastAPI()
 
     register_exception_handlers(test_app)
@@ -262,6 +275,7 @@ def test_api_error_handler_is_registered_on_main_app(monkeypatch):
 
 @pytest.fixture
 def unexpected_error_app():
+    """Raise the same exception on API and near-prefix paths."""
     test_app = FastAPI()
 
     register_exception_handlers(test_app)
@@ -355,6 +369,11 @@ def test_unexpected_error_handler_is_registered_on_main_app(monkeypatch):
 
 @pytest.fixture
 def validation_exception_app():
+    """Exercise distinct validation failures through the same handlers.
+
+    Routes expose ordinary binding errors, synthetic request errors and an
+    internal Pydantic error.
+    """
     from fastapi.exceptions import RequestValidationError
     from pydantic import BaseModel
 

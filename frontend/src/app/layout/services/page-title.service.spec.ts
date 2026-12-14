@@ -1,3 +1,8 @@
+/**
+ * Exercises title-key selection with an Angular router and synthetic route
+ * data. The routes isolate ancestor fallback, redirects, cancelled navigation
+ * and initialization after navigation.
+ */
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, Routes } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -7,6 +12,8 @@ describe('PageTitleService', () => {
   let service: PageTitleService;
   let router: Router;
 
+  // Include nested, untitled and invalid entries to distinguish the deepest usable title from a
+  // simple leaf lookup.
   const testRoutes: Routes = [
     {
       path: '',

@@ -1,9 +1,13 @@
 :host { display: block; }
 .my-groups { display: grid; gap: var(--app-space-4); }
 .empty-state p { margin: 0; }
+// Let membership categories and action rows wrap with translated labels.
+// PrimeNG button variants distinguish the selected category and the leave
+// confirmation inside the viewport-constrained details dialog.
 .categories, .actions { display: flex; flex-wrap: wrap; gap: var(--app-space-2); }
 .categories button, .actions a { min-height: 2.75rem; }
 .actions a { text-decoration: none; }
+// Use the discovery card track size for both study and language memberships.
 .group-grid { display: grid; gap: var(--app-space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
 .empty-state { display: grid; justify-items: center; gap: var(--app-space-4); text-align: center; padding: var(--app-space-8) var(--app-space-4); background: var(--app-color-surface); border: 1px dashed var(--app-color-border); border-radius: var(--app-radius-lg); }
 .actions { justify-content: center; }

@@ -1,3 +1,21 @@
+"""Exercise matching and in-app notification services on real PostgreSQL.
+
+The module is skipped unless MATCHING_TEST_DATABASE_URL is set. Use an
+isolated disposable database. Each scenario creates the auth schema if
+needed, creates missing tables from model metadata, and truncates every
+metadata table with CASCADE, including auth.users. Setup can also truncate
+referencing tables. Teardown disposes the engine and leaves schema and
+scenario data in place until the next setup.
+
+The auth table is a UUID stub. These tests use no live provider and do not
+exercise Alembic history, production grants, RLS or Supabase deployment
+configuration. Worker coverage invokes individual cycles directly with
+external delivery disabled. The deletion case reaches incomplete-proposal
+reconciliation. It does not construct an orphaned request with no active
+participant. Concurrent service calls can exercise transaction retries, but
+the tests leave retry causes and attempt counts unobserved.
+"""
+
 import asyncio
 import os
 from contextlib import asynccontextmanager
@@ -9,6 +27,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+# Import the mappings so metadata setup includes all registered tables.
 import app.models  # noqa: F401
 from app.core.matching_config import MatchingSettings
 from app.core.matching_errors import (
@@ -36,6 +55,8 @@ from app.services.matching import engine as matching_engine
 from app.services.matching import lifecycle
 from app.services.matching.worker import MatchingWorker
 
+# This opt-in is separate from the synthetic DATABASE_URL set in
+# backend/tests/conftest.py.
 TEST_URL = os.environ.get("MATCHING_TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(
     not TEST_URL, reason="MATCHING_TEST_DATABASE_URL not set (isolated PostgreSQL)"
@@ -53,6 +74,11 @@ SETTINGS = MatchingSettings(
 
 
 def _guard(url: str) -> None:
+    """Apply the test URL's host and database name checks.
+
+    The guard rejects hosts containing supabase and requires test in the
+    database name. These string checks cannot establish isolation.
+    """
     parsed = make_url(url)
     if "supabase" in (parsed.host or "") or "test" not in (parsed.database or ""):
         raise RuntimeError("Refusing to run destructive tests against this database")
@@ -60,8 +86,16 @@ def _guard(url: str) -> None:
 
 @asynccontextmanager
 async def harness():
+    """Provision and truncate a disposable database before yielding sessions.
+
+    Setup creates missing schema objects and commits the metadata-wide
+    TRUNCATE CASCADE before the scenario. Cleanup disposes the engine
+    after yielding, leaving schema and committed data in place.
+    """
     assert TEST_URL is not None
     _guard(TEST_URL)
+    # Use only the opt-in URL. CASCADE also reaches tables outside metadata
+    # that reference the tables being truncated.
     engine = create_async_engine(TEST_URL)
     async with engine.begin() as conn:
         await conn.execute(text("CREATE SCHEMA IF NOT EXISTS auth"))
@@ -76,6 +110,8 @@ async def harness():
 
 
 def run(scenario):
+    """Give each scenario a fresh event loop and destructive database setup."""
+
     async def main():
         async with harness() as factory:
             await scenario(factory)
@@ -84,6 +120,7 @@ def run(scenario):
 
 
 async def make_user(factory, first_name: str) -> UUID:
+    """Commit a synthetic identity, local user and complete profile."""
     user_id = uuid4()
     async with factory() as s:
         await s.execute(
@@ -107,6 +144,7 @@ async def make_user(factory, first_name: str) -> UUID:
 
 
 def prefs(**changes) -> MatchingRequestUpsert:
+    """Build compatible defaults for scenarios that vary one participant."""
     data = {
         "course": "Linear Algebra",
         "study_objectives": ["exam_preparation", "exercise_solving"],
@@ -127,6 +165,7 @@ def prefs(**changes) -> MatchingRequestUpsert:
 
 
 async def opt_in(factory, user_id: UUID, **changes):
+    """Submit preferences in a fresh session for independent transactions."""
     async with factory() as s:
         return await lifecycle.upsert_matching_request(
             s, user_id, prefs(**changes), settings=SETTINGS
@@ -134,11 +173,13 @@ async def opt_in(factory, user_id: UUID, **changes):
 
 
 async def match(factory, request_id: UUID) -> UUID | None:
+    """Run the matching engine for an anchor in its own session."""
     async with factory() as s:
         return await matching_engine.try_match(s, request_id, settings=SETTINGS)
 
 
 async def decide(factory, user_id, proposal_id, decision, now=None):
+    """Run one decision in a fresh session with an optional clock sample."""
     async with factory() as s:
         return await lifecycle.decide_proposal(
             s, user_id, proposal_id, decision, now=now, settings=SETTINGS
@@ -146,6 +187,7 @@ async def decide(factory, user_id, proposal_id, decision, now=None):
 
 
 async def state(factory, user_id, now=None):
+    """Read state in a fresh session using an optional reconciliation time."""
     async with factory() as s:
         return await lifecycle.get_matching_state(
             s, user_id, now=now, settings=SETTINGS
@@ -153,6 +195,7 @@ async def state(factory, user_id, now=None):
 
 
 async def count(factory, model, *where) -> int:
+    """Count persisted rows in a separate session after the operation."""
     async with factory() as s:
         return (
             await s.scalar(select(func.count()).select_from(model).where(*where)) or 0
@@ -160,11 +203,12 @@ async def count(factory, model, *where) -> int:
 
 
 async def kinds(factory, user_id) -> list[str]:
+    """Read one recipient's notification kinds in stable order for assertions."""
     async with factory() as s:
         rows = await s.scalars(
             select(Notification.kind).where(Notification.user_id == user_id)
         )
-        return sorted(rows)  #
+        return sorted(rows)
 
 
 async def pair(factory, **b_changes):
@@ -176,6 +220,7 @@ async def pair(factory, **b_changes):
 
 
 async def proposed_pair(factory):
+    """Persist two compatible requests and create a pending proposal."""
     a, b, ra, rb = await pair(factory)
     proposal_id = await match(factory, ra)
     assert proposal_id is not None
@@ -200,6 +245,9 @@ def test_mutual_acceptance_creates_exactly_one_group():
         assert view_a.group.meeting_format == "online"
         assert view_a.group.max_members == 5
 
+        # The first decision commits independently. The test checks that no
+        # group exists at that point and that the partner acceptance creates
+        # two memberships.
         first = await decide(factory, a, pid, ACCEPT)
         assert (first.status, first.my_decision, first.partner_decision) == (
             "pending",
@@ -239,6 +287,10 @@ def test_mutual_acceptance_creates_exactly_one_group():
     run(scenario)
 
 
+# Gather both participants' acceptances and a replay from the same participant.
+# Each call opens its own session. There is no barrier to force SQL overlap or
+# a particular lock order. All three must succeed, with one group, two
+# memberships and two completion notices.
 def test_simultaneous_accepts_create_one_group():
     async def scenario(factory):
         a, b, _, _, pid = await proposed_pair(factory)
@@ -273,6 +325,10 @@ def test_unrelated_user_cannot_read_or_decide():
     run(scenario)
 
 
+# Commit the first acceptance, then gather that user's stop and the partner's
+# acceptance in separate sessions. No barrier controls the winner. The
+# assertions allow either a completed group with the stopper inactive or
+# cancellation with no group and a closed-proposal conflict for the partner.
 def test_stop_versus_second_accept():
     async def scenario(factory):
         a, b, ra, rb, pid = await proposed_pair(factory)
@@ -300,6 +356,9 @@ def test_stop_versus_second_accept():
     run(scenario)
 
 
+# The partner has already accepted. A changed capacity cancels the proposal,
+# increments the editor's version and allows the pair to match again with the
+# updated preferences.
 def test_edit_during_pending_cancels_and_releases_partner():
     async def scenario(factory):
         a, b, ra, rb, pid = await proposed_pair(factory)
@@ -329,6 +388,11 @@ def test_unchanged_put_is_a_no_op_while_pending():
     run(scenario)
 
 
+# Gather three engine calls in separate sessions, using both request IDs as
+# anchors and repeating one. No barrier forces a particular interleaving. The
+# assertions require one proposal and two active participants. They leave
+# transient retry attempts unobserved. The metadata includes the partial
+# unique index on active participation by request.
 def test_concurrent_workers_create_one_proposal():
     async def scenario(factory):
         _, _, ra, rb = await pair(factory)
@@ -347,6 +411,10 @@ def test_concurrent_workers_create_one_proposal():
     run(scenario)
 
 
+# Gather two first submissions for the same user on independent sessions
+# without forcing overlapping inserts. Both receive the same request ID and
+# only one row persists under the metadata's unique user constraint. The
+# case leaves any specific uniqueness violation or retry path unobserved.
 def test_concurrent_first_opt_in_creates_one_request():
     async def scenario(factory):
         a = await make_user(factory, "Anna")
@@ -357,6 +425,10 @@ def test_concurrent_first_opt_in_creates_one_request():
     run(scenario)
 
 
+# Use explicit timestamps one microsecond before and exactly at expiry. The
+# second call reports a conflict after persisting expiry. The accepting user
+# returns to search and the nonresponder is suspended. Resuming retains
+# preferences and does not lift pair suppression.
 def test_expiry_boundary_and_suspension():
     async def scenario(factory):
         a, b, ra, rb, pid = await proposed_pair(factory)
@@ -394,6 +466,8 @@ def test_expiry_boundary_and_suspension():
     run(scenario)
 
 
+# An ordinary state read at the deadline reconciles the proposal. A fresh
+# subsequent read observes the other participant's suspension.
 def test_get_state_reconciles_due_proposal():
     async def scenario(factory):
         a, b, _, _, pid = await proposed_pair(factory)
@@ -406,6 +480,9 @@ def test_get_state_reconciles_due_proposal():
     run(scenario)
 
 
+# Stop and opt in again with unchanged preferences to contrast reactivation
+# with a version-changing edit. The latter permits a new proposal for the same
+# pair.
 def test_decline_suppresses_until_preferences_change():
     async def scenario(factory):
         a, b, ra, rb, pid = await proposed_pair(factory)
@@ -452,6 +529,9 @@ def test_resume_rules():
     run(scenario)
 
 
+# Deleting the identity stub exercises PostgreSQL cascades before an explicit
+# worker cycle finds the incomplete proposal. The surviving participant's
+# request is released and a cancellation notification persists.
 def test_account_deletion_releases_survivor():
     async def scenario(factory):
         a, b, ra, rb, pid = await proposed_pair(factory)
@@ -472,6 +552,9 @@ def test_account_deletion_releases_survivor():
     run(scenario)
 
 
+# Commit the first acceptance before injecting a failure at the group-staging
+# entry point. Reload the proposal and second decision to check rollback.
+# Restore staging and retry to verify recovery.
 def test_group_creation_failure_rolls_back_second_acceptance(monkeypatch):
     async def scenario(factory):
         a, b, ra, rb, pid = await proposed_pair(factory)
@@ -500,6 +583,9 @@ def test_group_creation_failure_rolls_back_second_acceptance(monkeypatch):
     run(scenario)
 
 
+# Perform both departures sequentially through the service. Deleting the
+# empty group clears the completed proposal's group reference through
+# the foreign key while preserving the proposal.
 def test_group_deletion_keeps_proposal_history():
     async def scenario(factory):
         a, b, _, _, pid = await proposed_pair(factory)
@@ -516,6 +602,9 @@ def test_group_deletion_keeps_proposal_history():
     run(scenario)
 
 
+# Call run_cycle directly, then backdate the stored creation and expiry
+# timestamps to make the proposal due without sleeping. The case covers work
+# performed by a cycle. Loop scheduling and backoff remain untested.
 def test_worker_matches_and_expires():
     async def scenario(factory):
         a, b, ra, rb = await pair(factory)
@@ -536,6 +625,10 @@ def test_worker_matches_and_expires():
     run(scenario)
 
 
+# Stage the same proposal notice twice for one recipient to exercise
+# conflict suppression on the unique deduplication key. Verify a single
+# unread row, reject acknowledgement by the other participant and check
+# that repeat acknowledgement preserves the read timestamp.
 def test_notification_dedup_and_isolation():
     async def scenario(factory):
         a, b, _, _, pid = await proposed_pair(factory)

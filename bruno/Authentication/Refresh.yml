@@ -28,3 +28,9 @@ settings:
   followRedirects: true
   maxRedirects: 5
   forwardAuthorizationHeader: false
+
+docs: |-
+  Send the refresh cookie from **Verify Email**, **Login** or a previous
+  refresh. The cookie is scoped to the API host and the auth path.
+  The API uses the cookie as the refresh credential and checks Origin.
+  HTTP 200 rotates the cookie and replaces the runtime access token.
