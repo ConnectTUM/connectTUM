@@ -1,3 +1,10 @@
+"""Check preference input and initial matching-state schema contracts.
+
+Coverage includes course trimming, weekly slot serialization, physical
+meeting campus requirements and rejection of caller-supplied lifecycle
+status. Canonical campus normalization and stored versions are service rules.
+"""
+
 import pytest
 from pydantic import ValidationError
 
@@ -5,6 +12,7 @@ from app.schemas.matching import MatchingRequestUpsert, MatchingStateResponse
 
 
 def payload():
+    """Return a fresh online request as the baseline for each case."""
     return {
         "course": " Linear Algebra ",
         "study_objectives": ["exam_preparation"],
@@ -38,6 +46,8 @@ def test_physical_matching_request():
     assert request.campuses == ["garching"]
 
 
+# Group blank and duplicate preferences, inverted ranges, invalid weekly slots,
+# format/campus conflicts and server-owned fields.
 @pytest.mark.parametrize(
     "changes",
     [

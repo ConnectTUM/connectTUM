@@ -1,3 +1,10 @@
+"""Check required and optional bearer parsing against synthetic ASGI headers.
+
+The cases exercise header count, scheme, token presence and whitespace
+handling, plus the shared OpenAPI security scheme name. The token strings
+never reach identity lookup or cryptographic verification.
+"""
+
 import pytest
 from fastapi import Request
 from fastapi.security import HTTPAuthorizationCredentials
@@ -9,6 +16,7 @@ from app.core.errors import APIError, ErrorCode
 def create_request(
     authorization_values: list[str],
 ) -> Request:
+    """Build an ASGI request that retains repeated Authorization headers."""
     return Request(
         {
             "type": "http",

@@ -1,3 +1,10 @@
+"""Check group creation, discovery input and group response schemas.
+
+Cover study and language variants, the type discriminator, optional metadata,
+capacity and schedule boundaries, and browse defaults and invalid filters.
+Schema acceptance of a language group does not imply the route can create one.
+"""
+
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -220,6 +227,7 @@ def test_study_group_rejects_unknown_objective():
         )
 
 
+# Zero-length and reversed ranges both violate the positive-duration contract.
 @pytest.mark.parametrize("start,end", [("19:00", "17:00"), ("17:00", "17:00")])
 def test_study_group_rejects_bad_time_order(start, end):
     with pytest.raises(ValidationError):
@@ -261,6 +269,8 @@ def test_browse_defaults():
     assert params.course is None
 
 
+# Cover individual filter bounds and the requirement for a complete
+# availability pair.
 @pytest.mark.parametrize(
     "params",
     [

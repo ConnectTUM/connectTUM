@@ -1,3 +1,11 @@
+"""Check safe client-facing diagnostics for auth request validation.
+
+Synthetic errors exercise allowed types and body paths, fallback messages and
+locations, removal of request-derived data, and preservation of order and
+multiplicity. Path cases pin the auth namespace. HTTP wiring is checked in
+backend/tests/core/test_exceptions.py and backend/tests/api/test_auth.py.
+"""
+
 from copy import deepcopy
 
 import pytest
@@ -201,6 +209,8 @@ def test_non_body_or_invalid_locations_use_empty_fallback(location):
     assert sanitize_validation_error_location(location) == []
 
 
+# Use synthetic input and metadata to verify the sanitizer emits only the
+# client-facing error fields.
 def test_sanitization_removes_sensitive_error_properties():
     errors = [
         {
@@ -367,6 +377,8 @@ def test_sanitization_does_not_mutate_original_errors():
     assert result[0]["loc"] is not errors[0]["loc"]
 
 
+# Sanitization can collapse details to the same shape. It must still return a
+# separate entry for each source error.
 def test_sanitization_preserves_duplicate_errors():
     errors = [
         {

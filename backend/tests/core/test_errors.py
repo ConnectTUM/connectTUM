@@ -1,3 +1,10 @@
+"""Check the application error catalog and exception interface.
+
+The tests cover unique codes, immutable definitions and HTTPException
+compatibility, including propagation of authentication and retry headers.
+HTTP serialization is exercised separately in backend/tests/core/test_exceptions.py.
+"""
+
 from dataclasses import FrozenInstanceError
 
 import pytest

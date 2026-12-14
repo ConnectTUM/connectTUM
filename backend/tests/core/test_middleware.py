@@ -1,3 +1,11 @@
+"""Check the no-store policy at the ASGI response boundary.
+
+A small app covers versioned path matching, error and preflight responses,
+replacement of cache headers, retention of cookies and streaming content.
+Mock ASGI calls check pass-through for non-HTTP scopes. Main-app requests
+also check how the installed middleware and handlers compose.
+"""
+
 from unittest.mock import AsyncMock
 
 import pytest
@@ -60,6 +68,7 @@ class ExamplePayload(BaseModel):
 
 @pytest.fixture
 def middleware_client():
+    """Reproduce the production order of CORS and no-store middleware."""
     test_app = FastAPI()
 
     register_exception_handlers(test_app)
@@ -348,6 +357,8 @@ def test_streaming_response_is_preserved(middleware_client):
         assert b"".join(response.iter_bytes()) == b"first chunksecond chunk"
 
 
+# Call the middleware directly with mocked ASGI callables. Lifespan and
+# WebSocket scope checks exercise forwarding without running either protocol.
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "scope",
@@ -370,6 +381,7 @@ async def test_non_http_scopes_are_passed_through(scope):
 
 @pytest.fixture
 def application_client():
+    """Enter the real app's lifespan for middleware and handler wiring checks."""
     from app.main import app
 
     with TestClient(app) as client:

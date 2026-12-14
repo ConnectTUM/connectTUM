@@ -1,3 +1,10 @@
+"""Check normalized preference equality and matching display names.
+
+Schema inputs and unpersisted ORM records test the snapshots used to detect
+changes. These cases protect the inputs to no-op and version decisions.
+The actual transitions and commits are exercised in the PostgreSQL module.
+"""
+
 from datetime import time
 from uuid import uuid4
 
@@ -11,6 +18,7 @@ from app.services.matching.views import format_display_name
 
 
 def payload(**changes) -> MatchingRequestUpsert:
+    """Build valid input with ordering and casing variations."""
     data = {
         "course": "Linear Algebra",
         "study_objectives": ["exercise_solving", "exam_preparation"],
@@ -32,6 +40,7 @@ def payload(**changes) -> MatchingRequestUpsert:
 
 
 def stored(prefs) -> tuple[MatchingRequest, list[MatchingAvailabilitySlot]]:
+    """Construct unsaved ORM records shaped like stored preferences."""
     request_id = uuid4()
     request = MatchingRequest(
         id=request_id,
@@ -63,6 +72,8 @@ def test_campuses_are_normalized_and_sorted():
     assert normalize_preferences(payload()).campuses == ("garching", "munich")
 
 
+# Compare two normalized submissions with the stored snapshot. Equality is the
+# input to the lifecycle no-op branch. The test makes no lifecycle call.
 def test_unchanged_preferences_in_different_order_are_a_no_op():
     first = normalize_preferences(payload())
     reordered = normalize_preferences(
@@ -78,6 +89,8 @@ def test_unchanged_preferences_in_different_order_are_a_no_op():
     assert stored_snapshot(request, slots) == reordered
 
 
+# Vary course, ambition, capacity, schedule or campuses independently to verify
+# each contributes to snapshot equality.
 @pytest.mark.parametrize(
     "changes",
     [
@@ -97,6 +110,9 @@ def test_changes_are_detected(changes):
     assert stored_snapshot(request, slots) != normalize_preferences(payload(**changes))
 
 
+# Pass the request schema first, then check rejection of normalized campus
+# duplicates, a reserved label and capacity outside the PostgreSQL integer
+# range.
 @pytest.mark.parametrize(
     "changes",
     [

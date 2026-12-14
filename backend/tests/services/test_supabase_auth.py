@@ -1,3 +1,11 @@
+"""Exercise the Supabase Auth HTTP adapter with synthetic provider responses.
+
+HTTPX mock transport covers request construction and response validation.
+Injected failures test operation-specific translation, refresh error
+precedence, malformed responses, redirects and Retry-After filtering.
+No request reaches a live Supabase project.
+"""
+
 import asyncio
 from uuid import uuid4
 
@@ -32,6 +40,10 @@ def auth_session_data(auth_user_data):
 
 @pytest.fixture
 def mock_supabase(monkeypatch):
+    """Route real HTTPX request construction through a per-test handler.
+
+    Pytest restores the original client factory after the test.
+    """
     original_client = httpx.AsyncClient
 
     def configure(handler):
@@ -433,6 +445,8 @@ def test_sign_out_invalid_token(monkeypatch, status_code):
     assert exc.value.detail == "Invalid or expired access token"
 
 
+# Apply provider errors to the operation that received them. The same provider
+# code can map to different public errors across operations.
 @pytest.mark.parametrize(
     "operation,args,upstream_code,expected_code,expected_status,expected_detail",
     [
@@ -721,6 +735,8 @@ def test_refresh_error_formats(mock_supabase, response):
     assert exc.value.detail == "Invalid or expired refresh token"
 
 
+# Ambiguous provider failures should remain invalid service responses. Only
+# recognized credential errors justify treating a refresh token as invalid.
 @pytest.mark.parametrize(
     "response",
     [
@@ -762,6 +778,8 @@ def test_ambiguous_refresh_failure(mock_supabase, response):
     assert exc.value.detail == "Invalid authentication service response"
 
 
+# Exercise temporary provider failures with contradictory payload codes to
+# check that the HTTP status can take precedence.
 @pytest.mark.parametrize(
     "status,upstream_code",
     [
@@ -782,6 +800,9 @@ def test_temporary_refresh_failure(mock_supabase, status, upstream_code):
     assert exc.value.detail == "Authentication service unavailable"
 
 
+# Cross provider rate-limit signals with header shapes. Preserve one
+# nonnegative integer delay, including zero, and omit ambiguous or unsupported
+# values.
 @pytest.mark.parametrize(
     "status,upstream_code",
     [
@@ -820,6 +841,8 @@ def test_rate_limit_retry_after(
     assert exc.value.headers == expected
 
 
+# Return redirect responses for every adapter operation to exercise rejection
+# independently of the provider endpoint.
 @pytest.mark.parametrize(
     "operation,args",
     [
@@ -880,6 +903,8 @@ def test_refresh_session_validation_failed(mock_supabase, headers, payload):
     assert exc.value.detail == "Invalid or expired refresh token"
 
 
+# Use conflicting header and body codes and a server error status to pin which
+# provider signal controls refresh error translation.
 @pytest.mark.parametrize(
     "status,headers,expected_code,expected_status,expected_detail",
     [

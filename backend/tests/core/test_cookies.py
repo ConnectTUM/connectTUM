@@ -1,3 +1,11 @@
+"""Check refresh cookie attributes, extraction and deletion at the HTTP layer.
+
+Synthetic requests distinguish missing, empty and unrelated cookies.
+Response checks pin scope, HttpOnly, SameSite, Secure and age, including
+the attributes used when expiring the cookie. Browser enforcement is outside
+these helper checks.
+"""
+
 from http.cookies import SimpleCookie
 
 import pytest
@@ -15,6 +23,7 @@ from app.core.cookies import (
 
 @pytest.fixture(autouse=True)
 def configure_cookie_settings(monkeypatch: pytest.MonkeyPatch):
+    """Pin cookie policy on the shared settings object for one test."""
     monkeypatch.setattr(settings, "refresh_cookie_secure", True)
     monkeypatch.setattr(
         settings,
@@ -24,6 +33,7 @@ def configure_cookie_settings(monkeypatch: pytest.MonkeyPatch):
 
 
 def parse_response_cookie(response: Response):
+    """Parse Set-Cookie into a structure with individual attributes."""
     cookies = SimpleCookie()
     cookies.load(response.headers["set-cookie"])
 
@@ -31,6 +41,7 @@ def parse_response_cookie(response: Response):
 
 
 def create_request(cookie_header: str | None = None) -> Request:
+    """Supply a raw Cookie header without routing an HTTP request."""
     headers = []
 
     if cookie_header is not None:

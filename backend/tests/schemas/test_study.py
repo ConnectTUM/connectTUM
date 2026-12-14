@@ -1,3 +1,10 @@
+"""Check shared study preferences and matching interval constraints.
+
+Exercise objective enums and uniqueness, strict integer limits, and inclusive
+capacity and duration ranges. Equal endpoints represent a single admissible
+value. Database storage bounds are outside these schema tests.
+"""
+
 import pytest
 from pydantic import ValidationError
 
@@ -33,6 +40,8 @@ def test_matching_limits_allow_exact_values():
     assert limits.max_capacity == 2
 
 
+# Test minimum and maximum bounds, inverted intervals, and strict integer
+# fields that reject booleans and numeric strings.
 @pytest.mark.parametrize(
     "changes",
     [

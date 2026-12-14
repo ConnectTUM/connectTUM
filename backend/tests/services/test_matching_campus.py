@@ -1,3 +1,10 @@
+"""Check service-level normalization of campus labels into ordered slugs.
+
+Case, whitespace and duplicate detection after canonicalization matter when
+comparing stored preferences. These pure functions do not query a campus
+catalog or persist preferences.
+"""
+
 import pytest
 
 from app.services.matching.campus import (
@@ -23,6 +30,8 @@ def test_normalize_campuses_sorts():
     assert normalize_campuses(["Munich", "garching"]) == ["garching", "munich"]
 
 
+# Cover duplicate values after normalization, the reserved other label even
+# with alternate casing, and excessive length.
 @pytest.mark.parametrize(
     "values",
     [

@@ -1,3 +1,9 @@
+"""Check that the membership response model retains IDs and the join time.
+
+Construction with typed values covers the model fields. Relationship
+integrity, authorization and HTTP serialization are outside this test.
+"""
+
 from datetime import datetime, timezone
 from uuid import uuid4
 

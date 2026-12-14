@@ -1,3 +1,10 @@
+"""Check notification and push subscription data contracts.
+
+Cover true-only read acknowledgement, pagination bounds, timezone-aware
+proposal expiry, optional group references and the accepted endpoint/key
+shape. Ownership, persistence and endpoint trust are evaluated elsewhere.
+"""
+
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -37,6 +44,8 @@ def test_payload_requires_aware_expiry():
         NotificationPayload(proposal_id=proposal, expires_at=datetime(2026, 12, 14))
 
 
+# Use the minimal endpoint and key payload. Supplying the browser's
+# expirationTime field violates the API model even with a null value.
 def test_push_subscription_shape():
     body = {
         "endpoint": "https://fcm.googleapis.com/fcm/send/abc",

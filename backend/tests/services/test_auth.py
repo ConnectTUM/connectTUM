@@ -1,3 +1,13 @@
+"""Exercise local registration, verification and account lifecycle rules.
+
+Session doubles model pending and existing accounts, and Supabase helpers
+return synthetic identities, sessions or errors. Cover repeated registration,
+pending expiry and resend, identity checks before finalization, login recovery,
+restrictions on login and refresh, and sign-out delegation. Assertions inspect
+staged objects, commit calls and returned sessions. They do not demonstrate
+database locking or live Supabase behavior.
+"""
+
 import asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock
@@ -27,6 +37,7 @@ from app.services import auth
 
 @pytest.fixture
 def session():
+    """Control account and pending lookups and capture transaction calls."""
     return MagicMock(spec=AsyncSession)
 
 
@@ -46,6 +57,7 @@ def user(user_id):
 
 @pytest.fixture
 def auth_user(user_id):
+    """Represent a confirmed upstream identity that matches the local fixtures."""
     return SupabaseUser(
         id=user_id,
         email="student@tum.de",
@@ -67,6 +79,7 @@ def auth_session(auth_user):
 
 @pytest.fixture
 def pending(user_id):
+    """Provide a pending registration with a future verification deadline."""
     return PendingRegistration(
         email="student@tum.de",
         auth_user_id=user_id,
@@ -107,6 +120,8 @@ def resend_request():
     return ResendCodeRequest(email="student@tum.de")
 
 
+# Bracket the call with clock samples to check the relative lifetime without
+# sleeping.
 def test_pending_expiration():
     before = datetime.now(timezone.utc)
     expiration = auth.pending_expiration()
@@ -163,6 +178,8 @@ def test_expired_suspension(user):
     auth.check_account_status(user)
 
 
+# Inspect staged account and profile objects and one commit for removing the
+# pending row in the same service operation.
 def test_finalize_registration(session, pending):
     user = asyncio.run(auth.finalize_registration(session, pending))
 
@@ -244,6 +261,8 @@ def test_registration_already_pending(session, pending, register_request, monkey
     }
 
 
+# An empty identity list simulates the provider's obfuscated signup response.
+# The public acknowledgement stays generic and local staging is skipped.
 def test_obfuscated_signup_response(session, register_request, auth_user, monkeypatch):
     session.scalar.return_value = None
     session.get.return_value = None
@@ -371,6 +390,8 @@ def test_verification_user_id_mismatch(
     session.commit.assert_not_awaited()
 
 
+# Start with an expired local deadline to show that a successful resend renews
+# it when the pending row still exists.
 def test_successful_resend(session, pending, resend_request, monkeypatch):
     pending.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
 
@@ -503,6 +524,9 @@ def test_recover_registration(session, pending, auth_user):
     session.commit.assert_awaited_once()
 
 
+# Return a missing pending row followed by an existing account to simulate what
+# login can see after another request finalizes verification. This sequence
+# tests reuse without a second write.
 def test_recovery_existing_user(session, user, auth_user):
     session.get.side_effect = [None, user]
 
@@ -550,6 +574,8 @@ def test_recovery_user_id_mismatch(session, pending, auth_user):
     session.commit.assert_not_awaited()
 
 
+# Stub recovery itself here to verify delegation after a successful sign-in and
+# missing local account. Separate tests exercise its checks.
 def test_login_recovers_registration(
     session, user, login_request, auth_session, monkeypatch
 ):
@@ -659,6 +685,8 @@ def test_refresh_success(monkeypatch, refresh_authentication):
     session.get.assert_awaited_once_with(User, refresh_authentication.user.id)
 
 
+# A successful provider refresh is insufficient without a local user. The
+# service returns verification-required for this missing account.
 def test_refresh_user_not_found(monkeypatch, refresh_authentication):
     session = MagicMock(spec=AsyncSession)
     session.get = AsyncMock(return_value=None)
@@ -796,6 +824,8 @@ def test_logout_invalid_token(monkeypatch):
     assert exc.value.detail == "Invalid or expired access token"
 
 
+# Freeze the service clock at the suspension deadline. Equality allows access
+# while leaving the stored status and deadline untouched.
 def test_suspension_expiring_at_current_time(user, monkeypatch):
     now = datetime(2026, 12, 10, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -814,6 +844,8 @@ def test_suspension_expiring_at_current_time(user, monkeypatch):
     assert user.suspended_until == now
 
 
+# Freeze the service clock at the code deadline. Equality rejects the request
+# before the upstream call or local finalization.
 def test_verification_expiring_at_current_time(
     session, pending, verify_request, monkeypatch
 ):

@@ -1,3 +1,11 @@
+"""Exercise the profile gate through a minimal protected FastAPI route.
+
+Overrides supply the authenticated user and profile lookup. Tests distinguish
+missing and incomplete student profiles, administrator bypass, upstream
+authentication failures and an unavailable profile store. Bearer parsing
+and database reads are outside this fixture's boundary.
+"""
+
 from typing import Annotated
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -49,6 +57,11 @@ def authentication(user):
 
 @pytest.fixture
 def client(session, authentication):
+    """Build a fresh app per test around the production profile gate.
+
+    The auth and session overrides stay on this app. Client exit closes
+    its context without touching the main app's dependency overrides.
+    """
     app = FastAPI()
     register_exception_handlers(app)
 
@@ -100,6 +113,7 @@ def test_admin_exempt(client, user, session):
     session.get.assert_not_awaited()
 
 
+# Authentication failure must short-circuit before the profile lookup.
 @pytest.mark.parametrize(
     "code",
     [

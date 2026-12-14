@@ -1,3 +1,12 @@
+"""Check authentication input validation and public response contracts.
+
+Registration normalizes institutional email and names and enforces password
+composition. Verification requires six ASCII digits. Session and response
+models distinguish internal refresh tokens from public fields. Current-user
+checks cover UUID and enum conversion, a required nullable suspension field
+and JSON/schema output. Account authorization is exercised elsewhere.
+"""
+
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -142,6 +151,8 @@ def test_resend_non_tum_email():
         ResendCodeRequest(email="student@gmail.com")
 
 
+# Use passwords missing a required letter or digit category to exercise the
+# composition rule separately from minimum length.
 @pytest.mark.parametrize(
     "password",
     [
@@ -183,6 +194,8 @@ def test_registration_password_valid_character_combinations(password):
     assert request.password == password
 
 
+# Include full-length codes using Unicode digits to distinguish the ASCII
+# contract from a generic numeric-character check.
 @pytest.mark.parametrize(
     "code",
     [
@@ -471,6 +484,8 @@ def test_current_user_response_rejects_invalid_suspended_until(
         CurrentUserResponse(**current_user_data)
 
 
+# Test omitted fields separately from null values. The suspension timestamp key
+# is mandatory even when its value is null.
 @pytest.mark.parametrize(
     "field",
     [

@@ -1,3 +1,14 @@
+"""Exercise the authentication HTTP contract with a simulated request session.
+
+Registration, verification, resend and login check delegation, status and
+safe validation errors. Login and verification issue the refresh cookie.
+Refresh rotates or clears it according to the outcome, and logout clears it
+even on selected failures. Cookie jar, Origin and OpenAPI checks describe
+the server and test client contracts. The current-user cases exercise bearer
+parsing and local account checks using a patched Supabase identity lookup.
+Stubbed services do not establish provider token validity or revocation.
+"""
+
 from datetime import datetime, timedelta, timezone
 from http.cookies import SimpleCookie
 from unittest.mock import AsyncMock, MagicMock, call
@@ -26,11 +37,18 @@ TRUSTED_ORIGIN = "http://localhost:4200"
 
 @pytest.fixture
 def session():
+    """Provide a fresh request-session double for each test."""
     return MagicMock(spec=AsyncSession)
 
 
 @pytest.fixture
 def client(session, monkeypatch):
+    """Exercise the main app with a trusted Origin by default.
+
+    The function-scoped client removes the request override after lifespan
+    exits. Pytest restores patched settings. The worker uses its own
+    session factory when enabled.
+    """
     monkeypatch.setattr(settings, "frontend_url", TRUSTED_ORIGIN)
     monkeypatch.setattr(settings, "refresh_cookie_secure", True)
     monkeypatch.setattr(
@@ -113,6 +131,8 @@ def test_register(client, registration_data, verification_response, monkeypatch)
     register.assert_awaited_once()
 
 
+# Mutate a single field of the valid request and verify the service is never
+# called.
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -644,6 +664,7 @@ def test_logout_invalid_token(client, monkeypatch):
 
 @pytest.fixture(params=["login", "verify-email"])
 def session_endpoint(request, login_data, verification_data):
+    """Pair each cookie-issuing route with its service and payload."""
     if request.param == "login":
         return (
             "/api/v1/auth/login",
@@ -973,6 +994,8 @@ def test_refresh_rejects_untrusted_origin(
     refresh.assert_not_awaited()
 
 
+# Temporary and invalid upstream responses leave the client able to retry with
+# its current cookie. Credential rejection has separate deletion cases.
 @pytest.mark.parametrize(
     ("status_code", "code", "detail"),
     [
@@ -1116,6 +1139,8 @@ def test_refresh_uses_cookie_instead_of_request_body(
     )
 
 
+# Pin the generated OpenAPI contract for cookie-only refresh. Other
+# cases send a body to check that the runtime ignores it.
 def test_refresh_openapi_contract_has_no_request_body(client):
     response = client.get("/openapi.json")
 
@@ -1203,6 +1228,8 @@ def test_refresh_cookie_supports_local_development(
     assert cookie["samesite"] == "strict"
 
 
+# Use the same HTTP test client's cookie jar for two refreshes. The fake
+# service exposes which token actually reaches the second call.
 def test_refresh_uses_rotated_cookie_on_subsequent_request(
     client,
     session,
@@ -1561,6 +1588,8 @@ def test_logout_removes_refresh_cookie_from_client(
         logout.assert_not_awaited()
 
 
+# Exercise local cookie removal with both a successful and a failed revocation
+# call. The next refresh fails before reaching the service.
 @pytest.mark.parametrize("revocation_fails", [False, True])
 def test_refresh_after_logout_fails(
     client,
@@ -1817,6 +1846,8 @@ def test_refresh_preserves_retry_after_and_cookie(client, session, monkeypatch):
     refresh.assert_awaited_once_with(session, "test-refresh-token")
 
 
+# Use endpoint-specific invalid fields and synthetic sensitive values to check
+# both the stable diagnostics and omission of raw input.
 @pytest.mark.parametrize(
     ("path", "payload", "expected_errors", "sensitive_values"),
     [
@@ -2203,6 +2234,7 @@ def current_user():
 
 @pytest.fixture
 def mock_current_user_auth(current_user, session, monkeypatch):
+    """Patch upstream lookup while retaining local authorization."""
     authentication = AsyncMock(
         return_value=SupabaseUser(
             id=current_user.id,
@@ -2228,6 +2260,7 @@ def current_user_headers():
 
 
 def assert_current_user_response_headers(response):
+    """Check response metadata shared across current-user outcomes."""
     assert response.headers.get_list("cache-control") == ["no-store"]
     assert "set-cookie" not in response.headers
 
@@ -2323,6 +2356,8 @@ def test_current_user_normalizes_expired_suspension(
     ]
 
 
+# Remove the fixture's default Origin to check the bearer-only read with
+# missing and untrusted origins.
 @pytest.mark.parametrize(
     "origin",
     [
@@ -2840,6 +2875,8 @@ def test_current_user_openapi_contract(client):
     } in properties["suspended_until"]["anyOf"]
 
 
+# A stored active account may still carry suspension metadata. Verify response
+# normalization without altering the ORM object or issuing writes.
 def test_current_user_normalizes_stale_suspension_metadata(
     client,
     session,

@@ -1,3 +1,10 @@
+"""Check profile patch field validation and nested language entries.
+
+The cases cover partial and empty input, trimming, field lengths, semester
+bounds, explicit clears and rejection of server-owned fields. These schemas
+do not decide whether a completed student can clear a required field.
+"""
+
 import pytest
 from pydantic import ValidationError
 
@@ -52,6 +59,7 @@ def test_profile_strips_whitespace():
     assert profile.bio == "Biography"
 
 
+# Apply the same null, blank and maximum-length checks to both names.
 @pytest.mark.parametrize("field", ["first_name", "last_name"])
 @pytest.mark.parametrize("value", [None, "", "   ", "a" * 101])
 def test_invalid_profile_name(field, value):
@@ -86,6 +94,8 @@ def test_profile_field_length(field, value):
         ProfileUpdate(**{field: value})
 
 
+# Explicit null is retained as a supplied patch value, which lets the service
+# distinguish clearing from omission.
 @pytest.mark.parametrize(
     "field",
     [
@@ -195,6 +205,8 @@ def test_invalid_nested_learning_language():
         )
 
 
+# Preserve an explicit empty list in the patch so the service can clear
+# the stored languages.
 def test_clear_learning_languages():
     profile = ProfileUpdate(learning_languages=[])
 

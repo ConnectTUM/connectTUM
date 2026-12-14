@@ -1,3 +1,10 @@
+"""Check the computed completeness predicate and its schema representation.
+
+Required names, academic fields, native language and semester bounds
+determine completeness in the tested cases. Optional fields can be absent,
+and profile input cannot supply the computed flag. The objects are in memory.
+"""
+
 from datetime import datetime, timezone
 from uuid import uuid4
 

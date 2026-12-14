@@ -1,3 +1,12 @@
+"""Exercise group services against controlled session responses.
+
+Check group and membership staging, flush order, join capacity boundaries
+and constraint-specific conflict handling, and empty-group deletion. Browse
+and membership tests inspect compiled PostgreSQL SQL without executing it.
+Lock arguments and rollback calls describe service intent. Shared database
+contention is outside these unit tests.
+"""
+
 import asyncio
 from datetime import datetime, time, timezone
 from unittest.mock import MagicMock
@@ -23,9 +32,9 @@ from app.services import group as group_service
 from app.services.group import normalize_course, slot_covers
 
 
-# mocks a session
 @pytest.fixture
 def session():
+    """Populate IDs and timestamps on simulated refresh and record session calls."""
     session = MagicMock(spec=AsyncSession)
 
     async def fake_refresh(obj):
@@ -60,6 +69,7 @@ def group():
 
 
 def make_payload(**overrides) -> StudyGroupCreate:
+    """Build a valid study group for tests that vary one preference or limit."""
     data = {
         "type": "study",
         "course_name": "Linear Algebra",
@@ -76,12 +86,14 @@ def make_payload(**overrides) -> StudyGroupCreate:
     return StudyGroupCreate(**data)
 
 
-# recors every object passed to session.add()
 def added_objects(session):
+    """Return staged ORM instances in session.add call order."""
     return [call.args[0] for call in session.add.call_args_list]
 
 
 class FakeDbError(Exception):
+    """Simulate the driver's named constraint violation diagnostic."""
+
     def __init__(self, constraint_name):
         super().__init__(f'violates unique constraint "{constraint_name}"')
         self.diag = MagicMock(constraint_name=constraint_name)
@@ -105,6 +117,8 @@ def test_normalize_course(raw, expected):
     assert normalize_course(raw) == expected
 
 
+# A group's entire meeting must fit inside the requested window. A matching
+# boundary is allowed, and partial overlap is insufficient.
 @pytest.mark.parametrize(
     "group_slot,expected",
     [
@@ -169,7 +183,8 @@ def test_create_saves_group_and_creator_membership(session):
     assert result.created_by == user_id
 
 
-# recors name of called events and makes sure the order is correct, that is a groupmember is added after a group is created + flushed
+# Record session calls in one event list to check that the group is flushed
+# before the membership is staged.
 def test_create_flushes_group_before_adding_member(session):
     events = []
     session.add.side_effect = lambda obj: events.append(type(obj).__name__)
@@ -280,6 +295,8 @@ def test_join_missing_group_is_404(session):
     session.commit.assert_not_awaited()
 
 
+# Inject the named uniqueness violation at commit to exercise duplicate
+# translation and rollback without issuing a second join.
 def test_join_twice_is_409(session, group):
     session.get.return_value = group
     session.scalar.return_value = 1
@@ -342,6 +359,8 @@ def test_leave_group_when_not_a_member_is_404(session, group):
     session.commit.assert_not_awaited()
 
 
+# Compile the statement with PostgreSQL's dialect. Check the filter and page
+# clauses and the escaped course input without running SQL.
 def test_browse_builds_filtered_query(session, group):
     user_id = uuid4()
     group.created_at = group.updated_at = datetime.now(timezone.utc)
@@ -395,6 +414,8 @@ def test_browse_without_filters(session):
     assert "groups.start_time >=" not in sql
 
 
+# Supply a full group already joined by the caller to check row mapping. The
+# test does not ask PostgreSQL to decide whether that row qualifies.
 def test_browse_includes_full_joined_group(session, group):
     group.created_at = datetime.now(timezone.utc)
     group.updated_at = group.created_at
@@ -408,6 +429,8 @@ def test_browse_includes_full_joined_group(session, group):
     assert result.is_member is True
 
 
+# Exercise the staging entry point used by matching: two memberships and no
+# designated creator. The caller retains transaction ownership.
 def test_stage_study_group_two_members_without_commit(session):
     ids = [uuid4(), uuid4()]
     group = asyncio.run(group_service.stage_study_group(session, make_payload(), ids))
@@ -421,6 +444,8 @@ def test_stage_study_group_two_members_without_commit(session):
     session.rollback.assert_not_awaited()
 
 
+# Reject empty, duplicate or over-capacity member sets and an absent creator
+# before the first session write.
 @pytest.mark.parametrize("case", ["empty", "duplicate", "capacity", "creator"])
 def test_stage_rejects_invalid_initial_members(session, case):
     ids = [uuid4(), uuid4()]
@@ -444,6 +469,8 @@ def test_stage_rejects_invalid_initial_members(session, case):
     session.commit.assert_not_awaited()
 
 
+# The simulated delete succeeds in every case. The post-delete count determines
+# whether group deletion is staged before the same commit.
 @pytest.mark.parametrize("remaining", [0, 1, 2])
 def test_leave_deletes_only_empty_group(session, group, remaining):
     session.get.return_value = group
