@@ -1,17 +1,18 @@
-"""
+"""Manage the authenticated user's matching request and proposal decisions.
 
-The caller passes the authenticated user's id; nothing is taken from the
-request body except preferences. Every mutation is one transaction that:
+Routes pass a trusted user UUID captured before any rollback can expire
+the account object. The lifecycle looks up that user's unique request and
+checks participation separately for each proposal. The worker also calls
+reconcile_proposal directly on IDs discovered by its scans.
 
-    1. discovers ids without locks,
-    2. locks requests (UUID order) ,proposal, participants,
-    3. revalidates (`StaleDiscovery rollback and bounded retry),
-    4. reconciles an expired/incomplete proposal first (committed on its own,
-       then the operation restarts),
-    5. applies the transition, stages notifications and commits once.
+Each attempt samples UTC before discovery and lock acquisition unless the
+caller supplies a fixed now. Checks and writes use that same instant even
+after a lock wait. A retry samples again unless now was supplied.
 
-Callers must read current_user.id before calling: a retry rolls the
-session back, which expires every ORM object loaded by the dependencies.
+The operation commits its own changes. Request mutations can first commit
+reconciliation and restart discovery. Decisions can commit reconciliation
+before reporting a conflict. Response queries run outside the mutation's
+retry loop, so an error building a view cannot undo an earlier commit.
 """
 
 from __future__ import annotations
@@ -55,6 +56,10 @@ POSTGRES_INT_MAX = 2_147_483_647
 Decision = Literal[ParticipantDecision.ACCEPTED, ParticipantDecision.DECLINED]
 
 
+# Compare submissions with stored preferences independently of objective,
+# format and slot order. Campuses are sorted after normalization. The display
+# course and individual slot boundaries remain significant even when two
+# submissions yield the same course key or merged availability.
 @dataclass(frozen=True, slots=True)
 class NormalizedPreferences:
     course: str
@@ -74,6 +79,17 @@ class NormalizedPreferences:
 
 
 def normalize_preferences(payload: MatchingRequestUpsert) -> NormalizedPreferences:
+    """Prepare a validated full submission for comparison and persistence.
+
+    Use enum values, canonicalize campus text and preserve the validated
+    display course. The lookup key must contain text after whitespace
+    removal. The capacity ceiling matches PostgreSQL's signed integer range.
+
+    Raises:
+        RequestValidationError: For invalid normalized campuses, excessive
+            maximum capacity or an empty course key. These field errors
+            surface as HTTP 422 before the upsert attempt loop.
+    """
     try:
         campuses = tuple(normalize_campuses(payload.campuses))
     except CampusValidationError as exc:
@@ -103,6 +119,11 @@ def normalize_preferences(payload: MatchingRequestUpsert) -> NormalizedPreferenc
 def stored_snapshot(
     request: MatchingRequest, slots: list[MatchingAvailabilitySlot]
 ) -> NormalizedPreferences:
+    """Reconstruct the comparison value from persisted preferences and slots.
+
+    The caller supplies separately queried slots for the locked request.
+    Status, timestamps, version and the derived course key are excluded.
+    """
     return NormalizedPreferences(
         course=request.course,
         study_objectives=frozenset(request.study_objectives),
@@ -121,6 +142,11 @@ def stored_snapshot(
 
 
 def _assign_preferences(request: MatchingRequest, prefs: NormalizedPreferences) -> None:
+    """Copy normalized preferences and derive the whitespace-free lowercase key.
+
+    Sort unordered objectives and formats for storage. The caller manages
+    availability, status, timestamps and version changes separately.
+    """
     request.course = prefs.course
     request.course_key = normalize_course(prefs.course)
     request.study_objectives = sorted(prefs.study_objectives)
@@ -137,6 +163,11 @@ def _assign_preferences(request: MatchingRequest, prefs: NormalizedPreferences) 
 def _add_slots(
     session: AsyncSession, request_id: UUID, prefs: NormalizedPreferences
 ) -> None:
+    """Stage each distinct weekly slot with a new ID in day and time order.
+
+    Keep overlapping windows separate in storage. Compatibility merges
+    them only when evaluating a pair.
+    """
     for weekday, start, end in sorted(prefs.availability):
         session.add(
             MatchingAvailabilitySlot(
@@ -149,11 +180,15 @@ def _add_slots(
         )
 
 
-# Old rows are deleted before identical tuples inserted, uq_matching_slot cant fire on unchanged slots.
 async def _replace_slots(
     session: AsyncSession, request_id: UUID, prefs: NormalizedPreferences
 ) -> None:
+    """Replace all slots in the locked request's transaction.
 
+    Delete and flush before staging replacements so retained time tuples
+    satisfy uq_matching_slot. The bulk delete skips ORM synchronization.
+    Callers use a separate query to read the saved slots again.
+    """
     await session.execute(
         delete(MatchingAvailabilitySlot)
         .where(MatchingAvailabilitySlot.request_id == request_id)
@@ -165,11 +200,29 @@ async def _replace_slots(
 
 @dataclass
 class _LockedRequest:
+    """Hold the owner's locked row and any verified active participation graph."""
+
     request: MatchingRequest
     graph: ProposalGraph | None
 
 
 async def _lock_own_request(session: AsyncSession, request_id: UUID) -> _LockedRequest:
+    """Lock a request ID already resolved from the authenticated user.
+
+    Discover active participation without locks. If absent, lock just the
+    request and repeat the participation check. Otherwise discover all
+    participant IDs before locking requests in ascending UUID order, the
+    proposal, then participants in request ID order. The repository checks
+    both the locked participants and request keys against discovery.
+
+    Returns:
+        The locked request alone or with the graph in which it remains active.
+        Proposal status and deadlines are checked separately.
+
+    Raises:
+        StaleDiscovery: If a row disappeared, graph membership changed or
+            the owner's active participation no longer agrees with discovery.
+    """
     participation = await repo.active_participation(session, request_id)
     if participation is None:
         locked = await repo.lock_requests(session, [request_id])
@@ -198,6 +251,14 @@ async def _reconcile_and_restart(
     now: datetime,
     settings: MatchingSettings,
 ) -> None:
+    """Commit any required cancellation or expiry before a request mutation.
+
+    Raises:
+        StaleDiscovery: After committing a repair, so the next attempt
+            discovers the new state and acquires fresh locks. This consumes
+            an attempt even though the repair succeeded. Subsequent rollback
+            or exhaustion leaves that repair committed.
+    """
     if graph is not None and transitions.needs_reconciliation(graph, now):
         await transitions.apply_reconciliation(session, graph, now, settings=settings)
         await session.commit()
@@ -205,6 +266,17 @@ async def _reconcile_and_restart(
 
 
 async def _run(session: AsyncSession, operation, settings: MatchingSettings):
+    """Run a lifecycle operation with one extra pass in the shared budget.
+
+    With lock_retry_attempts set to three, the initial call and up to three
+    retries share four attempts. A restart after reconciliation draws from
+    the same budget as a stale read or retryable database failure.
+
+    Raises:
+        MatchingConflictError: With matching_conflict (HTTP 409) on exhaustion.
+            Explicit business conflicts raised by the operation propagate
+            without using the remaining retry passes.
+    """
     try:
         return await run_unit_of_work(
             session, operation, attempts=settings.lock_retry_attempts + 1
@@ -223,6 +295,19 @@ async def reconcile_proposal(
     now: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> bool:
+    """Recheck a potentially incomplete or expired proposal for API or worker use.
+
+    Skip locking for a missing or closed proposal, or a pending one with at
+    least two participants and time remaining. Otherwise lock the discovered
+    graph and evaluate it again using the attempt's original timestamp.
+    Missing participants take priority over an elapsed deadline.
+
+    Returns:
+        True after committing a cancellation or expiry and its notifications.
+        Return False without committing if the proposal disappears or needs
+        no change. The caller's session can still have an open transaction.
+    """
+
     async def operation() -> bool:
         current = now or utc_now()
         proposal = await repo.get_proposal(session, proposal_id)
@@ -251,6 +336,17 @@ async def get_matching_state(
     now: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> MatchingStateResponse:
+    """Read the owner's saved search, reconciling an active proposal if needed.
+
+    A missing request yields inactive state with no preferences. For a
+    proposal_pending request, an active participant row identifies the
+    proposal to check. A committed repair triggers a fresh request lookup.
+    Without active participation, the view can report proposal_pending with
+    a null proposal ID until the worker repairs the orphan.
+
+    The request, participation and preferences are separate reads. Concurrent
+    changes can be visible between them.
+    """
     request = await repo.get_request_by_user(session, user_id)
     if request is None:
         return views.inactive_state()
@@ -271,6 +367,26 @@ async def upsert_matching_request(
     now: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> MatchingStateResponse:
+    """Start or update a search using a complete preference submission.
+
+    A first submission commits a searching request at version one and its
+    slots. The unique user constraint resolves concurrent first inserts
+    at flush, allowing a losing attempt to retry against the saved row.
+    Later submissions lock the existing request and reconcile first.
+    Unchanged searching or proposal_pending requests roll back without
+    disturbing any live proposal. Unchanged inactive, suspended or completed
+    requests restart searching with their existing preferences and version.
+
+    An edit cancels any remaining active proposal, releases and notifies the
+    partner, replaces preferences and slots and increments the version. These
+    writes and the return to searching commit together. Declined, expired,
+    cancelled and completed proposals suppress the pair while both recorded
+    versions still match, so an unchanged restart preserves suppression.
+
+    Returns:
+        A fresh state read after the operation. Partner selection happens
+        independently in the worker.
+    """
     prefs = normalize_preferences(payload)
 
     async def operation() -> None:
@@ -332,6 +448,18 @@ async def stop_matching(
     now: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> MatchingStateResponse:
+    """Stop searching while retaining preferences, slots and proposal history.
+
+    A missing request requires no insert. An already inactive request with
+    no active graph releases its lock by rollback. After reconciliation,
+    cancel any remaining active proposal and commit the partner's release
+    and notification with the owner's inactive status. Stopping also works
+    from suspended or completed and leaves any resulting group intact.
+
+    Returns:
+        The owner's reloaded state. An existing row keeps its version, so
+        stopping alone cannot lift historical pair suppression.
+    """
 
     async def operation() -> None:
         current = now or utc_now()
@@ -367,6 +495,18 @@ async def resume_matching(
     now: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> MatchingStateResponse:
+    """Resume a suspended request without changing preferences or version.
+
+    Reconcile any active graph before testing status. A searching request
+    is a successful no-op that rolls back to release locks. For suspended
+    state, commit searching status and the new update time, then read the
+    state again. Previous proposal suppression still applies.
+
+    Raises:
+        MatchingConflictError: With matching_not_resumable for a missing
+            request or any state other than suspended or searching after
+            reconciliation. A prior repair can already be committed.
+    """
 
     async def operation() -> None:
         current = now or utc_now()
@@ -392,6 +532,15 @@ async def resume_matching(
 async def _own_request_id_for_proposal(
     session: AsyncSession, user_id: UUID, proposal_id: UUID
 ) -> UUID:
+    """Resolve proposal access through the user's persisted request.
+
+    Inactive participation still grants access to retained history. Decision
+    handling checks membership again on the locked graph.
+
+    Raises:
+        ProposalNotFoundError: If the user lacks a request or a participant
+            row for this proposal. Both cases use the same HTTP 404.
+    """
     request_id = await repo.request_id_for_user(session, user_id)
     if request_id is None:
         raise ProposalNotFoundError
@@ -408,7 +557,16 @@ async def get_proposal(
     now: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> MatchProposalResponse:
-    """GET /matching/proposals/{id} - participants only, 404 otherwise."""
+    """Authorize a participant, reconcile the proposal and build their view.
+
+    Pending and closed proposals are readable while the necessary rows
+    survive. This read can commit expiry or cancellation before loading the
+    response, including cancellation after a partner account was deleted.
+
+    Raises:
+        ProposalNotFoundError: If participation cannot be established or
+            the view can no longer resolve both participants.
+    """
     request_id = await _own_request_id_for_proposal(session, user_id, proposal_id)
     await reconcile_proposal(session, proposal_id, now=now, settings=settings)
     return await views.build_proposal_response(session, proposal_id, request_id)
@@ -423,6 +581,30 @@ async def decide_proposal(
     now: datetime | None = None,
     settings: MatchingSettings = matching_settings,
 ) -> MatchProposalResponse:
+    """Record acceptance or decline for the caller's own participation.
+
+    Each attempt verifies access and locks the discovered graph. Commit any
+    required reconciliation before comparing decisions. A matching decision
+    is replayable even on a closed proposal. A different recorded decision
+    takes precedence over expired or closed status in conflict reporting.
+
+    A new decision requires a pending proposal, active participants and
+    proposal_pending requests at the captured versions. Decline closes the
+    proposal. The first acceptance commits only that decision and its time.
+    Mutual acceptance commits the final decision, group, memberships, state
+    changes and completion notifications together. A failure before that
+    commit can roll back all these writes while preserving the first acceptance.
+
+    Returns:
+        A newly queried participant view. An unchanged replay without repair
+        leaves the transaction and locks for the caller's session cleanup.
+
+    Raises:
+        ProposalNotFoundError: If access, the proposal or required view rows
+            are missing.
+        MatchingConflictError: For a conflicting decision, expired or closed
+            proposal, inconsistent participation or exhausted retry budget.
+    """
 
     async def operation() -> UUID:
         current = now or utc_now()
@@ -439,8 +621,11 @@ async def decide_proposal(
             await transitions.apply_reconciliation(
                 session, graph, current, settings=settings
             )
-            await session.commit()  # commit expiry before returning a conflict
+            await session.commit()  # Persist cancellation or expiry before replay.
 
+        # A repair above has already released locks. The configured session
+        # keeps attributes after commit, so these checks can still read the
+        # recorded decision and the terminal status without another query.
         if me.decision == decision.value:
             return request_id  # idempotent replay; never creates another group
         if me.decision != ParticipantDecision.PENDING.value:
