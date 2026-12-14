@@ -1,10 +1,10 @@
-// xs not included because our default styles are mobile first
-// This compile-time Sass map supplies the viewport thresholds for respond-to.
+// The respond-to mixin uses these minimum viewport widths.
+// Base rules apply below the first breakpoint.
 $breakpoints: (
-  sm: 640px, //large smartphones
-  md: 768px, //tablets
-  lg: 1024px, // laptops
-  xl: 1280px, //desktops
-  2xl: 1536px, //large desktops
-  3xl: 1920px //extra large desktops
+  sm: 640px,
+  md: 768px,
+  lg: 1024px,
+  xl: 1280px,
+  2xl: 1536px,
+  3xl: 1920px
 );

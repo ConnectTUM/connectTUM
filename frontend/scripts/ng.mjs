@@ -1,4 +1,4 @@
-//reads the env variable and passes it as compile time constant
+// Run the workspace Angular CLI with the build-time PrimeUI configuration.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
